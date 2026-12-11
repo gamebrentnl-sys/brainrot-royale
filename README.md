@@ -119,20 +119,40 @@ Vanaf nu open je deze place via Studio (bij **My Games**) en niet meer als nieuw
 
 Belangrijk: verander code alleen in VS Code, niet in Studio. Bij scripts die Rojo beheert, overschrijft Rojo je Studio-wijzigingen.
 
-## Fase 1: gevecht tegen de bot
+## Het gevecht tegen de bot
 
-Druk in Studio op **Play** (met Rojo verbonden). Je ziet van bovenaf een arena met gras, een rivier en twee bruggen. Jij bent **blauw** (onder), de bot is **rood** (boven). Na het aftellen (3, 2, 1, Vechten!) begint het gevecht.
+Druk in Studio op **Play** (met Rojo verbonden) en klik in de lobby op **GEVECHT!**. Je ziet van bovenaf een arena met gras, een rivier en twee bruggen. Jij bent **blauw** (onder), de bot is **rood** (boven). Na het aftellen (3, 2, 1, Vechten!) begint het gevecht.
 
 - **Kaart spelen:** tik of klik onderin op een kaart. Er verschijnt een groen vlak: daar mag je neerzetten. Tik of klik daarna op de arena. Op pc kun je ook de toetsen **1** tot **4** gebruiken en **Esc** om te annuleren.
 - **Aura:** de paarse balk onderin. Elke kaart kost Aura (het paarse rondje op de kaart). Je hebt er maximaal 10. In de laatste minuut laadt Aura twee keer zo snel.
 - **Winnen:** sloop de torens van de bot. Elke toren is een kroon. Val je de koningstoren (in het midden, met het gouden kroontje), dan win je meteen. Na 3 minuten wint wie de meeste kronen heeft; is het gelijk, dan volgt 1 minuut overtime.
-- **Opnieuw:** na afloop klik je op **Opnieuw spelen**.
+- **Na afloop:** je ziet je trofeeën, goud en kist. Klik op **OK** om terug te gaan naar de lobby.
 
 De poppetjes, torens en de arena zijn gebouwd uit simpele Roblox-vormen (bollen, cilinders, blokken) in een vrolijke cartoon-stijl. Later kunnen we ze vervangen door echte 3D-modellen.
 
+## De lobby: trofeeën, arena's, kisten en je deck
+
+Je begint in de **lobby**. Onderin staan drie tabbladen: **Kaarten**, **Gevecht** en **Ranglijst**.
+
+- **Gevecht:** je trofeeën, je arena (tik erop voor alle arena's en hun kaarten), de grote **GEVECHT!**-knop, links de gratis kist (elke 4 uur), rechts de kroonkist (verzamel 10 kronen) en onderin je 4 kistplekken.
+- **Trofeeën:** winnen = +30, verliezen = -20. Je zakt nooit terug onder het begin van een arena die je al gehaald hebt. Nieuwe arena's: 300, 600, 1000, 1400 en 1800 trofeeën. Kom je in een nieuwe arena, dan krijg je meteen één van elke nieuwe kaart.
+- **Kisten:** elke overwinning geeft een kist uit een vaste, zichtbare volgorde (geen verborgen kansen). Tik op een kist om hem te laten openen (er kan er één tegelijk aftellen), of open hem meteen met gems. Kisten geven kaarten en goud; kisten uit hogere arena's geven meer.
+- **Kaarten:** je deck van 8 bovenaan, daaronder je collectie. Tik op een kaart voor info. **Gebruik** zet hem in je deck (tik daarna op de kaart die eruit moet), **Upgrade** maakt hem een level sterker voor kaarten + goud (elk level +10% levens en schade). Upgraden geeft ook ervaring voor je koningslevel; dat maakt je torens sterker.
+- **Ranglijst:** de beste spelers op trofeeën.
+- **De bot** speelt met kaarten uit jouw arena, op jouw gemiddelde level.
+
+**In Studio gaan alle wachttijden 60 keer sneller** (een kist van 3 uur duurt 3 minuten), zodat je alles kunt testen. Op Roblox zelf gelden de echte tijden. De getallen (trofeeën, kisten, levels, goud) staan in `src/shared/Progression.luau`.
+
+**Voortgang opslaan:** dat gebeurt automatisch met ProfileStore (`src/server/PlayerData.luau`). In Studio onthoudt hij je voortgang alleen als je **Game Settings > Security > Enable Studio Access to API Services** aanzet; anders begin je na elke Stop opnieuw (handig om te testen).
+
 ### Nieuwe kaarten testen
 
-Er is nog geen kaartencollectie. Welke 8 kaarten jij krijgt, staat in `PlayerDeck` in `src/shared/GameConfig.luau`; het deck van de bot staat eronder in `BotDeck`. Zet er de Id's van kaarten uit `src/shared/Cards.luau` in. Nu zitten de 4 kaarten van Pasta Plaza in jouw deck: Clippini, Buzzini (vliegen), Pentolino en het gebouw Cannoncino.
+Wil je in Studio een kaart testen die je nog niet hebt? Zet in `src/shared/GameConfig.luau` **TestDeckInStudio** op `true` en zet 8 kaart-Id's in `PlayerDeck`. Dan speel je in Studio met dat deck in plaats van je eigen deck. Het deck van de bot komt uit je arena; `BotDeck` wordt alleen gebruikt als er te weinig kaarten zijn.
+
+Alle 32 kaarten zitten nu in het spel; je vindt ze in kisten en via nieuwe arena's.
+
+- **Gebouwen die troepen maken** (Staplerone, Strega Pasta) en **spreuken die troepen oproepen** (Valigio) zetten extra poppetjes op het veld.
+- **Granita** bevriest alles, ook torens. **Zappa Zappa** verdooft heel even.
 
 - **Vliegende troepen** zweven boven het veld en vliegen recht over de rivier. Alleen troepen die lucht raken (zoals Polpo Pizza en Lampadina), torens en spreuken kunnen ze raken.
 - **Gebouwen** staan stil, verliezen langzaam levens en verdwijnen na hun tijd. Troepen die alleen gebouwen aanvallen (zoals Scooterino) lopen er ook op af.
@@ -143,7 +163,9 @@ Er is nog geen kaartencollectie. Welke 8 kaarten jij krijgt, staat in `PlayerDec
 | Wat | Bestand |
 | --- | --- |
 | Levens, schade, snelheid en kosten van kaarten | `src/shared/Cards.luau` |
-| Speeltijd, Aura-snelheid, torens en je deck | `src/shared/GameConfig.luau` |
+| Speeltijd, Aura-snelheid, torens en het startdeck | `src/shared/GameConfig.luau` |
+| Trofeeën, arena's, kisten, kaartlevels en goud | `src/shared/Progression.luau` |
+| De lobby (tabbladen, kisten, deck, ranglijst) | `src/client/LobbyUI.luau`, `DeckPage.luau`, `ChestReveal.luau`, `LobbyArt.luau` |
 | Hoe de poppetjes eruitzien | `src/client/CharacterModels.luau` (nieuwe kaarten: `src/client/CardDesigns.luau`) |
 | De eigen gimmick ("twist") van een kaart | `src/server/Twists.luau` |
 | Kleuren, lettertypes en knoppen van het scherm | `src/client/UIKit.luau` |
@@ -177,6 +199,33 @@ en de donkere vlakjes voor de klok en de namen. Upload dit plaatje op dezelfde m
 `UIAssets.Atlas2 = "rbxassetid://..."` in `src/client/UIAssets.luau`. Of stuur het ID naar Claude, dan vult Claude het in.
 
 Plaatjes aanpassen: verander `tools/make_ui_atlas.py`, draai `python3 tools/make_ui_atlas.py` en upload het nieuwe bestand opnieuw (nieuw ID).
+
+## Geluid en muziek aanzetten (eenmalig)
+
+Alle geluidseffecten en de muziek zijn **zelf gemaakt** met `tools/audio/generate.py` (pure wiskunde: geen samples of
+muziek van anderen, dus geen rechtenproblemen). De bestanden staan in `assets/audio/` (42 stuks, `.ogg`).
+De code staat al klaar: zolang een geluid geen ID heeft, blijft het gewoon stil.
+
+**Status:** alle 42 geluiden zijn al geüpload en de IDs staan in `src/client/Sounds.luau`. De stappen hieronder heb je
+alleen nodig voor nieuwe of aangepaste geluiden.
+
+1. Open je place in Studio en kies **Window > Asset Manager**.
+2. Klik op **Bulk Import** en selecteer alle `.ogg`-bestanden in `assets/audio/` (Ctrl+A in die map). Gratis, maar Roblox
+   keurt audio eerst even goed; dat duurt meestal een paar minuten.
+3. Open de map **Audio** in de Asset Manager, selecteer alle nieuwe geluiden, klik met rechts en kies **Insert**.
+   Er komen nu Sound-objecten in Workspace met dezelfde namen als de bestanden.
+4. Plak deze regel in de **Command Bar** (View > Command Bar) en druk op Enter:
+
+   ```lua
+   local t={} for _,s in workspace:GetDescendants() do if s:IsA("Sound") then table.insert(t, s.Name.." = "..s.SoundId) end end table.sort(t) print(table.concat(t,"\n"))
+   ```
+
+5. Kopieer wat in de **Output** staat en stuur het naar Claude (of zet elk ID zelf bij `Id = ""` in
+   `src/client/Sounds.luau`). Daarna mag je de Sounds in Workspace weer verwijderen.
+
+Volume aanpassen: in `src/client/Sounds.luau` heeft elk geluid een `Volume`. Welk geluid een kaart maakt staat in
+`src/client/BattleAudio.luau` (`CARD_SOUNDS`). Geluiden aanpassen: verander `tools/audio/sfx.py` of `tools/audio/music.py`,
+draai `python tools/audio/generate.py` (nodig: Python met numpy en scipy, en ffmpeg) en upload het nieuwe bestand opnieuw.
 
 ## Problemen oplossen
 

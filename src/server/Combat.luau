@@ -103,11 +103,11 @@ local function attack(battle: Battle, attacker: Entity, target: Entity)
 	if ramp and #ramp > 0 then
 		local stepTime = (troop and troop.RampTime) or 2
 		local stage = math.clamp(math.floor(attacker.RampTimer / stepTime) + 1, 1, #ramp)
-		damage = ramp[stage]
+		damage = ramp[stage] * attacker.Power
 	end
 	-- Opgeladen eerste klap.
 	if attacker.Charging and troop and troop.ChargeDamage then
-		damage = troop.ChargeDamage
+		damage = troop.ChargeDamage * attacker.Power
 	end
 	attacker.Charging = false
 	attacker.ChargeDistance = 0
@@ -229,6 +229,10 @@ local function updateTroop(battle: Battle, unit: Entity, dt: number)
 		return
 	end
 	updateSpawner(battle, unit, dt)
+	-- Gebouwen die alleen troepen oproepen (zoals Staplerone) vallen zelf niets aan.
+	if unit.Damage <= 0 and not (troop and troop.RampDamage) then
+		return
+	end
 
 	local slowFactor = Units.slowFactor(unit)
 	if unit.Cooldown > 0 then
@@ -430,7 +434,7 @@ function Combat.onDeath(battle: Battle, e: Entity)
 	if troop then
 		local deathDamage = troop.DeathDamage
 		if deathDamage and deathDamage > 0 then
-			Units.explode(battle, e.Side, e.X, e.Y, troop.DeathRadius or 1.5, deathDamage, 1)
+			Units.explode(battle, e.Side, e.X, e.Y, troop.DeathRadius or 1.5, deathDamage * e.Power, 1)
 		end
 		local spawn = troop.Spawn
 		local onDeath = spawn and spawn.OnDeath

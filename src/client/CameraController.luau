@@ -122,6 +122,20 @@ function CameraController.focus(origin: Vector3, layout: Layout, layoutChanged: 
 	end
 end
 
+-- Laat de camera los (bijv. terug naar de lobby, die zijn eigen camera heeft).
+function CameraController.release()
+	for _, connection in { viewportConnection, layoutConnection, renderConnection } do
+		if connection then
+			connection:Disconnect()
+		end
+	end
+	viewportConnection = nil
+	layoutConnection = nil
+	renderConnection = nil
+	currentCFrame = nil
+	shakeTime = 0
+end
+
 -- Laat de camera even schudden. `strength` in studs (1 = licht, 4 = flinke knal).
 function CameraController.shake(strength: number, duration: number?)
 	local time = duration or 0.35

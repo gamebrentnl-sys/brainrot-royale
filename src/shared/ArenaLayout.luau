@@ -14,7 +14,7 @@ ArenaLayout.GroundHeight = 0.6 -- bovenkant van het gras, in studs boven de oors
 ArenaLayout.RiverMinY = 15
 ArenaLayout.RiverMaxY = 17
 ArenaLayout.BridgeXs = { 3.5, 14.5 }
-ArenaLayout.BridgeHalfWidth = 1.2
+ArenaLayout.BridgeHalfWidth = 1.5 -- bruggen zijn 3 tegels breed, recht voor de zijtorens (kolommen 2-4 en 13-15)
 
 -- Waar je mag neerzetten op je eigen helft (in Y, gezien vanaf je eigen kant).
 ArenaLayout.DeployMaxY = 14.5

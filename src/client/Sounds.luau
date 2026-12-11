@@ -1,0 +1,84 @@
+--!strict
+-- Alle geluiden en muziek van het spel op één plek.
+--
+-- De geluiden zelf zijn 100% eigen werk: ze worden gemaakt door tools/audio/generate.py
+-- (geen samples of muziek van anderen). De .ogg-bestanden staan in assets/audio/.
+-- Ze zijn op 11-12-2026 geüpload via de Asset Manager (account van de eigenaar) en gecontroleerd:
+-- elk ID laadt en heeft dezelfde lengte als het bestand.
+-- Een nieuw geluid? Upload het, zet het ID hieronder. Een leeg Id ("") betekent: speelt (nog) niet.
+--
+-- Group  = welke volumeknop erbij hoort: "Music", "SFX" of "UI".
+-- Volume = basisvolume (0 tot 1).
+-- Voices = hoeveel keer hetzelfde geluid tegelijk mag klinken.
+-- Gap    = minimale tijd (seconden) tussen twee keer starten, zodat 10 klappen tegelijk geen herrie worden.
+
+export type SoundDef = {
+	Id: string,
+	Group: "Music" | "SFX" | "UI",
+	Volume: number,
+	Voices: number?,
+	Gap: number?,
+	Looped: boolean?,
+}
+
+local Sounds: { [string]: SoundDef } = {
+	-- Menu en kaarten
+	UiClick = { Id = "rbxassetid://76769594613460", Group = "UI", Volume = 0.5, Voices = 3, Gap = 0.03 },
+	UiOpen = { Id = "rbxassetid://109978800373587", Group = "UI", Volume = 0.5, Voices = 2 },
+	CardSelect = { Id = "rbxassetid://131269123778031", Group = "UI", Volume = 0.55, Voices = 2, Gap = 0.03 },
+	CardDeny = { Id = "rbxassetid://113424930662225", Group = "UI", Volume = 0.5, Voices = 1, Gap = 0.2 },
+
+	-- Neerzetten en spreuken
+	Deploy = { Id = "rbxassetid://117072561818183", Group = "SFX", Volume = 0.6, Voices = 3, Gap = 0.05 },
+	DeployHeavy = { Id = "rbxassetid://109450996766623", Group = "SFX", Volume = 0.75, Voices = 2, Gap = 0.1 },
+	SpellCast = { Id = "rbxassetid://120774518959743", Group = "SFX", Volume = 0.55, Voices = 2, Gap = 0.1 },
+
+	-- Aanvallen van troepen
+	HitLight = { Id = "rbxassetid://83276219939947", Group = "SFX", Volume = 0.35, Voices = 4, Gap = 0.04 },
+	HitHeavy = { Id = "rbxassetid://136490584994243", Group = "SFX", Volume = 0.5, Voices = 3, Gap = 0.06 },
+	HitBlade = { Id = "rbxassetid://109956055700502", Group = "SFX", Volume = 0.35, Voices = 4, Gap = 0.04 },
+	HitBonk = { Id = "rbxassetid://109478820006220", Group = "SFX", Volume = 0.35, Voices = 3, Gap = 0.05 },
+	HitBite = { Id = "rbxassetid://111609026415025", Group = "SFX", Volume = 0.3, Voices = 4, Gap = 0.04 },
+	ShotThrow = { Id = "rbxassetid://131219380067381", Group = "SFX", Volume = 0.35, Voices = 3, Gap = 0.05 },
+	ShotMagic = { Id = "rbxassetid://105206196792607", Group = "SFX", Volume = 0.4, Voices = 3, Gap = 0.06 },
+	ShotCannon = { Id = "rbxassetid://131866467382120", Group = "SFX", Volume = 0.45, Voices = 2, Gap = 0.08 },
+	ShotLob = { Id = "rbxassetid://129330439612535", Group = "SFX", Volume = 0.4, Voices = 3, Gap = 0.06 },
+	TowerShot = { Id = "rbxassetid://135847578363802", Group = "SFX", Volume = 0.22, Voices = 3, Gap = 0.08 },
+	ImpactSmall = { Id = "rbxassetid://107824032740964", Group = "SFX", Volume = 0.25, Voices = 4, Gap = 0.04 },
+
+	-- Ontploffingen en speciale effecten
+	Explosion = { Id = "rbxassetid://101476054528808", Group = "SFX", Volume = 0.8, Voices = 2, Gap = 0.1 },
+	ExplosionSmall = { Id = "rbxassetid://72378705278624", Group = "SFX", Volume = 0.55, Voices = 3, Gap = 0.08 },
+	Freeze = { Id = "rbxassetid://79470690368702", Group = "SFX", Volume = 0.6, Voices = 1, Gap = 0.2 },
+	Zap = { Id = "rbxassetid://138533606896847", Group = "SFX", Volume = 0.5, Voices = 2, Gap = 0.1 },
+	Zone = { Id = "rbxassetid://79605921334847", Group = "SFX", Volume = 0.45, Voices = 2, Gap = 0.15 },
+	Knockback = { Id = "rbxassetid://113655059021855", Group = "SFX", Volume = 0.5, Voices = 2, Gap = 0.1 },
+
+	-- Verslagen troepen
+	DeathPoof = { Id = "rbxassetid://135161327309755", Group = "SFX", Volume = 0.4, Voices = 4, Gap = 0.05 },
+	DeathBig = { Id = "rbxassetid://72253507398735", Group = "SFX", Volume = 0.6, Voices = 2, Gap = 0.1 },
+
+	-- Torens en kronen
+	TowerDestroyed = { Id = "rbxassetid://104372458590134", Group = "SFX", Volume = 0.9, Voices = 2 },
+	KingAwake = { Id = "rbxassetid://101176308388430", Group = "SFX", Volume = 0.7, Voices = 1, Gap = 0.5 },
+	CrownGet = { Id = "rbxassetid://137678464315538", Group = "SFX", Volume = 0.75, Voices = 1 },
+	CrownLost = { Id = "rbxassetid://95383764878391", Group = "SFX", Volume = 0.65, Voices = 1 },
+	AuraFull = { Id = "rbxassetid://130265875145873", Group = "UI", Volume = 0.35, Voices = 1, Gap = 1 },
+
+	-- Verloop van het gevecht
+	CountdownTick = { Id = "rbxassetid://102660522616548", Group = "SFX", Volume = 0.6, Voices = 1 },
+	CountdownGo = { Id = "rbxassetid://119056927063658", Group = "SFX", Volume = 0.75, Voices = 1 },
+	ClockTick = { Id = "rbxassetid://122257758683806", Group = "SFX", Volume = 0.45, Voices = 1 },
+	DoubleAura = { Id = "rbxassetid://139870426768378", Group = "SFX", Volume = 0.7, Voices = 1 },
+	Overtime = { Id = "rbxassetid://116103987342368", Group = "SFX", Volume = 0.75, Voices = 1 },
+	MatchEnd = { Id = "rbxassetid://100836801640692", Group = "SFX", Volume = 0.7, Voices = 1 },
+	Win = { Id = "rbxassetid://110172993844105", Group = "Music", Volume = 0.8, Voices = 1 },
+	Lose = { Id = "rbxassetid://120380772999797", Group = "Music", Volume = 0.8, Voices = 1 },
+	Draw = { Id = "rbxassetid://110126007436342", Group = "Music", Volume = 0.8, Voices = 1 },
+
+	-- Muziek (loopt naadloos rond)
+	MusicBattle = { Id = "rbxassetid://70626111627663", Group = "Music", Volume = 0.35, Looped = true },
+	MusicTension = { Id = "rbxassetid://88091008891541", Group = "Music", Volume = 0.4, Looped = true },
+}
+
+return Sounds
