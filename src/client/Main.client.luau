@@ -1,36 +1,64 @@
 --!strict
 -- Startpunt van de client (de speler). Staat in Studio onder
 -- StarterPlayer > StarterPlayerScripts > Client > Main.
--- Fase 0: laat een tekst op het scherm zien als bewijs dat Rojo werkt.
--- Deze tekst halen we weg zodra fase 1 begint.
+-- Fase 1: koppelt camera, scherm, invoer en de weergave van het gevecht aan elkaar.
 
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local StarterGui = game:GetService("StarterGui")
 
+local BattleTypes = require(ReplicatedStorage.Shared.BattleTypes)
 local GameConfig = require(ReplicatedStorage.Shared.GameConfig)
+local Net = require(ReplicatedStorage.Shared.Net)
+local BattleRenderer = require(script.Parent.BattleRenderer)
+local BattleUI = require(script.Parent.BattleUI)
+local CameraController = require(script.Parent.CameraController)
+local Placement = require(script.Parent.Placement)
 
 local player = Players.LocalPlayer
-local playerGui = player:WaitForChild("PlayerGui")
+local playerGui = player:WaitForChild("PlayerGui") :: PlayerGui
 
-local screenGui = Instance.new("ScreenGui")
-screenGui.Name = "RojoCheck"
-screenGui.ResetOnSpawn = false
+-- Standaard Roblox-knoppen die we in een gevecht niet nodig hebben.
+pcall(function()
+	GuiService.TouchControlsEnabled = false
+	StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, false)
+	StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Health, false)
+	StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, false)
+end)
 
-local label = Instance.new("TextLabel")
-label.Size = UDim2.fromOffset(420, 60)
-label.Position = UDim2.new(0.5, 0, 0, 20)
-label.AnchorPoint = Vector2.new(0.5, 0)
-label.BackgroundColor3 = Color3.fromRGB(120, 60, 220)
-label.TextColor3 = Color3.new(1, 1, 1)
-label.Font = Enum.Font.FredokaOne
-label.TextScaled = true
-label.Text = `{GameConfig.GameName}: Rojo werkt!`
-label.Parent = screenGui
+local remotes = Net.setup()
 
-local corner = Instance.new("UICorner")
-corner.CornerRadius = UDim.new(0, 12)
-corner.Parent = label
+BattleUI.init(playerGui, function()
+	remotes.RequestBattle:FireServer()
+end)
 
-screenGui.Parent = playerGui
+Placement.init(function(handIndex, x, y)
+	remotes.PlayCard:FireServer(handIndex, x, y)
+end)
+
+remotes.BattleEvent.OnClientEvent:Connect(function(event: BattleTypes.BattleEvent)
+	if event.kind == "start" then
+		local origin = event.origin
+		if typeof(origin) ~= "Vector3" then
+			return
+		end
+		BattleRenderer.start(origin)
+		Placement.start(origin)
+		BattleUI.showStart()
+		CameraController.focus(origin, BattleUI.TopFraction, BattleUI.BottomFraction)
+	elseif event.kind == "end" then
+		BattleUI.showResult(event.result or "draw", event.crowns or { 0, 0 })
+	end
+end)
+
+remotes.BattleState.OnClientEvent:Connect(function(snapshot: BattleTypes.Snapshot)
+	BattleRenderer.apply(snapshot)
+	BattleUI.update(snapshot)
+	Placement.apply(snapshot)
+end)
+
+-- Vraag de server om een gevecht te starten.
+remotes.RequestBattle:FireServer()
 
 print(`[{GameConfig.GameName}] Client gestart voor {player.Name}.`)

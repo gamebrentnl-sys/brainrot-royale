@@ -95,9 +95,9 @@ Rokit is een klein programma dat de juiste versie van Rojo en de andere tools vo
 2. Open Roblox Studio en kies **Baseplate** om een nieuwe place te maken.
 3. Klik op **Plugins** > **Rojo**. Er opent een paneel. Klik op **Connect**.
 4. Rojo vraagt misschien om de wijzigingen te bevestigen. Klik op **Accept**.
-5. Klik op **Play** (of druk op F5). Bovenin het scherm verschijnt een paarse balk met **"Brainrot Royale: Rojo werkt!"**. Open ook **View** > **Output**: daar staat `Server gestart ... Rojo werkt!`.
+5. Klik op **Play** (of druk op F5). Je ziet de arena en onderin je kaarten. Open ook **View** > **Output**: daar staat `Server gestart, versie ...`.
 
-Zie je de paarse balk? Dan werkt alles.
+Zie je de arena? Dan werkt alles.
 
 ### Stap 7. Place opslaan in de Roblox-cloud
 
@@ -118,6 +118,26 @@ Vanaf nu open je deze place via Studio (bij **My Games**) en niet meer als nieuw
 5. Heb je zelf code veranderd in VS Code? Ga naar **GitHub Desktop**, typ links onderin een korte omschrijving, klik op **Commit to main** en daarna op **Push origin**.
 
 Belangrijk: verander code alleen in VS Code, niet in Studio. Bij scripts die Rojo beheert, overschrijft Rojo je Studio-wijzigingen.
+
+## Fase 1: gevecht tegen de bot
+
+Druk in Studio op **Play** (met Rojo verbonden). Je ziet van bovenaf een arena met gras, een rivier en twee bruggen. Jij bent **blauw** (onder), de bot is **rood** (boven). Na het aftellen (3, 2, 1, Vechten!) begint het gevecht.
+
+- **Kaart spelen:** tik of klik onderin op een kaart. Er verschijnt een groen vlak: daar mag je neerzetten. Tik of klik daarna op de arena. Op pc kun je ook de toetsen **1** tot **4** gebruiken en **Esc** om te annuleren.
+- **Aura:** de paarse balk onderin. Elke kaart kost Aura (het paarse rondje op de kaart). Je hebt er maximaal 10. In de laatste minuut laadt Aura twee keer zo snel.
+- **Winnen:** sloop de torens van de bot. Elke toren is een kroon. Val je de koningstoren (in het midden, met het gouden kroontje), dan win je meteen. Na 3 minuten wint wie de meeste kronen heeft; is het gelijk, dan volgt 1 minuut overtime.
+- **Opnieuw:** na afloop klik je op **Opnieuw spelen**.
+
+Alles is nog blokkig: dat zijn placeholders. Echte karakters en art komen in fase 4.
+
+### Zelf dingen aanpassen
+
+| Wat | Bestand |
+| --- | --- |
+| Levens, schade, snelheid en kosten van kaarten | `src/shared/Cards.luau` |
+| Speeltijd, Aura-snelheid, torens en je deck | `src/shared/GameConfig.luau` |
+
+Sla het bestand op in VS Code terwijl `rojo serve` draait, stop het testen in Studio en druk weer op **Play**.
 
 ## Problemen oplossen
 
