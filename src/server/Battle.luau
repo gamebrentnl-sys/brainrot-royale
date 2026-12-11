@@ -183,6 +183,8 @@ function Battle.playCard(battle: Battle, side: number, handIndex: number, x: num
 	local troop = card.Troop
 	local spell = card.Spell
 	if troop then
+		-- Troepen komen altijd midden op een tegel.
+		x, y = ArenaLayout.snapToTile(x, y)
 		if not ArenaLayout.canDeploy(side, x, y, battle.Destroyed) then
 			return false, "Hier kun je niet neerzetten"
 		end

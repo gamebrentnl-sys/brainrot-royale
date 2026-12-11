@@ -49,7 +49,7 @@ remotes.BattleEvent.OnClientEvent:Connect(function(event: BattleTypes.BattleEven
 		BattleRenderer.start(origin)
 		Placement.start(origin)
 		BattleUI.showStart()
-		CameraController.focus(origin, BattleUI.TopFraction, BattleUI.BottomFraction)
+		CameraController.focus(origin, BattleUI.TopFraction, BattleUI.BottomFraction, BattleUI.ColumnRatio)
 	elseif event.kind == "end" then
 		BattleUI.showResult(event.result or "draw", event.crowns or { 0, 0 })
 	end

@@ -20,8 +20,10 @@ local UIKit = require(script.Parent.UIKit)
 local BattleUI = {}
 
 -- Deel van het scherm dat de UI inneemt (de camera houdt hier rekening mee).
-BattleUI.TopFraction = 0.1
-BattleUI.BottomFraction = 0.27
+BattleUI.TopFraction = 0.08
+BattleUI.BottomFraction = 0.23
+-- Breedte van het staande speelvlak op pc, als deel van de schermhoogte.
+BattleUI.ColumnRatio = 0.58
 
 local C = UIKit.Colors
 local F = UIKit.Fonts
@@ -569,7 +571,7 @@ function BattleUI.init(playerGui: PlayerGui, onRematch: () -> ())
 	local function fitColumn()
 		local size = root.AbsoluteSize
 		if size.Y > 0 then
-			column.Size = UDim2.new(0, math.min(size.X, size.Y * 0.62), 1, 0)
+			column.Size = UDim2.new(0, math.min(size.X, size.Y * BattleUI.ColumnRatio), 1, 0)
 		end
 	end
 	root:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitColumn)

@@ -58,6 +58,14 @@ function ArenaLayout.fromWorld(origin: Vector3, position: Vector3): (number, num
 	return rel.X / t + ArenaLayout.Width / 2, -rel.Z / t + ArenaLayout.Length / 2
 end
 
+-- Troepen staan altijd midden op een tegel (net als in andere spellen van dit genre),
+-- zodat je precies kunt kiezen waar ze komen. Geeft het midden van de tegel onder (x, y).
+function ArenaLayout.snapToTile(x: number, y: number): (number, number)
+	local tx = math.clamp(math.floor(x), 0, ArenaLayout.Width - 1) + 0.5
+	local ty = math.clamp(math.floor(y), 0, ArenaLayout.Length - 1) + 0.5
+	return tx, ty
+end
+
 function ArenaLayout.isInBounds(x: number, y: number): boolean
 	return x >= 0.5 and x <= ArenaLayout.Width - 0.5 and y >= 0.5 and y <= ArenaLayout.Length - 0.5
 end

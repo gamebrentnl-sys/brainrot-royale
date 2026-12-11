@@ -81,7 +81,8 @@ local function plainPart(parent: Instance, size: Vector3, cframe: CFrame, color:
 	return part
 end
 
--- Lichte vlakken (met een rand) waar je mag neerzetten.
+-- Bij een troep: elke tegel waar je mag neerzetten krijgt een licht vakje (zo zie je het raster),
+-- de rest van het veld kleurt rood. Bij een spreuk: alleen de cirkel van de inslag.
 local function showZone(cardId: string)
 	clearZone()
 	local o = origin
@@ -94,49 +95,51 @@ local function showZone(cardId: string)
 	folder.Parent = Workspace
 	zoneFolder = folder
 
-	if card.Troop then
+	local troop = card.Troop
+	if troop then
 		local white = Color3.fromRGB(255, 255, 255)
-		for _, rect in ArenaLayout.deployRects(PLAYER_SIDE, destroyed) do
-			local sizeX = (rect.MaxX - rect.MinX) * TILE
-			local sizeZ = (rect.MaxY - rect.MinY) * TILE
-			local center = ArenaLayout.toWorld(o, (rect.MinX + rect.MaxX) / 2, (rect.MinY + rect.MaxY) / 2, 0.15)
-			plainPart(folder, Vector3.new(sizeX, 0.1, sizeZ), CFrame.new(center), white, 0.85)
-			-- Randjes.
-			for _, sideZ in { -1, 1 } do
-				plainPart(
-					folder,
-					Vector3.new(sizeX, 0.15, 0.3),
-					CFrame.new(center + Vector3.new(0, 0, sideZ * sizeZ / 2)),
-					white,
-					0.35
-				)
-			end
-			for _, sideX in { -1, 1 } do
-				plainPart(
-					folder,
-					Vector3.new(0.3, 0.15, sizeZ),
-					CFrame.new(center + Vector3.new(sideX * sizeX / 2, 0, 0)),
-					white,
-					0.35
-				)
+		local red = Color3.fromRGB(255, 60, 60)
+		for row = 0, ArenaLayout.Length - 1 do
+			local y = row + 0.5
+			-- Rode stroken: aaneengesloten tegels waar het niet mag, per rij samengevoegd tot één vlak.
+			local runStart: number? = nil
+			for col = 0, ArenaLayout.Width do
+				local allowed = col < ArenaLayout.Width and ArenaLayout.canDeploy(PLAYER_SIDE, col + 0.5, y, destroyed)
+				local forbidden = col < ArenaLayout.Width and not allowed
+				if forbidden and runStart == nil then
+					runStart = col
+				elseif not forbidden and runStart ~= nil then
+					local startCol: number = runStart
+					local center = ArenaLayout.toWorld(o, (startCol + col) / 2, y, 0.12)
+					plainPart(folder, Vector3.new((col - startCol) * TILE, 0.1, TILE), CFrame.new(center), red, 0.78)
+					runStart = nil
+				end
+				if allowed then
+					local center = ArenaLayout.toWorld(o, col + 0.5, y, 0.12)
+					plainPart(folder, Vector3.new(TILE * 0.88, 0.1, TILE * 0.88), CFrame.new(center), white, 0.82)
+				end
 			end
 		end
 	end
 
-	-- Cirkel op de grond die laat zien waar de kaart komt (bij een spreuk: hoe groot de inslag is).
-	local radius = if card.Spell then card.Spell.Radius elseif card.Troop then card.Troop.Radius + 0.3 else 1
-	local g = plainPart(
-		folder,
-		Vector3.new(0.3, radius * 2 * TILE, radius * 2 * TILE),
-		CFrame.new(),
-		Color3.fromRGB(255, 255, 255),
-		1
-	)
-	g.Shape = Enum.PartType.Cylinder
+	-- Bij een troep: een vakje op de gekozen tegel. Bij een spreuk: cirkel met de grootte van de inslag.
+	local g: Part
+	if troop then
+		g = plainPart(folder, Vector3.new(TILE, 0.2, TILE), CFrame.new(), Color3.fromRGB(255, 255, 255), 1)
+	else
+		local radius = if card.Spell then card.Spell.Radius else 1
+		g = plainPart(
+			folder,
+			Vector3.new(0.3, radius * 2 * TILE, radius * 2 * TILE),
+			CFrame.new(),
+			Color3.fromRGB(255, 255, 255),
+			1
+		)
+		g.Shape = Enum.PartType.Cylinder
+	end
 	ghost = g
 
-	-- Doorzichtig poppetje boven de cirkel.
-	local troop = card.Troop
+	-- Doorzichtig poppetje op de gekozen tegel.
 	if troop then
 		local model = CharacterModels.build(cardId, troop.Height * TILE * CharacterModels.VisualScale)
 		CharacterModels.setTransparency(model, 0.5)
@@ -146,6 +149,15 @@ local function showZone(cardId: string)
 	end
 end
 
+-- Waar de kaart echt komt: troepen klikken vast op het midden van een tegel.
+local function placementSpot(cardId: string, x: number, y: number): (number, number)
+	local card = Cards.get(cardId)
+	if card and card.Troop then
+		return ArenaLayout.snapToTile(x, y)
+	end
+	return x, y
+end
+
 local function moveGhost(position: Vector3)
 	local g, o = ghost, origin
 	local cardId = BattleUI.getSelectedCardId()
@@ -153,19 +165,20 @@ local function moveGhost(position: Vector3)
 		return
 	end
 	local model = ghostModel
-	local x, y = screenToTile(position)
-	if not (x and y) or not ArenaLayout.isInBounds(x, y) then
+	local rawX, rawY = screenToTile(position)
+	if not (rawX and rawY) or not ArenaLayout.isInBounds(rawX, rawY) then
 		g.Transparency = 1
 		if model then
 			model:PivotTo(CFrame.new(0, -1000, 0))
 		end
 		return
 	end
+	local x, y = placementSpot(cardId, rawX, rawY)
 	local valid = isValid(cardId, x, y)
-	g.Transparency = 0.45
+	g.Transparency = if model then 0.3 else 0.45
 	g.Color = if valid then Color3.fromRGB(90, 160, 255) else Color3.fromRGB(255, 70, 70)
-	local spot = ArenaLayout.toWorld(o, x, y, 0.3)
-	g.CFrame = CFrame.new(spot) * CFrame.Angles(0, 0, math.rad(90))
+	local spot = ArenaLayout.toWorld(o, x, y, 0.2)
+	g.CFrame = if model then CFrame.new(spot) else CFrame.new(spot) * CFrame.Angles(0, 0, math.rad(90))
 	if model then
 		local facing = Vector3.new(0, 0, -1)
 		model:PivotTo(if valid then CFrame.lookAt(spot, spot + facing) else CFrame.new(0, -1000, 0))
@@ -182,10 +195,11 @@ local function tryPlace(position: Vector3)
 		BattleUI.toast("Wacht tot het gevecht begint")
 		return
 	end
-	local x, y = screenToTile(position)
-	if not (x and y) then
+	local rawX, rawY = screenToTile(position)
+	if not (rawX and rawY) then
 		return
 	end
+	local x, y = placementSpot(cardId, rawX, rawY)
 	local card = Cards.get(cardId)
 	if not card then
 		return
