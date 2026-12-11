@@ -32,6 +32,13 @@ local GameConfig = {
 		King = { Hp = 3200, Damage = 90, HitSpeed = 1.0, Range = 7, Radius = 2 },
 	},
 
+	-- Echte 3D-modellen (AI-test). Staat dit aan en staat er in Studio een model in
+	-- ReplicatedStorage > ArtModels (bijv. "SideTower" of "PolpoPizzaiolo"), dan gebruikt de game dat model
+	-- in plaats van de blokjes-versie. Zet Enabled op false om terug te gaan.
+	ImportedModels = {
+		Enabled = true,
+	},
+
 	-- Kleuren van de twee teams.
 	TeamColors = {
 		[1] = Color3.fromRGB(60, 140, 255), -- Blauw: jij (onder)
