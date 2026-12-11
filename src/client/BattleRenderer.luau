@@ -105,6 +105,8 @@ local function makeBar(
 	gui.StudsOffsetWorldSpace = Vector3.new(0, offsetY, 0)
 	gui.AlwaysOnTop = true
 	gui.LightInfluence = 0
+	-- Kinderen altijd boven hun ouder tekenen (anders vallen iconen achter het schildje).
+	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	gui.ClipsDescendants = false
 
 	local back = Instance.new("Frame")
@@ -519,8 +521,8 @@ local function createTowerBars()
 		-- Kleine, compacte balk zoals in het genre: bij de tegenstander boven de toren, bij jou eronder
 		-- (aan de kant van de camera), zodat de balken de torens niet bedekken.
 		local mine = spot.Side == 1
-		local barY = if mine then spot.Y - (if spot.IsKing then 2.4 else 1.9) else spot.Y
-		local barHeight = if mine then 0.5 elseif spot.IsKing then KING_TOWER_TOP + 3.5 else SIDE_TOWER_TOP + 3
+		local barY = if mine then spot.Y - (if spot.IsKing then 2.9 else 2.3) else spot.Y
+		local barHeight = if mine then 0.5 elseif spot.IsKing then KING_TOWER_TOP + 5 else SIDE_TOWER_TOP + 4.5
 		local anchor = Effects.newPart(
 			Vector3.one * 0.2,
 			CFrame.new(worldPosition(spot.X, barY, barHeight)),
@@ -530,7 +532,7 @@ local function createTowerBars()
 		anchor.Parent = folder
 		local width = if spot.IsKing then 70 else 58
 		local barThickness = 10
-		local badgeSize = 22
+		local badgeSize = 18
 		local labelHeight = 15
 		local gui, fill = makeBar(folder, anchor, width, barThickness, 0, GameConfig.TeamColors[spot.Side])
 		gui.Size = UDim2.fromOffset(width + badgeSize + 2, labelHeight + barThickness)
