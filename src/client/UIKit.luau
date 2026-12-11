@@ -9,10 +9,10 @@ local UIAssets = require(script.Parent.UIAssets)
 
 local UIKit = {}
 
--- Eén vet display-font voor alles (zoals in het genre): koppen, getallen én kleine labels.
+-- Eén strak, zwaar schreefloos font voor alles: koppen, getallen en kleine labels.
 UIKit.Fonts = {
-	Title = Enum.Font.LuckiestGuy,
-	Body = Enum.Font.LuckiestGuy,
+	Title = Enum.Font.GothamBlack,
+	Body = Enum.Font.GothamBlack,
 }
 
 -- Vaste maten, zodat alle vlakken dezelfde hoeken en randen hebben.
@@ -93,7 +93,76 @@ function UIKit.aspect(parent: Instance, ratio: number): UIAspectRatioConstraint
 	return a
 end
 
--- Tekst met een dikke cartoon-rand.
+-- Tekst in de HUD-stijl: strak vet font, dunne donkere rand en een harde schaduw 2 px eronder.
+-- De schaduw is een tweede label naast het echte label (in Roblox tekent een kind altijd boven zijn ouder).
+-- Hij volgt automatisch tekst, plek, grootte, zichtbaarheid en doorzichtigheid van het echte label.
+local shadows: { [TextLabel]: TextLabel } = setmetatable({}, { __mode = "k" }) :: any
+local SHADOW_SYNC = {
+	"Text",
+	"Size",
+	"AnchorPoint",
+	"Visible",
+	"TextXAlignment",
+	"TextYAlignment",
+	"TextScaled",
+	"TextSize",
+	"Font",
+	"Rotation",
+	"SizeConstraint",
+	"ZIndex",
+}
+
+local function addShadow(label: TextLabel, offset: number)
+	local shadow = Instance.new("TextLabel")
+	shadow.Name = label.Name .. "Shadow"
+	shadow.BackgroundTransparency = 1
+	shadow.TextColor3 = UIKit.Colors.Ink
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = UIKit.Colors.Ink
+	stroke.LineJoinMode = Enum.LineJoinMode.Round
+	stroke.Parent = shadow
+	local labelStroke = label:FindFirstChildOfClass("UIStroke")
+
+	local function syncTransparency()
+		local t = label.TextTransparency
+		shadow.TextTransparency = 1 - (1 - t) * 0.55
+		stroke.Transparency = shadow.TextTransparency
+		stroke.Thickness = if labelStroke then labelStroke.Thickness else 1
+	end
+	local function syncPosition()
+		shadow.Position = label.Position + UDim2.fromOffset(0, offset)
+	end
+	for _, property in SHADOW_SYNC do
+		(shadow :: any)[property] = (label :: any)[property]
+		label:GetPropertyChangedSignal(property):Connect(function()
+			(shadow :: any)[property] = (label :: any)[property]
+		end)
+	end
+	syncPosition()
+	syncTransparency()
+	label:GetPropertyChangedSignal("Position"):Connect(syncPosition)
+	label:GetPropertyChangedSignal("TextTransparency"):Connect(syncTransparency)
+	-- Maximale tekstgrootte en schaal (stuiter-animaties) gaan mee.
+	label.ChildAdded:Connect(function(child)
+		if child:IsA("UITextSizeConstraint") then
+			local copy = child:Clone()
+			copy.Parent = shadow
+			child:GetPropertyChangedSignal("MaxTextSize"):Connect(function()
+				copy.MaxTextSize = child.MaxTextSize
+			end)
+		end
+	end)
+	label:GetPropertyChangedSignal("Parent"):Connect(function()
+		if label.Parent and shadow.Parent ~= label.Parent then
+			shadow.Parent = label.Parent
+		end
+	end)
+	label.Destroying:Connect(function()
+		shadow:Destroy()
+	end)
+	shadows[label] = shadow
+end
+
 function UIKit.text(
 	parent: Instance,
 	text: string,
@@ -102,6 +171,7 @@ function UIKit.text(
 	font: Enum.Font?,
 	strokeThickness: number?
 ): TextLabel
+	local thickness = strokeThickness or 1.5
 	local l = Instance.new("TextLabel")
 	l.BackgroundTransparency = 1
 	l.Font = font or UIKit.Fonts.Title
@@ -111,18 +181,21 @@ function UIKit.text(
 	l.Size = size
 	l.Position = position
 	local s = Instance.new("UIStroke")
-	s.Thickness = strokeThickness or 2
+	s.Thickness = thickness
 	s.Color = UIKit.Colors.Ink
 	s.LineJoinMode = Enum.LineJoinMode.Round
 	s.Parent = l
-	-- Tekst is bovenin wit en onderin iets koeler: geeft letters wat volume.
-	local sheen = Instance.new("UIGradient")
-	sheen.Name = "TextSheen"
-	sheen.Rotation = 90
-	sheen.Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(214, 212, 236))
-	sheen.Parent = l
+	-- Eerst de schaduw in de ouder zetten, dan het label: bij gelijke ZIndex komt het label erbovenop.
+	addShadow(l, if thickness >= 3 then 3 else 2)
+	shadows[l].Parent = parent
 	l.Parent = parent
 	return l
+end
+
+-- Vaste tekstgrootte in pixels (in plaats van meeschalen): zo zijn alle labels van één soort even groot.
+function UIKit.textSize(label: TextLabel, pixels: number)
+	label.TextScaled = false
+	label.TextSize = pixels
 end
 
 -- Afgeschuinde rand: een dun licht lijntje bovenin en een donkere strook onderin, binnen het vlak.
@@ -226,6 +299,15 @@ function UIKit.scale(parent: GuiObject): UIScale
 	end
 	local s = Instance.new("UIScale")
 	s.Parent = parent
+	-- De schaduw van een tekst stuitert mee.
+	local shadow = if parent:IsA("TextLabel") then shadows[parent] else nil
+	if shadow then
+		local copy = Instance.new("UIScale")
+		copy.Parent = shadow
+		s:GetPropertyChangedSignal("Scale"):Connect(function()
+			copy.Scale = s.Scale
+		end)
+	end
 	return s
 end
 
@@ -276,7 +358,7 @@ function UIKit.button(parent: Instance, text: string, color: Color3, darkColor: 
 			child:Destroy()
 		end
 	end
-	local label = UIKit.text(face, text, UDim2.fromScale(0.86, 0.62), UDim2.fromScale(0.07, 0.17), UIKit.Fonts.Title, 3)
+	local label = UIKit.text(face, text, UDim2.fromScale(0.86, 0.62), UDim2.fromScale(0.07, 0.17), UIKit.Fonts.Title, 2)
 	label.ZIndex = face.ZIndex + 2
 
 	button.MouseButton1Down:Connect(function()
