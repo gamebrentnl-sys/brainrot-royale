@@ -202,12 +202,12 @@ function Effects.text(position: Vector3, text: string, color: Color3, size: numb
 	local label = Instance.new("TextLabel")
 	label.BackgroundTransparency = 1
 	label.Size = UDim2.fromScale(1, 1)
-	label.Font = Enum.Font.LuckiestGuy
+	label.Font = Enum.Font.GothamBlack
 	label.TextScaled = true
 	label.Text = text
 	label.TextColor3 = color
 	local stroke = Instance.new("UIStroke")
-	stroke.Thickness = 2.5
+	stroke.Thickness = 2
 	stroke.Color = Color3.fromRGB(28, 20, 40)
 	stroke.Parent = label
 	label.Parent = gui

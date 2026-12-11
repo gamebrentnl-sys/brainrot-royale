@@ -17,7 +17,6 @@ local ArenaBuilder = require(script.Parent.ArenaBuilder)
 local CameraController = require(script.Parent.CameraController)
 local CharacterModels = require(script.Parent.CharacterModels)
 local Effects = require(script.Parent.Effects)
-local UIAssets = require(script.Parent.UIAssets)
 local UIKit = require(script.Parent.UIKit)
 
 local TILE = ArenaLayout.TileSize
@@ -88,9 +87,9 @@ local function groundY(): number
 	return origin.Y + ArenaLayout.GroundHeight
 end
 
--- Levensbalk boven een troep of toren, in de stijl van het genre: een strakke balk met kleine hoeken,
--- donkere rand, een lichte strook bovenin en een donkere onderin. Bij schade blijft een licht "spoor"
--- even staan en loopt dan leeg, zodat je ziet hoeveel er net af ging.
+-- Levensbalk boven een troep of toren, plat en dun zoals in het genre: een donker spoor met 1 px rand,
+-- een effen vulling in de teamkleur (onderste 40% iets donkerder) en geen glans.
+-- Bij schade blijft een wit "spoor" even staan en loopt dan leeg, zodat je ziet hoeveel er net af ging.
 local function makeBar(
 	parent: Instance,
 	adornee: BasePart,
@@ -112,21 +111,21 @@ local function makeBar(
 	local back = Instance.new("Frame")
 	back.Name = "Back"
 	back.Size = UDim2.fromScale(1, 1)
-	back.BackgroundColor3 = Color3.fromRGB(26, 20, 40)
+	back.BackgroundColor3 = Color3.fromRGB(34, 26, 48)
 	back.BorderSizePixel = 0
 	back.Parent = gui
 	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0, 3)
+	corner.CornerRadius = UDim.new(0, 2)
 	corner.Parent = back
 	local stroke = Instance.new("UIStroke")
-	stroke.Thickness = 2
+	stroke.Thickness = 1
 	stroke.Color = INK
 	stroke.Parent = back
 
 	local trail = Instance.new("Frame")
 	trail.Name = "Trail"
 	trail.Size = UDim2.fromScale(1, 1)
-	trail.BackgroundColor3 = Color3.fromRGB(255, 238, 180)
+	trail.BackgroundColor3 = Color3.new(1, 1, 1)
 	trail.BorderSizePixel = 0
 	trail.ZIndex = 2
 	trail.Parent = back
@@ -135,44 +134,22 @@ local function makeBar(
 	local fill = Instance.new("Frame")
 	fill.Name = "Fill"
 	fill.Size = UDim2.fromScale(1, 1)
-	fill.BackgroundColor3 = color
+	fill.BackgroundColor3 = Color3.new(1, 1, 1)
 	fill.BorderSizePixel = 0
 	fill.ZIndex = 3
 	fill.Parent = back
 	corner:Clone().Parent = fill
-	local shine = Instance.new("Frame")
-	shine.Size = UDim2.fromScale(1, 0.4)
-	shine.BackgroundColor3 = Color3.new(1, 1, 1)
-	shine.BackgroundTransparency = 0.55
-	shine.BorderSizePixel = 0
-	shine.ZIndex = 4
-	shine.Parent = fill
-	corner:Clone().Parent = shine
-	local bottom = Instance.new("Frame")
-	bottom.Size = UDim2.fromScale(1, 0.3)
-	bottom.Position = UDim2.fromScale(0, 0.7)
-	bottom.BackgroundColor3 = Color3.new(0, 0, 0)
-	bottom.BackgroundTransparency = 0.72
-	bottom.BorderSizePixel = 0
-	bottom.ZIndex = 4
-	bottom.Parent = fill
-
-	-- Met de sprite-sheet: getekende balk in plaats van de vlakken hierboven.
-	if UIAssets.enabled() then
-		local sliceScale = height / 32
-		back.BackgroundTransparency = 1
-		stroke:Destroy()
-		UIAssets.image(back, "barBack", nil, sliceScale).ZIndex = 1
-		for _, bar in { trail, fill } do
-			bar.BackgroundTransparency = 1
-			for _, child in bar:GetChildren() do
-				if not child:IsA("UICorner") then
-					child:Destroy()
-				end
-			end
-			UIAssets.image(bar, "barFill", bar.BackgroundColor3, sliceScale).ZIndex = bar.ZIndex
-		end
-	end
+	-- Harde overgang: bovenste 60% de teamkleur, onderste 40% 15% donkerder.
+	local darker = color:Lerp(Color3.new(0, 0, 0), 0.15)
+	local split = Instance.new("UIGradient")
+	split.Rotation = 90
+	split.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, color),
+		ColorSequenceKeypoint.new(0.6, color),
+		ColorSequenceKeypoint.new(0.601, darker),
+		ColorSequenceKeypoint.new(1, darker),
+	})
+	split.Parent = fill
 
 	fill:GetPropertyChangedSignal("Size"):Connect(function()
 		local target = fill.Size
@@ -244,7 +221,7 @@ local function createUnit(snap: BattleTypes.UnitSnapshot): UnitView?
 	ringPart.Parent = folder
 
 	local root = model.PrimaryPart :: BasePart
-	local hpBar, hpFill = makeBar(folder, root, math.clamp(diameter * 8, 30, 56), 7, height + 1.6, teamColor)
+	local hpBar, hpFill = makeBar(folder, root, math.clamp(diameter * 6, 26, 40), 4, height + 1.6, teamColor)
 	hpBar.Enabled = false
 
 	return {
@@ -531,47 +508,55 @@ local function createTowerBars()
 		) or Instance.new("Part")
 		anchor.Transparency = 1
 		anchor.Parent = folder
-		local width = if spot.IsKing then 70 else 58
-		local barThickness = 10
-		local badgeSize = 18
-		local labelHeight = 15
+		local width = if spot.IsKing then 64 else 52
+		local barThickness = if spot.IsKing then 8 else 6
+		local badgeWidth, badgeHeight = 14, 16
+		local labelHeight = 13
+		local gap = 3
 		local gui, fill = makeBar(folder, anchor, width, barThickness, 0, GameConfig.TeamColors[spot.Side])
-		gui.Size = UDim2.fromOffset(width + badgeSize + 2, labelHeight + barThickness)
+		gui.Size = UDim2.fromOffset(width + badgeWidth + gap, labelHeight + barThickness + 1)
 		local back = fill.Parent :: Frame
 		back.Size = UDim2.fromOffset(width, barThickness)
-		back.Position = UDim2.new(0, badgeSize + 2, 1, -barThickness)
+		back.Position = UDim2.new(0, badgeWidth + gap, 1, -barThickness - 1)
 
-		-- Het getal staat links boven de balk.
+		-- Het getal staat links boven de balk, 12 px.
 		local label = UIKit.text(
 			gui,
 			"",
 			UDim2.fromOffset(width, labelHeight),
-			UDim2.fromOffset(badgeSize + 4, -1),
+			UDim2.fromOffset(badgeWidth + gap, -2),
 			UIKit.Fonts.Title,
-			2
+			1.5
 		)
-		label.TextScaled = false
-		label.TextSize = 15
+		UIKit.textSize(label, 12)
 		label.TextXAlignment = Enum.TextXAlignment.Left
+		label.TextYAlignment = Enum.TextYAlignment.Bottom
 		label.ZIndex = 3
 
-		-- Vierkant schildje in de teamkleur links van de balk: kroon voor de koning, torentje voor de zijtorens.
+		-- Klein schildje in de teamkleur links van de balk: kroon voor de koning, torentje voor de zijtorens.
 		local team = GameConfig.TeamColors[spot.Side]
-		local badge = UIKit.plate(
-			gui,
-			"Badge",
-			UDim2.fromOffset(badgeSize, badgeSize),
-			UDim2.new(0, 0, 1, -barThickness / 2),
-			team
-		)
+		local badge = Instance.new("Frame")
+		badge.Name = "Badge"
+		badge.Size = UDim2.fromOffset(badgeWidth, badgeHeight)
+		badge.Position = UDim2.new(0, 0, 1, -barThickness / 2 - 1)
 		badge.AnchorPoint = Vector2.new(0, 0.5)
+		badge.BackgroundColor3 = team
+		badge.BorderSizePixel = 0
 		badge.ZIndex = 5
+		badge.Parent = gui
+		local badgeCorner = Instance.new("UICorner")
+		badgeCorner.CornerRadius = UDim.new(0, 3)
+		badgeCorner.Parent = badge
+		local badgeStroke = Instance.new("UIStroke")
+		badgeStroke.Thickness = 1
+		badgeStroke.Color = INK
+		badgeStroke.Parent = badge
 		if spot.IsKing then
-			local crown = UIKit.crown(badge, UDim2.fromScale(0.9, 0.9), UDim2.fromScale(0.05, 0.02))
+			local crown = UIKit.crown(badge, UDim2.fromScale(0.9, 0.9), UDim2.fromScale(0.05, 0.05))
 			crown.ZIndex = 7
 			UIKit.setCrown(crown, true)
 		else
-			local icon = UIKit.towerIcon(badge, UDim2.fromScale(0.74, 0.74), UDim2.fromScale(0.13, 0.1))
+			local icon = UIKit.towerIcon(badge, UDim2.fromScale(0.8, 0.8), UDim2.fromScale(0.1, 0.1))
 			icon.ZIndex = 7
 		end
 
