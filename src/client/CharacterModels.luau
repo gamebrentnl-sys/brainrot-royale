@@ -11,6 +11,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Cards = require(ReplicatedStorage.Shared.Cards)
+local ImportedModels = require(script.Parent.ImportedModels)
 
 local CharacterModels = {}
 
@@ -495,6 +496,12 @@ end
 -- Het model heeft een onzichtbaar "Root"-onderdeel op de grond als PrimaryPart.
 function CharacterModels.build(cardId: string, height: number): Model
 	local card = Cards.get(cardId)
+	-- Is er een echt 3D-model voor deze kaart (zie ImportedModels)? Dan gebruiken we dat.
+	local imported = ImportedModels.build(cardId, height)
+	if imported then
+		imported.Name = if card then card.Name else cardId
+		return imported
+	end
 	local design = designs[cardId] or fallbackDesign()
 	local model = Instance.new("Model")
 	model.Name = if card then card.Name else cardId

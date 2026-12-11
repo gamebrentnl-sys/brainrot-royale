@@ -8,6 +8,7 @@ local RunService = game:GetService("RunService")
 
 local GameConfig = require(ReplicatedStorage.Shared.GameConfig)
 local Net = require(ReplicatedStorage.Shared.Net)
+local ArtLoader = require(script.Parent.ArtLoader)
 local Battle = require(script.Parent.Battle)
 local Bot = require(script.Parent.Bot)
 local BattleTypes = require(ReplicatedStorage.Shared.BattleTypes)
@@ -20,6 +21,9 @@ type Battle = ServerTypes.Battle
 
 -- Geen poppetjes: je bent de "generaal" die van bovenaf kijkt.
 Players.CharacterAutoLoads = false
+
+-- Echte 3D-modellen ophalen (als er asset-ID's zijn ingevuld).
+ArtLoader.start()
 
 local remotes = Net.setup()
 local TICK = GameConfig.Battle.TickRate

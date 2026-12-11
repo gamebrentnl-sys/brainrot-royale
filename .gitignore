@@ -16,3 +16,9 @@ __pycache__/
 desktop.ini
 roblox.yml
 sourcemap.json
+*.log
+
+# Tussenbestanden van de Blender-scripts
+*.blend
+*.blend1
+tools/blender3d/out/
