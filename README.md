@@ -130,13 +130,22 @@ Druk in Studio op **Play** (met Rojo verbonden). Je ziet van bovenaf een arena m
 
 De poppetjes, torens en de arena zijn gebouwd uit simpele Roblox-vormen (bollen, cilinders, blokken) in een vrolijke cartoon-stijl. Later kunnen we ze vervangen door echte 3D-modellen.
 
+### Nieuwe kaarten testen
+
+Er is nog geen kaartencollectie. Welke 8 kaarten jij krijgt, staat in `PlayerDeck` in `src/shared/GameConfig.luau`; het deck van de bot staat eronder in `BotDeck`. Zet er de Id's van kaarten uit `src/shared/Cards.luau` in. Nu zitten de 4 kaarten van Pasta Plaza in jouw deck: Clippini, Buzzini (vliegen), Pentolino en het gebouw Cannoncino.
+
+- **Vliegende troepen** zweven boven het veld en vliegen recht over de rivier. Alleen troepen die lucht raken (zoals Polpo Pizza en Lampadina), torens en spreuken kunnen ze raken.
+- **Gebouwen** staan stil, verliezen langzaam levens en verdwijnen na hun tijd. Troepen die alleen gebouwen aanvallen (zoals Scooterino) lopen er ook op af.
+- **Blauwe gloed** = verdoofd of bevroren, **paarse gloed** = vertraagd.
+
 ### Zelf dingen aanpassen
 
 | Wat | Bestand |
 | --- | --- |
 | Levens, schade, snelheid en kosten van kaarten | `src/shared/Cards.luau` |
 | Speeltijd, Aura-snelheid, torens en je deck | `src/shared/GameConfig.luau` |
-| Hoe de poppetjes eruitzien | `src/client/CharacterModels.luau` |
+| Hoe de poppetjes eruitzien | `src/client/CharacterModels.luau` (nieuwe kaarten: `src/client/CardDesigns.luau`) |
+| De eigen gimmick ("twist") van een kaart | `src/server/Twists.luau` |
 | Kleuren, lettertypes en knoppen van het scherm | `src/client/UIKit.luau` |
 | Het scherm tijdens het gevecht (kaarten, Aura, klok, eindscherm) | `src/client/BattleUI.luau` |
 | Effecten (projectielen, explosies, schadegetallen) | `src/client/Effects.luau` |

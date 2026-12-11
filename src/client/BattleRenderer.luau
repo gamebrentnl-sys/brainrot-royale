@@ -24,6 +24,8 @@ local MAX_HIGHLIGHTS = 26
 local SIDE_TOWER_TOP = 9
 local KING_TOWER_TOP = 12
 local VISUAL_SCALE = CharacterModels.VisualScale
+-- Vliegende troepen zweven zoveel studs boven de grond.
+local FLY_HEIGHT = 5
 
 type UnitView = {
 	Id: number,
@@ -46,6 +48,10 @@ type UnitView = {
 	LungeDir: Vector3,
 	Flash: number,
 	Offset: number,
+	Flying: boolean,
+	Static: boolean, -- gebouwen: staan stil, geen loopanimatie
+	Stunned: boolean,
+	Slowed: boolean,
 }
 
 type TowerView = {
@@ -206,6 +212,10 @@ local function createUnit(snap: BattleTypes.UnitSnapshot): UnitView?
 		LungeDir = Vector3.zero,
 		Flash = 0,
 		Offset = math.random() * 10,
+		Flying = troop.Flying == true,
+		Static = troop.Building == true,
+		Stunned = false,
+		Slowed = false,
 	}
 end
 
@@ -286,9 +296,9 @@ local function playHit(effect: BattleTypes.Effect)
 		attacker.Lunge = 1
 	end
 
-	local cardId = if attacker then attacker.CardId else ""
+	local cardId = effect.card or (if attacker then attacker.CardId else "")
 	local from = if attacker
-		then attacker.Position + Vector3.new(0, attacker.Height * 0.7, 0)
+		then attacker.Position + Vector3.new(0, attacker.Height * 0.7 + (if attacker.Flying then FLY_HEIGHT else 0), 0)
 		else worldPosition(effect.x, effect.y, 3)
 
 	if cardId == "LampadinaMagica" then
@@ -298,7 +308,7 @@ local function playHit(effect: BattleTypes.Effect)
 			Effects.ring(to, zapColor, splash * TILE, 0.35)
 		end
 	elseif effect.ranged then
-		local look = if cardId == "PolpoPizzaiolo" then "pizza" else "ball"
+		local look = if cardId == "PolpoPizzaiolo" then "pizza" elseif cardId == "Cannoncino" then "cannon" else "ball"
 		Effects.projectile(look, from, to, 0.3, teamColor, function()
 			if look == "pizza" then
 				Effects.burst(to, { Color3.fromRGB(250, 205, 90), Color3.fromRGB(200, 45, 40) }, 7, 18, 0.5)
@@ -340,8 +350,8 @@ local function playSpell(effect: BattleTypes.Effect)
 		marker.Transparency = 0.75
 	end
 
-	-- De gehaktbal komt uit de lucht vallen, met vuurstaart.
-	local meatball = CharacterModels.build("PolpettaCometa", 6)
+	-- De spreuk (bijvoorbeeld de gehaktbal) komt uit de lucht vallen, met vuurstaart.
+	local meatball = CharacterModels.build(effect.card or "PolpettaCometa", 6)
 	meatball.Parent = folder
 	local skyStart = target + Vector3.new(0, 55, 25)
 	local age = 0
@@ -373,6 +383,40 @@ local function playSpell(effect: BattleTypes.Effect)
 	end)
 end
 
+-- Een plek op de grond die een tijdje iets doet (brandplek, gladde vlek): gekleurde schijf die vervaagt.
+local function playZone(effect: BattleTypes.Effect)
+	local folder = visuals
+	if not folder then
+		return
+	end
+	local card = effect.card and Cards.get(effect.card)
+	local color = if card then card.Color else Color3.fromRGB(255, 150, 60)
+	local radius = (effect.radius or 1) * TILE
+	local duration = effect.delay or 2
+	local disc = Effects.newPart(
+		Vector3.new(0.2, radius * 2, radius * 2),
+		CFrame.new(worldPosition(effect.x, effect.y, 0.12)) * CFrame.Angles(0, 0, math.pi / 2),
+		color,
+		Enum.PartType.Cylinder,
+		Enum.Material.Neon
+	)
+	if not disc then
+		return
+	end
+	disc.Transparency = 0.55
+	disc.Parent = folder
+	local age = 0
+	Effects.animate(function(dt)
+		age += dt
+		disc.Transparency = 0.55 + 0.45 * math.clamp(age / duration, 0, 1) + math.sin(age * 8) * 0.05
+		if age >= duration then
+			disc:Destroy()
+			return true
+		end
+		return false
+	end)
+end
+
 local function playEffect(effect: BattleTypes.Effect)
 	if effect.kind == "hit" then
 		playHit(effect)
@@ -381,7 +425,15 @@ local function playEffect(effect: BattleTypes.Effect)
 	elseif effect.kind == "boom" then
 		local radius = (effect.radius or 2) * TILE
 		Effects.explosion(worldPosition(effect.x, effect.y, 1), radius)
-		CameraController.shake(1.2, 0.35)
+		local card = effect.card and Cards.get(effect.card)
+		if card and card.Spell then
+			CameraController.shake(1.2, 0.35)
+		else
+			-- Kleinere ontploffing, bijvoorbeeld als een troep sterft.
+			CameraController.shake(0.5, 0.2)
+		end
+	elseif effect.kind == "zone" then
+		playZone(effect)
 	end
 end
 
@@ -607,6 +659,8 @@ function BattleRenderer.apply(snapshot: BattleTypes.Snapshot)
 				view.Flash = 1
 			end
 			view.Hp = snap.hp
+			view.Stunned = snap.stun == true
+			view.Slowed = snap.slow == true
 			local fraction = math.clamp(snap.hp / snap.maxHp, 0, 1)
 			view.HpFill.Size = UDim2.fromScale(fraction, 1)
 			view.HpBar.Enabled = fraction < 1
@@ -665,10 +719,17 @@ RunService.RenderStepped:Connect(function(dt)
 			Effects.ring(nextPos, GameConfig.TeamColors[view.Side], view.Height * 0.8 + 2, 0.4)
 		end
 
+		-- Verdoofde of bevroren troepen staan stil; gebouwen lopen niet.
+		local alive = if view.Static or view.Stunned then 0 else 1
 		local phase = clock * 11 + view.Offset
-		local hop = math.abs(math.sin(phase)) * 0.12 * view.Height * view.Moving
-		local idle = math.sin(clock * 3 + view.Offset) * 0.04 * view.Height * (1 - view.Moving)
-		local waddle = math.sin(phase) * math.rad(9) * view.Moving
+		local hop = math.abs(math.sin(phase)) * 0.12 * view.Height * view.Moving * alive
+		local idle = math.sin(clock * 3 + view.Offset) * 0.04 * view.Height * (1 - view.Moving) * alive
+		local waddle = math.sin(phase) * math.rad(9) * view.Moving * alive
+		if view.Flying then
+			-- Vliegers zweven en deinen zachtjes op en neer in plaats van te huppelen.
+			hop = FLY_HEIGHT + math.sin(clock * 4 + view.Offset) * 0.4
+			waddle *= 0.3
+		end
 
 		-- Uithalen bij een aanval.
 		local lungeOffset = Vector3.zero
@@ -682,7 +743,7 @@ RunService.RenderStepped:Connect(function(dt)
 			facing = Vector3.new(0, 0, -1)
 		end
 		local drawPos = nextPos + lungeOffset + Vector3.new(0, hop + idle + drop, 0)
-		local lean = math.rad(-8) * view.Moving
+		local lean = math.rad(-8) * view.Moving * alive
 		view.Model:PivotTo(CFrame.lookAt(drawPos, drawPos + facing.Unit) * CFrame.Angles(lean, 0, waddle))
 		view.Ring.CFrame = CFrame.new(Vector3.new(nextPos.X, ground + 0.1, nextPos.Z))
 			* CFrame.Angles(0, 0, math.pi / 2)
@@ -692,7 +753,18 @@ RunService.RenderStepped:Connect(function(dt)
 			if view.Flash > 0 then
 				view.Flash = math.max(0, view.Flash - dt * 7)
 			end
-			h.FillTransparency = 1 - view.Flash * 0.8
+			if view.Stunned then
+				-- Bevroren of verdoofd: lichtblauwe gloed.
+				h.FillColor = Color3.fromRGB(150, 220, 255)
+				h.FillTransparency = 0.45
+			elseif view.Slowed then
+				-- Vertraagd: paarse gloed.
+				h.FillColor = Color3.fromRGB(190, 140, 255)
+				h.FillTransparency = math.min(0.7, 1 - view.Flash * 0.8)
+			else
+				h.FillColor = Color3.new(1, 1, 1)
+				h.FillTransparency = 1 - view.Flash * 0.8
+			end
 		end
 	end
 end)

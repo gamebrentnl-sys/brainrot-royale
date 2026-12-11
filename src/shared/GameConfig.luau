@@ -5,7 +5,7 @@
 
 local GameConfig = {
 	GameName = "Brainrot Royale",
-	Version = "0.2.0",
+	Version = "0.3.0",
 	ResourceName = "Aura",
 
 	Battle = {
@@ -38,8 +38,33 @@ local GameConfig = {
 		[2] = Color3.fromRGB(240, 70, 80), -- Rood: tegenstander (boven)
 	},
 
-	-- Het deck van 8 kaarten waarmee je in fase 1 speelt (zie Cards).
+	-- Het startdeck van 8 kaarten voor nieuwe spelers (zie Cards).
 	StarterDeck = {
+		"Sokkolino",
+		"MiniMuffini",
+		"PolpoPizzaiolo",
+		"BoxerinoBroccolo",
+		"LampadinaMagica",
+		"MonopattinoMatto",
+		"LavatrinoGigante",
+		"PolpettaCometa",
+	},
+
+	-- Zolang er nog geen kaartencollectie is, kies je hier zelf je deck om nieuwe kaarten te testen.
+	-- Zet er precies 8 kaart-Id's in (de Id's staan in Cards.luau).
+	PlayerDeck = {
+		"Clippini",
+		"Buzzini",
+		"Pentolino",
+		"Cannoncino",
+		"Sokkolino",
+		"PolpoPizzaiolo",
+		"MonopattinoMatto",
+		"PolpettaCometa",
+	},
+
+	-- Het deck van de computer-tegenstander.
+	BotDeck = {
 		"Sokkolino",
 		"MiniMuffini",
 		"PolpoPizzaiolo",
