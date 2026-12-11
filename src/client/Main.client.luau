@@ -46,7 +46,7 @@ remotes.BattleEvent.OnClientEvent:Connect(function(event: BattleTypes.BattleEven
 		if typeof(origin) ~= "Vector3" then
 			return
 		end
-		BattleRenderer.start(origin, event.arenaName or "")
+		BattleRenderer.start(origin)
 		Placement.start(origin)
 		BattleUI.showStart()
 		CameraController.focus(origin, BattleUI.TopFraction, BattleUI.BottomFraction)

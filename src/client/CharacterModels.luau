@@ -14,6 +14,10 @@ local Cards = require(ReplicatedStorage.Shared.Cards)
 
 local CharacterModels = {}
 
+-- Poppetjes tekenen we groter dan hun "botsingsrondje" in het spel, zodat je ze goed ziet
+-- (net als in andere spellen van dit genre). Dit verandert niets aan het gevecht zelf.
+CharacterModels.VisualScale = 1.5
+
 local INK = Color3.fromRGB(28, 20, 40)
 local WHITE = Color3.fromRGB(255, 255, 255)
 local MOUTH = Color3.fromRGB(110, 30, 45)
