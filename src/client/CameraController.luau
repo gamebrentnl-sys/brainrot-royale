@@ -1,6 +1,7 @@
 --!strict
--- Vaste camera schuin boven de arena, met jouw kant (blauw) onderaan.
--- Zoomt automatisch zo dat de hele arena past, ook op een staand telefoonscherm.
+-- Vaste camera steil boven de arena (bijna van bovenaf), met jouw kant (blauw) onderaan.
+-- Zoomt automatisch zo ver in dat de arena het speelvlak tussen scorebord en kaarten vult:
+-- op een telefoon zo breed als het scherm, op pc zo hoog als het scherm.
 
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
@@ -10,8 +11,8 @@ local ArenaLayout = require(ReplicatedStorage.Shared.ArenaLayout)
 
 local CameraController = {}
 
-local PITCH = math.rad(60) -- hoe schuin de camera naar beneden kijkt
-local FOV = 45
+local PITCH = math.rad(72) -- hoe steil de camera naar beneden kijkt (90 = recht van boven)
+local FOV = 30 -- smalle lens: minder vertekening, de achterkant wordt niet veel kleiner dan de voorkant
 
 local currentCFrame: CFrame? = nil
 local shakeStrength = 0
@@ -21,43 +22,51 @@ local viewportConnection: RBXScriptConnection? = nil
 local renderConnection: RBXScriptConnection? = nil
 
 -- topFraction/bottomFraction: welk deel van het scherm vrij moet blijven voor de UI.
-function CameraController.focus(origin: Vector3, topFraction: number, bottomFraction: number)
+-- columnRatio: breedte van het speelvlak als deel van de schermhoogte (op pc), zie BattleUI.
+function CameraController.focus(origin: Vector3, topFraction: number, bottomFraction: number, columnRatio: number)
 	local camera = Workspace.CurrentCamera
 	camera.CameraType = Enum.CameraType.Scriptable
 	camera.FieldOfView = FOV
 
 	local w, l = ArenaLayout.Width, ArenaLayout.Length
-	local corners = {
-		ArenaLayout.toWorld(origin, -0.5, -0.5),
-		ArenaLayout.toWorld(origin, w + 0.5, -0.5),
-		ArenaLayout.toWorld(origin, -0.5, l + 0.5),
-		ArenaLayout.toWorld(origin, w + 0.5, l + 0.5),
-		ArenaLayout.toWorld(origin, w / 2, l - 3, 16), -- bovenkant van de vijandelijke koningstoren
+	local margin = 0.3
+	local near = {
+		ArenaLayout.toWorld(origin, -margin, -margin),
+		ArenaLayout.toWorld(origin, w + margin, -margin),
 	}
-	-- Richting van de camera vanaf het midden: omhoog en naar de blauwe kant (+Z).
+	local far = {
+		ArenaLayout.toWorld(origin, -margin, l + margin),
+		ArenaLayout.toWorld(origin, w + margin, l + margin),
+	}
+	-- Richting van de camera vanaf het midden: omhoog en een beetje naar de blauwe kant (+Z).
 	local direction = Vector3.new(0, math.sin(PITCH), math.cos(PITCH))
 
 	local function fits(): boolean
 		local size = camera.ViewportSize
-		for _, corner in corners do
+		local columnWidth = math.min(size.X, size.Y * columnRatio)
+		local left = (size.X - columnWidth) / 2 + 2
+		local right = left + columnWidth - 4
+		for _, corner in near do
 			local p = camera:WorldToViewportPoint(corner)
-			if p.Z <= 0 then
+			if p.Z <= 0 or p.X < left or p.X > right or p.Y > size.Y * (1 - bottomFraction) then
 				return false
 			end
-			if p.X < size.X * 0.02 or p.X > size.X * 0.98 then
-				return false
-			end
-			if p.Y < size.Y * topFraction or p.Y > size.Y * (1 - bottomFraction) then
+		end
+		for _, corner in far do
+			local p = camera:WorldToViewportPoint(corner)
+			-- De achterrand mag een klein stukje onder het scorebord doorlopen.
+			if p.Z <= 0 or p.X < left or p.X > right or p.Y < size.Y * topFraction * 0.4 then
 				return false
 			end
 		end
 		return true
 	end
 
+	-- Zoek de kleinste afstand (= grootste arena) waarbij alles past.
 	local function fit()
-		for distance = 30, 600, 3 do
-			for shift = -14, 14 do
-				local target = ArenaLayout.toWorld(origin, w / 2, l / 2 + shift * 0.5)
+		for distance = 40, 800, 1.5 do
+			for shift = -30, 30 do
+				local target = ArenaLayout.toWorld(origin, w / 2, l / 2 + shift * 0.15)
 				camera.CFrame = CFrame.lookAt(target + direction * distance, target)
 				if fits() then
 					currentCFrame = camera.CFrame
@@ -66,7 +75,7 @@ function CameraController.focus(origin: Vector3, topFraction: number, bottomFrac
 			end
 		end
 		local target = ArenaLayout.toWorld(origin, w / 2, l / 2)
-		currentCFrame = CFrame.lookAt(target + direction * 150, target)
+		currentCFrame = CFrame.lookAt(target + direction * 200, target)
 	end
 
 	fit()
