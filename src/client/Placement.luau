@@ -10,6 +10,7 @@ local Workspace = game:GetService("Workspace")
 local ArenaLayout = require(ReplicatedStorage.Shared.ArenaLayout)
 local BattleTypes = require(ReplicatedStorage.Shared.BattleTypes)
 local Cards = require(ReplicatedStorage.Shared.Cards)
+local Audio = require(script.Parent.Audio)
 local BattleUI = require(script.Parent.BattleUI)
 local CharacterModels = require(script.Parent.CharacterModels)
 
@@ -193,6 +194,7 @@ local function tryPlace(position: Vector3)
 	end
 	if phase ~= "battle" and phase ~= "overtime" then
 		BattleUI.toast("Wacht tot het gevecht begint")
+		Audio.play("CardDeny")
 		return
 	end
 	local rawX, rawY = screenToTile(position)
@@ -206,10 +208,12 @@ local function tryPlace(position: Vector3)
 	end
 	if not isValid(cardId, x, y) then
 		BattleUI.toast("Hier kun je niet neerzetten")
+		Audio.play("CardDeny")
 		return
 	end
 	if BattleUI.currentAura() < card.Cost then
 		BattleUI.toast("Te weinig Aura")
+		Audio.play("CardDeny")
 		return
 	end
 	local play = onPlay

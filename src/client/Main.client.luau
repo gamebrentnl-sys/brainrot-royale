@@ -11,6 +11,7 @@ local StarterGui = game:GetService("StarterGui")
 local BattleTypes = require(ReplicatedStorage.Shared.BattleTypes)
 local GameConfig = require(ReplicatedStorage.Shared.GameConfig)
 local Net = require(ReplicatedStorage.Shared.Net)
+local BattleAudio = require(script.Parent.BattleAudio)
 local BattleRenderer = require(script.Parent.BattleRenderer)
 local BattleUI = require(script.Parent.BattleUI)
 local CameraController = require(script.Parent.CameraController)
@@ -37,6 +38,8 @@ local remotes = Net.setup()
 BattleUI.init(playerGui, function()
 	remotes.RequestBattle:FireServer()
 end)
+BattleAudio.init(playerGui)
+BattleUI.SelectionChanged:Connect(BattleAudio.cardSelected)
 
 -- Valt er een toren, dan vliegt er een kroon naar de teller van de andere kant.
 BattleRenderer.TowerFallen:Connect(function(side: number, position: Vector3)
@@ -54,16 +57,19 @@ remotes.BattleEvent.OnClientEvent:Connect(function(event: BattleTypes.BattleEven
 			return
 		end
 		BattleRenderer.start(origin)
+		BattleAudio.start()
 		Placement.start(origin)
 		BattleUI.showStart()
 		CameraController.focus(origin, BattleUI, BattleUI.LayoutChanged)
 	elseif event.kind == "end" then
 		BattleUI.showResult(event.result or "draw", event.crowns or { 0, 0 })
+		BattleAudio.showResult(event.result or "draw")
 	end
 end)
 
 remotes.BattleState.OnClientEvent:Connect(function(snapshot: BattleTypes.Snapshot)
 	BattleRenderer.apply(snapshot)
+	BattleAudio.apply(snapshot)
 	BattleUI.update(snapshot)
 	Placement.apply(snapshot)
 end)

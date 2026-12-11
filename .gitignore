@@ -1,19 +1,18 @@
+
+# Gegenereerd door Rojo / Luau LSP
 # Lokale place-bestanden: de place staat in de Roblox-cloud (Publish to Roblox)
+# Selene-cache van de Roblox-standaardbibliotheek
+# Systeem- en editorbestanden
+*.log
 *.rbxl
-*.rbxlx
 *.rbxl.lock
+*.rbxlx
 *.rbxlx.lock
 *.rbxm
 *.rbxmx
-
-# Gegenereerd door Rojo / Luau LSP
-sourcemap.json
-
-# Selene-cache van de Roblox-standaardbibliotheek
-roblox.yml
-
-# Systeem- en editorbestanden
 .DS_Store
 Thumbs.db
+__pycache__/
 desktop.ini
-*.log
+roblox.yml
+sourcemap.json

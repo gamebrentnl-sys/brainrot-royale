@@ -489,6 +489,8 @@ local function buildBottomPanel(root: Frame, onCardPressed: (number) -> ())
 		socket.BackgroundTransparency = 0.7
 		UIKit.corner(socket, 8)
 		local view = makeCard(slot, false)
+		-- Kaarten hebben hun eigen geluid (CardSelect via SelectionChanged), geen klik.
+		view.Button:SetAttribute("ClickSound", "None")
 		view.Button.Activated:Connect(function()
 			onCardPressed(i)
 		end)
