@@ -117,23 +117,23 @@ local function makeCard(parent: Instance, compact: boolean): CardView
 	-- Gouden gloed achter de kaart als hij gekozen is.
 	local glow = UIKit.frame(holder, "Glow", UDim2.new(1, 12, 1, 12), UDim2.fromOffset(-6, -6), C.Gold)
 	glow.BackgroundTransparency = 1
-	UIKit.corner(glow, 16)
+	UIKit.corner(glow, 12)
 
-	local shadow = UIKit.frame(holder, "Shadow", UDim2.fromScale(1, 1), UDim2.fromOffset(0, 5), C.Ink)
+	local shadow = UIKit.frame(holder, "Shadow", UDim2.fromScale(1, 1), UDim2.fromOffset(0, 4), C.Ink)
 	shadow.BackgroundTransparency = 0.25
-	UIKit.corner(shadow, 12)
+	UIKit.corner(shadow, 8)
 
 	local face = UIKit.frame(holder, "Face", UDim2.fromScale(1, 1), UDim2.fromScale(0, 0), C.White)
 	face.ZIndex = 2
-	UIKit.corner(face, 12)
-	local faceStroke = UIKit.stroke(face, 3)
+	UIKit.corner(face, 8)
+	local faceStroke = UIKit.stroke(face, UIKit.Style.Stroke)
 	local faceGradient = UIKit.gradient(face, C.White, C.White)
 
 	-- Het plaatje vult de hele kaart (binnen een dun lijstje): het poppetje is de kaart, geen naam nodig.
 	-- Achter het poppetje een verloop in zijn eigen kleur, onderin donkerder zodat de kosten-gem opvalt.
 	local backdrop = UIKit.frame(face, "Backdrop", UDim2.new(1, -8, 1, -8), UDim2.fromOffset(4, 4), C.White)
 	backdrop.ZIndex = 3
-	UIKit.corner(backdrop, 9)
+	UIKit.corner(backdrop, 5)
 	local backdropGradient = UIKit.gradient(backdrop, C.White, C.White)
 	local floor = UIKit.frame(backdrop, "Floor", UDim2.fromScale(0.9, 0.2), UDim2.fromScale(0.05, 0.66), C.Ink)
 	floor.BackgroundTransparency = 0.75
@@ -151,7 +151,7 @@ local function makeCard(parent: Instance, compact: boolean): CardView
 
 	local fade = UIKit.frame(face, "Fade", UDim2.new(1, -8, 0.4, -4), UDim2.new(0, 4, 0.6, 0), C.Ink)
 	fade.ZIndex = 5
-	UIKit.corner(fade, 9)
+	UIKit.corner(fade, 5)
 	local fadeGradient = Instance.new("UIGradient")
 	fadeGradient.Rotation = 90
 	fadeGradient.Transparency = NumberSequence.new(1, 0.35)
@@ -160,7 +160,7 @@ local function makeCard(parent: Instance, compact: boolean): CardView
 	-- Binnenrandje voor een "ingelijst" gevoel.
 	local rim = UIKit.frame(face, "Rim", UDim2.new(1, -8, 1, -8), UDim2.fromOffset(4, 4))
 	rim.ZIndex = 6
-	UIKit.corner(rim, 9)
+	UIKit.corner(rim, 5)
 	UIKit.stroke(rim, 1.5, C.Ink, 0.4)
 
 	local nameLabel: TextLabel? = nil
@@ -174,7 +174,7 @@ local function makeCard(parent: Instance, compact: boolean): CardView
 	gem.Rotation = 45
 	gem.ZIndex = 8
 	UIKit.corner(gem, 5)
-	UIKit.stroke(gem, 2.5)
+	UIKit.stroke(gem, UIKit.Style.Stroke)
 	UIKit.gradient(gem, C.AuraLight, C.Aura, 45)
 	local costLabel = UIKit.text(holder, "", UDim2.fromScale(gemSize, gemSize), gemPosition, F.Title, 2)
 	costLabel.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -185,11 +185,11 @@ local function makeCard(parent: Instance, compact: boolean): CardView
 	local dim = UIKit.frame(holder, "Dim", UDim2.fromScale(1, 1), UDim2.fromScale(0, 0), Color3.new(0, 0, 0))
 	dim.BackgroundTransparency = 0.5
 	dim.ZIndex = 5
-	UIKit.corner(dim, 12)
+	UIKit.corner(dim, 8)
 	local charge = UIKit.frame(dim, "Charge", UDim2.fromScale(1, 0), UDim2.fromScale(0, 1), C.Aura)
 	charge.AnchorPoint = Vector2.new(0, 1)
 	charge.BackgroundTransparency = 0.6
-	UIKit.corner(charge, 12)
+	UIKit.corner(charge, 8)
 
 	return {
 		Button = button,
@@ -240,7 +240,7 @@ local function setSelected(index: number?)
 	for i, card in hand do
 		local isSelected = i == index
 		card.FaceStroke.Color = if isSelected then C.Gold else C.Ink
-		card.FaceStroke.Thickness = if isSelected then 4 else 3
+		card.FaceStroke.Thickness = if isSelected then 3 else UIKit.Style.Stroke
 		UIKit.tween(card.Holder, 0.15, {
 			Position = if isSelected then UDim2.fromScale(0, -0.12) else UDim2.fromScale(0, 0),
 		}, Enum.EasingStyle.Back)
@@ -327,74 +327,81 @@ local function maxText(label: TextLabel, size: number)
 	c.Parent = label
 end
 
--- Kaartje met naam en drie kroon-vakjes in de teamkleur.
+-- Naambordje zoals in het genre: donker doorschijnend plaatje met een streep in de teamkleur,
+-- de naam in de teamkleur en daaronder de drie kronen.
 local function playerCard(parent: Instance, side: number, size: UDim2, position: UDim2)
 	local team = GameConfig.TeamColors[side]
-	local face = UIKit.panel(
-		parent,
-		if side == 1 then "You" else "Opponent",
-		size,
-		position,
-		tint(team, 0.25),
-		shade(team, 0.25)
-	)
+	local plate = UIKit.plate(parent, if side == 1 then "You" else "Opponent", size, position, C.Ink, 0.3)
+	local accent = UIKit.frame(plate, "Accent", UDim2.new(0, 4, 1, -8), UDim2.fromOffset(4, 4), team)
+	accent.ZIndex = plate.ZIndex + 2
+	UIKit.corner(accent, 2)
 	local name = UIKit.text(
-		face,
+		plate,
 		if side == 1 then "JIJ" else "BOT",
-		UDim2.fromScale(0.9, 0.4),
-		UDim2.fromScale(0.05, 0.07),
+		UDim2.new(1, -18, 0.46, 0),
+		UDim2.new(0, 13, 0.07, 0),
 		F.Title,
 		2
 	)
-	maxText(name, 30)
-	local row = UIKit.frame(face, "Crowns", UDim2.fromScale(0.9, 0.46), UDim2.fromScale(0.05, 0.48))
+	name.TextXAlignment = Enum.TextXAlignment.Left
+	name.TextColor3 = tint(team, 0.35)
+	maxText(name, 24)
+	local row = UIKit.frame(plate, "Crowns", UDim2.new(1, -18, 0.4, 0), UDim2.new(0, 12, 0.54, 0))
 	local layout = Instance.new("UIListLayout")
 	layout.FillDirection = Enum.FillDirection.Horizontal
-	layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	layout.HorizontalAlignment = Enum.HorizontalAlignment.Left
 	layout.VerticalAlignment = Enum.VerticalAlignment.Center
-	layout.Padding = UDim.new(0.04, 0)
+	layout.Padding = UDim.new(0, 3)
 	layout.Parent = row
 	for i = 1, 3 do
-		local icon = UIKit.crown(row, UDim2.fromScale(0.3, 1), UDim2.fromScale(0, 0))
+		local icon = UIKit.crown(row, UDim2.fromScale(1, 1), UDim2.fromScale(0, 0))
+		icon.SizeConstraint = Enum.SizeConstraint.RelativeYY
 		icon.LayoutOrder = i
 		table.insert(crownSlots[side], icon)
 	end
 end
 
--- Donker kaartje met de resterende tijd.
+-- Klok: klein donker plaatje met "TIJD" en de resterende tijd, rechts uitgelijnd.
 local function timerCard(parent: Instance, size: UDim2, position: UDim2)
-	local face = UIKit.panel(parent, "Clock", size, position, C.Panel, C.PanelDark)
-	local small = UIKit.text(face, "TIJD OVER", UDim2.fromScale(0.86, 0.28), UDim2.fromScale(0.07, 0.08), F.Body, 1.5)
-	small.TextColor3 = Color3.fromRGB(205, 190, 255)
-	maxText(small, 18)
-	local timer = UIKit.text(face, "3:00", UDim2.fromScale(0.9, 0.58), UDim2.fromScale(0.05, 0.36), F.Title, 2.5)
-	maxText(timer, 52)
+	local plate = UIKit.plate(parent, "Clock", size, position, C.Ink, 0.3)
+	local small = UIKit.text(plate, "TIJD", UDim2.new(1, -14, 0.34, 0), UDim2.new(0, 7, 0.06, 0), F.Body, 1.5)
+	small.TextXAlignment = Enum.TextXAlignment.Right
+	small.TextColor3 = Color3.fromRGB(255, 214, 90)
+	maxText(small, 16)
+	local timer = UIKit.text(plate, "3:00", UDim2.new(1, -14, 0.56, 0), UDim2.new(0, 7, 0.38, 0), F.Title, 2)
+	timer.TextXAlignment = Enum.TextXAlignment.Right
+	maxText(timer, 40)
 	table.insert(timerLabels, timer)
 end
 
 local function doubleBadge(parent: Instance, size: UDim2, position: UDim2)
-	local badge = UIKit.frame(parent, "DoubleAura", size, position, C.Aura)
-	badge.AnchorPoint = Vector2.new(0.5, 0)
+	local badge = UIKit.plate(parent, "DoubleAura", size, position, C.Aura)
+	badge.AnchorPoint = Vector2.new(1, 0)
 	badge.Visible = false
 	badge.ZIndex = 3
-	UIKit.round(badge)
-	UIKit.stroke(badge, 2.5)
-	UIKit.gradient(badge, C.AuraLight, C.Aura)
-	local l = UIKit.text(badge, "2x AURA", UDim2.fromScale(0.86, 0.72), UDim2.fromScale(0.07, 0.14), F.Title, 2)
-	maxText(l, 24)
+	local l = UIKit.text(badge, "2x AURA", UDim2.new(1, -10, 0.7, 0), UDim2.new(0, 5, 0.13, 0), F.Title, 2)
+	l.ZIndex = 5
+	maxText(l, 22)
 	table.insert(doubleBadges, badge)
 end
 
--- Telefoon: een strook bovenin het speelveld. De camera houdt de arena eronder, dus hij bedekt niets.
+-- Telefoon: geen balk over de hele breedte, maar losse plaatjes in de hoeken (tegenstander links,
+-- klok rechts) boven een zachte donkere waas. Jouw naambordje staat linksonder, net boven je kaarten.
 local function buildTopStrip(column: Frame): Frame
-	local strip = UIKit.frame(column, "TopStrip", UDim2.fromScale(1, STRIP_FRACTION), UDim2.fromScale(0, 0), C.Ink)
-	UIKit.gradient(strip, Color3.fromRGB(40, 32, 72), Color3.fromRGB(20, 16, 40))
-	local edge = UIKit.frame(strip, "Edge", UDim2.new(1, 0, 0, 3), UDim2.new(0, 0, 1, -3), Color3.fromRGB(110, 90, 200))
-	edge.ZIndex = 2
-	playerCard(strip, 1, UDim2.new(0.34, 0, 1, -16), UDim2.new(0.02, 0, 0, 5))
-	timerCard(strip, UDim2.new(0.24, 0, 1, -16), UDim2.new(0.38, 0, 0, 5))
-	playerCard(strip, 2, UDim2.new(0.34, 0, 1, -16), UDim2.new(0.64, 0, 0, 5))
-	doubleBadge(strip, UDim2.fromScale(0.26, 0.42), UDim2.new(0.5, 0, 1, 4))
+	local strip = UIKit.frame(column, "TopHud", UDim2.fromScale(1, STRIP_FRACTION), UDim2.fromScale(0, 0), C.Ink)
+	local fade = Instance.new("UIGradient")
+	fade.Rotation = 90
+	fade.Transparency = NumberSequence.new(0.35, 1)
+	fade.Parent = strip
+	playerCard(strip, 2, UDim2.new(0.4, 0, 0.78, 0), UDim2.new(0, 8, 0.12, 0))
+	timerCard(strip, UDim2.new(0.25, 0, 0.78, 0), UDim2.new(0.75, -8, 0.12, 0))
+	doubleBadge(strip, UDim2.new(0.25, 0, 0.42, 0), UDim2.new(1, -8, 1, 6))
+	playerCard(
+		strip,
+		1,
+		UDim2.new(0.4, 0, 0.78, 0),
+		UDim2.new(0, 8, (1 - BattleUI.BottomFraction) / STRIP_FRACTION - 0.95, 0)
+	)
 	return strip
 end
 
@@ -411,14 +418,14 @@ local function buildSidePanels(root: ScreenGui): (Frame, Frame)
 	playerCard(left, 2, UDim2.new(1, 0, 0.11, 0), UDim2.fromScale(0, 0.04))
 	playerCard(left, 1, UDim2.new(1, 0, 0.11, 0), UDim2.fromScale(0, 0.68))
 	timerCard(right, UDim2.new(1, 0, 0.12, 0), UDim2.fromScale(0, 0.04))
-	doubleBadge(right, UDim2.fromScale(0.7, 0.055), UDim2.fromScale(0.5, 0.18))
+	doubleBadge(right, UDim2.fromScale(0.7, 0.055), UDim2.fromScale(1, 0.18))
 	return left, right
 end
 
 local function buildBottomPanel(root: Frame, onCardPressed: (number) -> ())
 	local panel = UIKit.frame(root, "Hand", UDim2.fromScale(1, BattleUI.BottomFraction), UDim2.fromScale(0, 1), C.Panel)
 	panel.AnchorPoint = Vector2.new(0, 1)
-	UIKit.gradient(panel, Color3.fromRGB(44, 36, 82), Color3.fromRGB(18, 14, 36))
+	UIKit.gradient(panel, Color3.fromRGB(52, 46, 112), Color3.fromRGB(24, 20, 58))
 
 	-- Zachte schaduw boven het paneel, zodat de arena er "achter" lijkt te liggen.
 	local shadeFrame = UIKit.frame(panel, "Shade", UDim2.new(1, 0, 0, 28), UDim2.new(0, 0, 0, -28), C.Ink)
@@ -426,8 +433,12 @@ local function buildBottomPanel(root: Frame, onCardPressed: (number) -> ())
 	fade.Rotation = 90
 	fade.Transparency = NumberSequence.new(1, 0.45)
 	fade.Parent = shadeFrame
-	local edge = UIKit.frame(panel, "Edge", UDim2.new(1, 0, 0, 3), UDim2.fromScale(0, 0), Color3.fromRGB(110, 90, 200))
+	-- Bovenrand: donkere lijn met daaronder een lichte, zodat het paneel een dikke rand lijkt te hebben.
+	local edge = UIKit.frame(panel, "Edge", UDim2.new(1, 0, 0, 3), UDim2.fromScale(0, 0), C.Ink)
 	edge.ZIndex = 2
+	local edgeLight =
+		UIKit.frame(panel, "EdgeLight", UDim2.new(1, 0, 0, 2), UDim2.fromOffset(0, 3), Color3.fromRGB(128, 120, 220))
+	edgeLight.ZIndex = 2
 
 	local content = UIKit.frame(panel, "Content", UDim2.fromScale(0.97, 0.9), UDim2.fromScale(0.5, 0.52))
 	content.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -437,7 +448,7 @@ local function buildBottomPanel(root: Frame, onCardPressed: (number) -> ())
 	local nextSlot = UIKit.frame(content, "Next", UDim2.fromScale(0.11, 0.62), UDim2.fromScale(0, 0.1))
 	local nextTitle =
 		UIKit.text(nextSlot, "VOLGENDE", UDim2.fromScale(1.1, 0.2), UDim2.fromScale(-0.05, -0.04), F.Body, 1.5)
-	nextTitle.TextColor3 = Color3.fromRGB(210, 195, 255)
+	nextTitle.TextColor3 = Color3.fromRGB(255, 214, 90)
 	local nextHolder = UIKit.frame(nextSlot, "Holder", UDim2.fromScale(1, 0.78), UDim2.fromScale(0, 0.22))
 	UIKit.aspect(nextHolder, 0.8)
 	local preview = makeCard(nextHolder, true)
@@ -462,8 +473,8 @@ local function buildBottomPanel(root: Frame, onCardPressed: (number) -> ())
 		-- Verzonken vakje waar de kaart in ligt.
 		local socket =
 			UIKit.frame(slot, "Socket", UDim2.new(1, 6, 1, 6), UDim2.fromOffset(-3, 0), Color3.fromRGB(10, 8, 22))
-		socket.BackgroundTransparency = 0.35
-		UIKit.corner(socket, 14)
+		socket.BackgroundTransparency = 0.45
+		UIKit.corner(socket, UIKit.Style.Radius + 3)
 		local view = makeCard(slot, false)
 		view.Button.Activated:Connect(function()
 			UIKit.pop(view.Button, 0.9, 0.2)
@@ -482,41 +493,48 @@ local function buildBottomPanel(root: Frame, onCardPressed: (number) -> ())
 		UDim2.fromScale(0.135, 0.1),
 		Color3.fromRGB(24, 12, 44)
 	)
-	UIKit.round(track)
-	UIKit.stroke(track, 3)
+	UIKit.corner(track, 5)
+	UIKit.stroke(track, UIKit.Style.Stroke)
+	-- Verzonken goot: donkere strook bovenin de lege balk.
+	local gutter = UIKit.frame(track, "Gutter", UDim2.new(1, 0, 0.35, 0), UDim2.fromScale(0, 0), Color3.new(0, 0, 0))
+	gutter.BackgroundTransparency = 0.6
+	UIKit.corner(gutter, 5)
 
 	local partial = UIKit.frame(track, "Partial", UDim2.fromScale(0.5, 1), UDim2.fromScale(0, 0), C.AuraLight)
-	partial.BackgroundTransparency = 0.6
-	UIKit.round(partial)
+	partial.BackgroundTransparency = 0.65
+	partial.ZIndex = 2
+	UIKit.corner(partial, 5)
 	auraPartial = partial
 
-	local fill = UIKit.frame(track, "Fill", UDim2.fromScale(0.5, 1), UDim2.fromScale(0, 0), C.Aura)
-	fill.ZIndex = 2
-	UIKit.round(fill)
+	local fill = UIKit.frame(track, "Fill", UDim2.fromScale(0.5, 1), UDim2.fromScale(0, 0), C.White)
+	fill.ZIndex = 3
+	UIKit.corner(fill, 5)
 	UIKit.gradient(fill, C.AuraLight, C.Aura)
-	UIKit.shine(fill, 0.38, 0.6)
+	local fillShine = UIKit.frame(fill, "Shine", UDim2.new(1, -6, 0.3, 0), UDim2.new(0, 3, 0.12, 0), C.White)
+	fillShine.BackgroundTransparency = 0.55
+	fillShine.ZIndex = 4
+	UIKit.corner(fillShine, 3)
 	auraFill = fill
 
 	for i = 1, MAX_AURA - 1 do
-		local divider =
-			UIKit.frame(track, "Divider", UDim2.new(0, 3, 0.7, 0), UDim2.new(i / MAX_AURA, -1, 0.15, 0), C.Ink)
-		divider.BackgroundTransparency = 0.25
-		divider.ZIndex = 4
+		local divider = UIKit.frame(track, "Divider", UDim2.new(0, 2, 1, 0), UDim2.new(i / MAX_AURA, -1, 0, 0), C.Ink)
+		divider.BackgroundTransparency = 0.35
+		divider.ZIndex = 5
 	end
 
-	local orb = UIKit.frame(auraRow, "Orb", UDim2.fromScale(1.7, 1.7), UDim2.fromScale(0.06, 0.5), C.Aura)
+	-- Aura-gem links van de balk (zelfde ruitvorm als de kosten op de kaarten), met het getal erop.
+	local orb = UIKit.frame(auraRow, "Orb", UDim2.fromScale(1.35, 1.35), UDim2.fromScale(0.06, 0.5), C.White)
 	orb.AnchorPoint = Vector2.new(0.5, 0.5)
 	orb.SizeConstraint = Enum.SizeConstraint.RelativeYY
-	orb.ZIndex = 5
-	UIKit.round(orb)
-	UIKit.stroke(orb, 3)
-	UIKit.gradient(orb, C.AuraLight, Color3.fromRGB(120, 30, 200))
-	local orbShine = UIKit.frame(orb, "Shine", UDim2.fromScale(0.5, 0.28), UDim2.fromScale(0.25, 0.1), C.White)
-	orbShine.BackgroundTransparency = 0.6
-	orbShine.ZIndex = 6
-	UIKit.round(orbShine)
-	local l = UIKit.text(orb, "5", UDim2.fromScale(0.7, 0.7), UDim2.fromScale(0.15, 0.16), F.Title, 2.5)
-	l.ZIndex = 7
+	orb.Rotation = 45
+	orb.ZIndex = 6
+	UIKit.corner(orb, UIKit.Style.Radius)
+	UIKit.stroke(orb, UIKit.Style.Stroke + 0.5)
+	UIKit.gradient(orb, C.AuraLight, Color3.fromRGB(120, 30, 200), 45)
+	local l = UIKit.text(auraRow, "5", UDim2.fromScale(1.1, 1.1), UDim2.fromScale(0.06, 0.5), F.Title, 2.5)
+	l.AnchorPoint = Vector2.new(0.5, 0.5)
+	l.SizeConstraint = Enum.SizeConstraint.RelativeYY
+	l.ZIndex = 8
 	auraLabel = l
 	auraOrb = orb
 end
@@ -752,15 +770,17 @@ function BattleUI.init(playerGui: PlayerGui, onRematch: () -> ())
 			l.Text = tostring(whole)
 			if whole > lastWholeAura then
 				UIKit.pop(orb, 1.25, 0.25)
+				UIKit.pop(l, 1.3, 0.25)
 			end
 			-- Volle Aura: de bol pulseert om je eraan te herinneren een kaart te spelen.
 			if whole >= MAX_AURA then
 				UIKit.scale(orb).Scale = 1 + math.sin(os.clock() * 8) * 0.06
 			end
 			if fill then
+				-- Het verloop zit in een UIGradient; de achtergrondkleur kleurt dat alleen bij (wit = normaal).
 				fill.BackgroundColor3 = if whole >= MAX_AURA
-					then C.Aura:Lerp(C.AuraLight, 0.5 + math.sin(os.clock() * 8) * 0.5)
-					else C.Aura
+					then C.White:Lerp(Color3.fromRGB(255, 200, 255), 0.5 + math.sin(os.clock() * 8) * 0.5)
+					else C.White
 			end
 		end
 		lastWholeAura = whole
