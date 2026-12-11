@@ -18,8 +18,10 @@ local TILE = ArenaLayout.TileSize
 local HALF_PI = math.pi / 2
 
 -- Torens zijn iets groter dan hun plek in het raster, zodat ze het veld domineren (net als in het genre).
-ArenaBuilder.SideTowerScale = 1.2
-ArenaBuilder.KingTowerScale = 1.15
+-- Precies op hun plek in het raster (zoals in het genre): zijtoren 3x3 tegels, koningstoren 4x4 tegels.
+-- De voet (Plinth) is 9,6 en 13 studs breed; met deze schaal wordt dat 9 en 12 studs = 3 en 4 tegels.
+ArenaBuilder.SideTowerScale = 3 * TILE / 9.6
+ArenaBuilder.KingTowerScale = 4 * TILE / 13
 
 -- Rijke, iets donkerdere kleuren: in fel zonlicht worden ze vanzelf lichter.
 -- De arena is het lichtste deel van het beeld; de omgeving eromheen is donkerder zodat hij "naar achteren" valt.
@@ -45,8 +47,8 @@ local COLORS = {
 	Stone = Color3.fromRGB(232, 214, 186),
 	StoneMid = Color3.fromRGB(196, 172, 144),
 	StoneDark = Color3.fromRGB(126, 104, 92),
-	FloorA = Color3.fromRGB(200, 152, 116),
-	FloorB = Color3.fromRGB(178, 130, 100),
+	FloorA = Color3.fromRGB(198, 150, 114),
+	FloorB = Color3.fromRGB(186, 138, 106),
 	FloorLight = Color3.fromRGB(218, 176, 136),
 	Mortar = Color3.fromRGB(104, 76, 66),
 	Aura = Color3.fromRGB(196, 84, 255),
@@ -289,7 +291,7 @@ local function buildKingTower(model: Model, base: Vector3, team: Color3, forward
 	-- Hoektorentjes met puntdak (drie trapjes) en een gouden bolletje.
 	for _, cx in { -1, 1 } do
 		for _, cz in { -1, 1 } do
-			local corner = base + Vector3.new(cx * 5.2, 0, cz * 5.2)
+			local corner = base + Vector3.new(cx * 4.9, 0, cz * 4.9)
 			vcyl(model, "Turret", 3.2, 9.4, corner + Vector3.new(0, 4.7, 0), COLORS.StoneMid, Enum.Material.Slate)
 			vcyl(model, "TurretRoof", 3.8, 0.8, corner + Vector3.new(0, 9.8, 0), team)
 			vcyl(model, "TurretRoof", 2.7, 0.8, corner + Vector3.new(0, 10.6, 0), team)
@@ -591,57 +593,25 @@ function ArenaBuilder.build(origin: Vector3, name: string): Folder
 	ground.Name = "Ground"
 	ground.Parent = folder
 
-	-- De grond is een plein van grote stenen platen in warme kleuren (2 tegels breed, rij om rij een halve plaat
-	-- verschoven, zodat het geen strak raster wordt). Tussen de platen zie je donkere voegen.
-	-- Het tegelraster zelf zie je alleen tijdens het plaatsen van een kaart (zie Placement).
+	-- De grond volgt precies het speelraster (18 x 32 tegels, zoals in het genre): elke tegel is één stenen
+	-- plaat, om en om een fractie lichter en donkerder (een zacht dambordpatroon, zonder voegen).
+	-- Zo zie je altijd waar een tegel ligt, zonder dat het een hard raster wordt.
 	local random = Random.new(42)
 	local halves = { { 0, riverMin }, { riverMax, l } }
 	for _, half in halves do
-		local mortar = rect(ground, "Mortar", origin, 0, w, half[1], half[2], 0, 2, COLORS.Mortar, Enum.Material.Slate)
-		mortar.CastShadow = false
-	end
-	local GAP = 0.07
-	local function slab(minX: number, maxX: number, minY: number, maxY: number)
-		local roll = random:NextNumber()
-		local color = if roll < 0.12
-			then COLORS.FloorLight
-			else COLORS.FloorA:Lerp(COLORS.FloorB, random:NextNumber(0, 1))
-		local part = rect(
-			ground,
-			"Slab",
-			origin,
-			minX + GAP,
-			maxX - GAP,
-			minY + GAP,
-			maxY - GAP,
-			0.1 + random:NextNumber(0, 0.03),
-			0.4,
-			color,
-			Enum.Material.Concrete
-		)
-		part.CastShadow = false
-	end
-	for _, half in halves do
-		local rowIndex = 0
-		local y = half[1]
-		while y < half[2] - 0.01 do
-			local rowHeight = math.min(2, half[2] - y)
-			local x = if rowIndex % 2 == 0 then 0 else -1
-			while x < w do
-				local slabWidth = if random:NextNumber() < 0.2 then 3 else 2
-				local minX, maxX = math.max(0, x), math.min(w, x + slabWidth)
-				-- Af en toe een gebarsten plaat: twee helften met een voeg ertussen.
-				if maxX - minX >= 2 and random:NextNumber() < 0.12 then
-					local split = minX + (maxX - minX) * random:NextNumber(0.35, 0.65)
-					slab(minX, split, y, y + rowHeight)
-					slab(split, maxX, y, y + rowHeight)
-				else
-					slab(minX, maxX, y, y + rowHeight)
-				end
-				x += slabWidth
+		local under = rect(ground, "Mortar", origin, 0, w, half[1], half[2], 0, 2, COLORS.Mortar, Enum.Material.Slate)
+		under.CastShadow = false
+		for ty = half[1], half[2] - 1 do
+			for tx = 0, w - 1 do
+				local light = (tx + ty) % 2 == 0
+				local color = (if light then COLORS.FloorA else COLORS.FloorB):Lerp(
+					COLORS.FloorLight,
+					random:NextNumber(0, 0.08)
+				)
+				local tile =
+					rect(ground, "Tile", origin, tx, tx + 1, ty, ty + 1, 0.1, 0.4, color, Enum.Material.Concrete)
+				tile.CastShadow = false
 			end
-			y += rowHeight
-			rowIndex += 1
 		end
 	end
 
