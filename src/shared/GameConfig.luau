@@ -39,6 +39,9 @@ local GameConfig = {
 		Enabled = true,
 		-- Kijkt een model na het importeren de verkeerde kant op? Zet dit dan op 180 (graden).
 		Yaw = 0,
+		-- Asset-ID's van geüploade modellen (naam -> ID). De server laadt ze bij het starten in ArtModels.
+		-- Leeg = alleen modellen die je zelf in ArtModels hebt gezet.
+		AssetIds = {} :: { [string]: number },
 	},
 
 	-- Kleuren van de twee teams.
