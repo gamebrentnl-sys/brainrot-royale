@@ -33,6 +33,7 @@ export type Entity = {
 	Cooldown: number,
 	Target: Entity?,
 	Locked: boolean, -- true = staat stil en valt aan
+	Power: number, -- sterkte door het kaartlevel (1 = level 1, 1.1 = level 2, ...)
 
 	-- Extra spelregels uit de kaart (nil voor torens).
 	Troop: Cards.TroopStats?,
@@ -61,6 +62,16 @@ export type SideState = {
 	Hand: { string },
 	Queue: { string }, -- kaarten die nog komen; [1] is de volgende
 	Crowns: number,
+	Levels: { [string]: number }, -- level per kaart-Id
+	BaseLevel: number, -- level voor kaarten die niet in Levels staan (bijv. opgeroepen troepjes)
+}
+
+-- Wat een kant meeneemt naar een gevecht: deck, kaartlevels en torenlevel.
+export type SideSetup = {
+	Deck: { string },
+	Levels: { [string]: number },
+	BaseLevel: number,
+	TowerLevel: number,
 }
 
 export type PendingSpell = {

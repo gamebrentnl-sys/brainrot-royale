@@ -50,8 +50,10 @@ local GameConfig = {
 		"PolpettaCometa",
 	},
 
-	-- Zolang er nog geen kaartencollectie is, kies je hier zelf je deck om nieuwe kaarten te testen.
+	-- Testdeck: staat TestDeckInStudio op true, dan speel je in Studio met dit deck in plaats van je
+	-- eigen deck uit de lobby (ook met kaarten die je nog niet hebt). Handig om nieuwe kaarten te testen.
 	-- Zet er precies 8 kaart-Id's in (de Id's staan in Cards.luau).
+	TestDeckInStudio = false,
 	PlayerDeck = {
 		"Forkaroni",
 		"Ventolone",

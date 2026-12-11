@@ -1,0 +1,363 @@
+--!strict
+-- Alle spelregels buiten het gevecht op één plek: arena's, trofeeën, kaartlevels, kisten en goud.
+-- Server en client lezen allebei dit bestand, zodat de lobby precies laat zien wat de server doet.
+-- Wil je iets sneller of langzamer maken? Pas dan de getallen hieronder aan.
+
+local RunService = game:GetService("RunService")
+
+local Cards = require(script.Parent.Cards)
+
+local Progression = {}
+
+-- In Studio gaan kisten en wachttijden 60x sneller, zodat je alles meteen kunt testen.
+-- In het echte spel (op Roblox) gelden de normale tijden.
+Progression.TimeScale = if RunService:IsStudio() then 1 / 60 else 1
+
+----------------------------------------------------------------------------------------------------
+-- Arena's
+----------------------------------------------------------------------------------------------------
+
+export type Arena = {
+	Index: number,
+	Name: string,
+	Trophies: number, -- vanaf zoveel trofeeën ben je in deze arena
+	Color: Color3, -- hoofdkleur van de banner
+}
+
+-- Arena 0 (Training Kitchen) is het startdeck; je begint in arena 1.
+Progression.Arenas = {
+	{ Index = 1, Name = "Pasta Plaza", Trophies = 0, Color = Color3.fromRGB(255, 170, 70) },
+	{ Index = 2, Name = "Laundry Lagoon", Trophies = 300, Color = Color3.fromRGB(80, 190, 255) },
+	{ Index = 3, Name = "Supermarket Showdown", Trophies = 600, Color = Color3.fromRGB(120, 220, 110) },
+	{ Index = 4, Name = "Pizza Oven Peak", Trophies = 1000, Color = Color3.fromRGB(255, 100, 70) },
+	{ Index = 5, Name = "Freezer Fortress", Trophies = 1400, Color = Color3.fromRGB(150, 220, 255) },
+	{ Index = 6, Name = "Aura Colosseum", Trophies = 1800, Color = Color3.fromRGB(200, 110, 255) },
+} :: { Arena }
+
+function Progression.arenaFor(trophies: number): Arena
+	local current = Progression.Arenas[1]
+	for _, arena in Progression.Arenas do
+		if trophies >= arena.Trophies then
+			current = arena
+		end
+	end
+	return current
+end
+
+-- Kaarten die je in een arena vrijspeelt (alleen kaarten die al in het spel zitten).
+function Progression.cardsOfArena(index: number): { Cards.Card }
+	local result = {}
+	for _, card in Cards.List do
+		if card.Arena == index then
+			table.insert(result, card)
+		end
+	end
+	return result
+end
+
+-- Alle kaarten die je tot en met deze arena kunt vinden (startdeck telt mee).
+function Progression.cardPool(arenaIndex: number): { Cards.Card }
+	local result = {}
+	for _, card in Cards.List do
+		if card.Arena <= arenaIndex then
+			table.insert(result, card)
+		end
+	end
+	return result
+end
+
+----------------------------------------------------------------------------------------------------
+-- Trofeeën
+----------------------------------------------------------------------------------------------------
+
+Progression.Trophies = {
+	Win = 30,
+	Lose = 20,
+	-- Je zakt nooit terug onder het begin van een arena die je al gehaald hebt.
+	KeepArenaFloor = true,
+}
+
+-- Goud dat je per gewonnen gevecht krijgt, bovenop de kist.
+function Progression.winGold(arenaIndex: number): number
+	return 5 + 5 * arenaIndex
+end
+
+----------------------------------------------------------------------------------------------------
+-- Kaartlevels
+----------------------------------------------------------------------------------------------------
+
+Progression.MaxLevel = 9
+
+-- Hoeveel kaarten (kopieën) je nodig hebt om van level N naar N+1 te gaan.
+Progression.CopiesNeeded = {
+	Common = { 2, 4, 10, 20, 50, 100, 200, 400 },
+	Rare = { 1, 2, 4, 10, 20, 50, 100, 200 },
+	Epic = { 1, 2, 4, 6, 10, 20, 30, 50 },
+	Legendary = { 1, 1, 2, 3, 4, 6, 8, 10 },
+} :: { [string]: { number } }
+
+-- Goud om van level N naar N+1 te gaan.
+Progression.GoldNeeded = { 5, 20, 50, 150, 400, 1000, 2000, 4000 }
+
+-- Ervaring (XP) voor je koningslevel als je een kaart naar level N+1 brengt.
+Progression.XpForUpgrade = { 4, 5, 6, 10, 25, 50, 100, 200 }
+
+-- XP om van koningslevel N naar N+1 te gaan. Je torens worden sterker met je koningslevel.
+Progression.KingXp = { 20, 50, 100, 200, 400, 800, 1600, 3000 }
+
+-- Elk level maakt een kaart (of toren) 10% sterker.
+function Progression.power(level: number): number
+	return 1.1 ^ (math.max(1, level) - 1)
+end
+
+function Progression.copiesNeeded(rarity: string, level: number): number?
+	local list = Progression.CopiesNeeded[rarity] or Progression.CopiesNeeded.Common
+	return list[level]
+end
+
+function Progression.goldNeeded(level: number): number?
+	return Progression.GoldNeeded[level]
+end
+
+----------------------------------------------------------------------------------------------------
+-- Kisten
+----------------------------------------------------------------------------------------------------
+
+export type ChestKind = {
+	Id: string,
+	Name: string,
+	Color: Color3,
+	UnlockTime: number, -- seconden (0 = meteen open)
+	Cards: number, -- kaarten in arena 1
+	CardsPerArena: number, -- extra kaarten per hogere arena
+	Gold: { number }, -- min en max goud in arena 1
+	Gems: { number }?, -- min en max gems (alleen sommige kisten)
+	RareRate: number, -- deel van de kaarten dat (minstens) zeldzaam is
+	EpicRate: number,
+	LegendaryRate: number,
+	MinEpics: number?, -- gegarandeerde epische kaarten
+	Stacks: number, -- in hoeveel verschillende gewone kaarten de kist wordt verdeeld
+}
+
+Progression.Chests = {
+	Snack = {
+		Id = "Snack",
+		Name = "Snack Box",
+		Color = Color3.fromRGB(160, 200, 235),
+		UnlockTime = 3 * 3600,
+		Cards = 4,
+		CardsPerArena = 2,
+		Gold = { 18, 26 },
+		RareRate = 0.1,
+		EpicRate = 0.01,
+		LegendaryRate = 0.001,
+		Stacks = 2,
+	},
+	Golden = {
+		Id = "Golden",
+		Name = "Golden Lunchbox",
+		Color = Color3.fromRGB(255, 200, 60),
+		UnlockTime = 8 * 3600,
+		Cards = 12,
+		CardsPerArena = 5,
+		Gold = { 60, 90 },
+		RareRate = 0.1,
+		EpicRate = 0.01,
+		LegendaryRate = 0.001,
+		Stacks = 3,
+	},
+	Giant = {
+		Id = "Giant",
+		Name = "Giant Fridge",
+		Color = Color3.fromRGB(255, 120, 70),
+		UnlockTime = 12 * 3600,
+		Cards = 60,
+		CardsPerArena = 20,
+		Gold = { 300, 400 },
+		RareRate = 0.12,
+		EpicRate = 0.01,
+		LegendaryRate = 0.002,
+		Stacks = 4,
+	},
+	Magic = {
+		Id = "Magic",
+		Name = "Magic Pizza Box",
+		Color = Color3.fromRGB(190, 100, 255),
+		UnlockTime = 12 * 3600,
+		Cards = 25,
+		CardsPerArena = 8,
+		Gold = { 150, 220 },
+		RareRate = 0.25,
+		EpicRate = 0.06,
+		LegendaryRate = 0.01,
+		MinEpics = 1,
+		Stacks = 3,
+	},
+	Crown = {
+		Id = "Crown",
+		Name = "Crown Box",
+		Color = Color3.fromRGB(255, 90, 110),
+		UnlockTime = 0,
+		Cards = 16,
+		CardsPerArena = 6,
+		Gold = { 100, 150 },
+		Gems = { 4, 8 },
+		RareRate = 0.15,
+		EpicRate = 0.02,
+		LegendaryRate = 0.002,
+		Stacks = 3,
+	},
+	Free = {
+		Id = "Free",
+		Name = "Free Box",
+		Color = Color3.fromRGB(110, 220, 120),
+		UnlockTime = 0,
+		Cards = 4,
+		CardsPerArena = 2,
+		Gold = { 15, 25 },
+		Gems = { 0, 2 },
+		RareRate = 0.1,
+		EpicRate = 0.01,
+		LegendaryRate = 0.001,
+		Stacks = 2,
+	},
+} :: { [string]: ChestKind }
+
+-- Vaste volgorde van kisten die je met winnen verdient (draait steeds rond).
+-- Vast en zichtbaar: geen verborgen kansen, en je ziet in de lobby welke kist er komt.
+Progression.ChestCycle = {
+	"Snack",
+	"Snack",
+	"Golden",
+	"Snack",
+	"Snack",
+	"Snack",
+	"Golden",
+	"Snack",
+	"Giant",
+	"Snack",
+	"Snack",
+	"Golden",
+	"Snack",
+	"Snack",
+	"Snack",
+	"Golden",
+	"Snack",
+	"Snack",
+	"Magic",
+	"Golden",
+}
+
+Progression.ChestSlots = 4
+Progression.CrownsForChest = 10
+Progression.CrownChestCooldown = 24 * 3600
+Progression.FreeChestInterval = 4 * 3600
+Progression.MaxFreeChests = 2
+
+-- Echte wachttijd (met de Studio-versnelling).
+function Progression.scaled(seconds: number): number
+	return math.max(1, math.floor(seconds * Progression.TimeScale + 0.5))
+end
+
+-- Gems om een kist meteen te openen: 1 gem per 10 minuten die nog over zijn (minstens 1).
+function Progression.gemsToOpen(secondsLeft: number): number
+	local real = secondsLeft / Progression.TimeScale
+	return math.max(1, math.ceil(real / 600))
+end
+
+function Progression.chestCards(kind: ChestKind, arenaIndex: number): number
+	return kind.Cards + kind.CardsPerArena * (arenaIndex - 1)
+end
+
+function Progression.chestGold(kind: ChestKind, arenaIndex: number): (number, number)
+	local scale = 1 + 0.3 * (arenaIndex - 1)
+	return math.floor(kind.Gold[1] * scale), math.floor(kind.Gold[2] * scale)
+end
+
+-- Wat je minimaal krijgt aan zeldzaamheden (voor het informatiescherm van een kist).
+function Progression.chestGuarantees(kind: ChestKind, arenaIndex: number): (number, number)
+	local total = Progression.chestCards(kind, arenaIndex)
+	local rares = math.floor(total * kind.RareRate)
+	local epics = math.max(kind.MinEpics or 0, math.floor(total * kind.EpicRate))
+	return rares, epics
+end
+
+----------------------------------------------------------------------------------------------------
+-- Profiel: hoe een nieuw profiel eruitziet
+----------------------------------------------------------------------------------------------------
+
+export type CardEntry = { Level: number, Count: number }
+export type ChestSlot = { Kind: string, Arena: number, UnlockAt: number } -- Kind "" = lege plek; UnlockAt 0 = nog dicht
+
+export type ProfileData = {
+	Trophies: number,
+	BestTrophies: number,
+	Gold: number,
+	Gems: number,
+	KingLevel: number,
+	Xp: number,
+	Cards: { [string]: CardEntry },
+	NewCards: { [string]: boolean },
+	Deck: { string },
+	Chests: { ChestSlot },
+	ChestCycle: number,
+	CrownCount: number,
+	CrownChestAt: number, -- wanneer je weer kronen kunt verzamelen (os.time)
+	FreeChestAt: number, -- wanneer de volgende gratis kist klaar is
+	FreeChests: number,
+	Wins: number,
+	Losses: number,
+	Draws: number,
+	ThreeCrowns: number,
+	Battles: number,
+	ArenaReached: number,
+}
+
+function Progression.template(starterDeck: { string }): ProfileData
+	local cards: { [string]: CardEntry } = {}
+	for _, id in starterDeck do
+		cards[id] = { Level = 1, Count = 0 }
+	end
+	local chests: { ChestSlot } = {}
+	for i = 1, Progression.ChestSlots do
+		chests[i] = { Kind = "", Arena = 1, UnlockAt = 0 }
+	end
+	return {
+		Trophies = 0,
+		BestTrophies = 0,
+		Gold = 100,
+		Gems = 100,
+		KingLevel = 1,
+		Xp = 0,
+		Cards = cards,
+		NewCards = {},
+		Deck = table.clone(starterDeck),
+		Chests = chests,
+		ChestCycle = 1,
+		CrownCount = 0,
+		CrownChestAt = 0,
+		FreeChestAt = 0,
+		FreeChests = 1,
+		Wins = 0,
+		Losses = 0,
+		Draws = 0,
+		ThreeCrowns = 0,
+		Battles = 0,
+		ArenaReached = 1,
+	}
+end
+
+-- Gemiddelde Aura-kosten van een deck (voor de deck-pagina).
+function Progression.averageCost(deck: { string }): number
+	local total, count = 0, 0
+	for _, id in deck do
+		local card = Cards.get(id)
+		if card then
+			total += card.Cost
+			count += 1
+		end
+	end
+	return if count > 0 then total / count else 0
+end
+
+return Progression
