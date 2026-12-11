@@ -35,13 +35,43 @@ function Twists.attackDamage(battle: Battle, unit: Entity, target: Entity, base:
 		if counter(unit, "Throws") % 4 == 0 then
 			return base * 2
 		end
+	elseif id == "Cucumbo" then
+		-- Het eerste schot na neerzetten doet dubbele schade.
+		if counter(unit, "Shots") == 1 then
+			return base * 2
+		end
 	end
 	return base
 end
 
 -- Na een aanval. `hit` = alle vijanden die geraakt zijn.
-function Twists.afterAttack(battle: Battle, unit: Entity, _target: Entity, hit: { Entity })
-	if unit.CardId == "LampadinaMagica" then
+function Twists.afterAttack(battle: Battle, unit: Entity, target: Entity, hit: { Entity })
+	local id = unit.CardId
+	if id == "Fiammo" then
+		-- Laat 2 seconden een brandplekje achter.
+		Units.addZone(battle, {
+			Side = unit.Side,
+			X = target.X,
+			Y = target.Y,
+			Radius = 1.5,
+			Timer = 2,
+			DamagePerSecond = 20,
+			Slow = 0,
+			HitsAir = false,
+		}, id)
+	elseif id == "Mortadellona" then
+		-- Olijven maken de grond 2 seconden glad: 20% trager lopen.
+		Units.addZone(battle, {
+			Side = unit.Side,
+			X = target.X,
+			Y = target.Y,
+			Radius = 1.5,
+			Timer = 2,
+			DamagePerSecond = 0,
+			Slow = 0.2,
+			HitsAir = false,
+		}, id)
+	elseif id == "LampadinaMagica" then
 		-- Elke 3e flits verblindt: geraakte troepen slaan even mis (hun volgende klap komt later).
 		if counter(unit, "Flashes") % 3 == 0 then
 			for _, e in hit do
@@ -84,10 +114,31 @@ function Twists.onDeath(battle: Battle, unit: Entity)
 end
 
 -- Schade die een troep krijgt, kan hier nog veranderen (bijvoorbeeld een schild).
-local function damageTaken(_battle: Battle, _target: Entity, amount: number): number
+local function damageTaken(battle: Battle, target: Entity, amount: number): number
+	if target.CardId == "Bulloni" then
+		-- "Vastgeschroefd": staat er een andere Bulloni naast, dan 10% minder schade.
+		for _, e in battle.Entities do
+			if e ~= target and e.Alive and e.CardId == "Bulloni" and e.Side == target.Side then
+				if Units.distance(e, target) < 1.5 then
+					return amount * 0.9
+				end
+			end
+		end
+	end
 	return amount
 end
 
+-- Een troep is net geraakt (en leeft nog).
+local function damaged(battle: Battle, target: Entity)
+	if target.CardId == "ArmadioArmato" and target.Hp < target.MaxHp / 2 and not target.TwistState.DoorsOpen then
+		-- Onder de helft levens vliegen de deuren open en springt er een Sokkolino uit.
+		target.TwistState.DoorsOpen = 1
+		local forward = if target.Side == 1 then 1 else -1
+		Units.spawnTroop(battle, target.Side, "Sokkolino", target.X, target.Y + forward * (target.Radius + 0.5), 0.3)
+	end
+end
+
 Units.Hooks.damageTaken = damageTaken
+Units.Hooks.damaged = damaged
 
 return Twists

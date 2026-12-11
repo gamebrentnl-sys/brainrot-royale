@@ -229,6 +229,10 @@ local function updateTroop(battle: Battle, unit: Entity, dt: number)
 		return
 	end
 	updateSpawner(battle, unit, dt)
+	-- Gebouwen die alleen troepen oproepen (zoals Staplerone) vallen zelf niets aan.
+	if unit.Damage <= 0 and not (troop and troop.RampDamage) then
+		return
+	end
 
 	local slowFactor = Units.slowFactor(unit)
 	if unit.Cooldown > 0 then

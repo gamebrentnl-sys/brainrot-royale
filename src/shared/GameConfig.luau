@@ -53,26 +53,26 @@ local GameConfig = {
 	-- Zolang er nog geen kaartencollectie is, kies je hier zelf je deck om nieuwe kaarten te testen.
 	-- Zet er precies 8 kaart-Id's in (de Id's staan in Cards.luau).
 	PlayerDeck = {
-		"Clippini",
-		"Buzzini",
-		"Pentolino",
-		"Cannoncino",
-		"Sokkolino",
-		"PolpoPizzaiolo",
-		"MonopattinoMatto",
-		"PolpettaCometa",
+		"Forkaroni",
+		"Ventolone",
+		"Staplerone",
+		"Cucumbo",
+		"ZappaZappa",
+		"Fiammo",
+		"Ditalini",
+		"Valigio",
 	},
 
 	-- Het deck van de computer-tegenstander.
 	BotDeck = {
-		"Sokkolino",
-		"MiniMuffini",
-		"PolpoPizzaiolo",
-		"BoxerinoBroccolo",
-		"LampadinaMagica",
-		"MonopattinoMatto",
-		"LavatrinoGigante",
-		"PolpettaCometa",
+		"Bulloni",
+		"Stirella",
+		"Donutino",
+		"StregaPasta",
+		"Mozzaloon",
+		"ArmadioArmato",
+		"Telescopino",
+		"SirCarrello",
 	},
 }
 

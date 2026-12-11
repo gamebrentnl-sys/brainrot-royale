@@ -346,15 +346,18 @@ local function playHit(effect: BattleTypes.Effect)
 		end
 	elseif effect.ranged then
 		local look = if cardId == "PolpoPizzaiolo" then "pizza" elseif cardId == "Cannoncino" then "cannon" else "ball"
-		Effects.projectile(look, from, to, 0.3, teamColor, function()
+		-- Elke kaart schiet in zijn eigen kleur, zo zie je wie er schiet.
+		local shotCard = Cards.get(cardId)
+		local shotColor = if look == "ball" and shotCard then shotCard.Color else teamColor
+		Effects.projectile(look, from, to, 0.3, shotColor, function()
 			if look == "pizza" then
 				Effects.burst(to, { Color3.fromRGB(250, 205, 90), Color3.fromRGB(200, 45, 40) }, 7, 18, 0.5)
 				Effects.poof(to, Color3.fromRGB(255, 230, 160), 2.6, 0.2)
 			else
-				impact(to, teamColor, false)
+				impact(to, shotColor, false)
 			end
 			if splash > 0 then
-				Effects.ring(to, teamColor, splash * TILE, 0.35)
+				Effects.ring(to, shotColor, splash * TILE, 0.35)
 			end
 		end)
 	else

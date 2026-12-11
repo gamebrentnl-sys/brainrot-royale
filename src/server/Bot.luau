@@ -78,7 +78,9 @@ local function defend(battle: Battle, threats: { Entity }): boolean
 	end
 	if nearby >= 2 then
 		local spells = affordableCards(battle, function(card)
-			return card.Spell ~= nil
+			local spell = card.Spell
+			-- Spreuken die troepen oproepen (zoals Valigio) zijn voor de aanval, niet om te verdedigen.
+			return spell ~= nil and spell.SpawnCardId == nil
 		end)
 		if #spells > 0 then
 			-- Mik iets voor de troepen uit, want ze lopen naar onze torens.
@@ -119,7 +121,10 @@ end
 
 local function push(battle: Battle): boolean
 	local troops = affordableCards(battle, function(card)
-		return card.Troop ~= nil
+		local troop = card.Troop
+		local spell = card.Spell
+		-- Oproep-spreuken gooit hij op een toren; gebouwen zet hij vooraf neer als lokaas.
+		return troop ~= nil or (spell ~= nil and spell.SpawnCardId ~= nil)
 	end)
 	if #troops == 0 then
 		return false
@@ -143,7 +148,16 @@ local function push(battle: Battle): boolean
 
 	local pick = troops[math.random(1, #troops)]
 	local card = Cards.get(battle.Sides[BOT_SIDE].Hand[pick])
+	if card and card.Spell then
+		-- Oproep-spreuk: recht op de zijtoren van de speler in die baan.
+		return tryPlay(battle, pick, laneX, 6.5)
+	end
 	local troop = card and card.Troop
+	if troop and troop.Building then
+		-- Gebouw in het midden van onze helft, iets naar de gekozen baan toe.
+		local centerX = (left + right) / 2
+		return tryPlay(battle, pick, centerX + (if laneX < centerX then -2 else 2), 21.5)
+	end
 	-- Trage tanks achteraan, snelle troepen vlak bij de brug.
 	local y = if troop and troop.Speed < 1 then 26 else 18.5 + math.random() * 2
 	return tryPlay(battle, pick, laneX + (math.random() - 0.5) * 2, y)
