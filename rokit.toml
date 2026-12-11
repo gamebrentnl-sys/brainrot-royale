@@ -1,0 +1,6 @@
+# Rokit installeert deze tools in precies deze versies.
+# Na een wijziging: voer `rokit install` uit in deze map.
+[tools]
+rojo = "rojo-rbx/rojo@7.7.1"
+selene = "Kampfkarren/selene@0.32.0"
+stylua = "JohnnyMorganz/StyLua@2.6.0"

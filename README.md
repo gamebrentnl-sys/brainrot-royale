@@ -1,0 +1,139 @@
+# Brainrot Royale
+
+Een real-time 1v1 torengevecht op Roblox met eigen brainrot-karakters. De resource heet **Aura**.
+
+Deze repo bevat de **code** van de game. Modellen, de map en de UI-art bouw je in Roblox Studio en sla je op in de Roblox-cloud. **Rojo** is de brug: het zet de code uit deze map live in Studio.
+
+## Wat staat waar
+
+| Map in deze repo | Waar het in Studio verschijnt | Waarvoor |
+| --- | --- | --- |
+| `src/server` | ServerScriptService > Server | Code die op de server draait (gevechten, trofeeën, opslaan) |
+| `src/client` | StarterPlayer > StarterPlayerScripts > Client | Code op het apparaat van de speler (UI, besturing) |
+| `src/shared` | ReplicatedStorage > Shared | Code en instellingen die server en client allebei gebruiken |
+
+Bestandsnamen bepalen het soort script:
+
+- `Iets.server.luau` wordt een **Script** (server)
+- `Iets.client.luau` wordt een **LocalScript** (speler)
+- `Iets.luau` wordt een **ModuleScript** (wordt door andere scripts ingeladen)
+
+Alles wat niet in deze tabel staat, zoals Workspace, Lighting en je UI in StarterGui, beheer je gewoon in Studio. Rojo laat dat met rust.
+
+---
+
+## Eenmalige installatie (Windows)
+
+Je hebt al geïnstalleerd: **Roblox Studio**, **GitHub Desktop** en **Visual Studio Code**.
+
+### Stap 1. Repo downloaden met GitHub Desktop
+
+1. Open **GitHub Desktop**.
+2. Klik bovenin op **File** > **Clone repository...**.
+3. Kies het tabblad **GitHub.com** en selecteer **gamebrentnl-sys/brainrot-royale**.
+4. Bij **Local path** mag de standaardmap blijven staan (meestal `Documenten\GitHub\brainrot-royale`).
+5. Klik op **Clone**.
+
+### Stap 2. Map openen in VS Code
+
+1. In GitHub Desktop: klik bovenin op **Repository** > **Open in Visual Studio Code**.
+2. Vraagt VS Code of je de map vertrouwt? Klik op **Yes, I trust the authors**.
+3. Rechtsonder vraagt VS Code misschien of je de aanbevolen extensies wilt installeren. Klik op **Install**. (Dit zijn Luau LSP, StyLua en Selene: kleurtjes, foutmeldingen en automatische opmaak.)
+
+### Stap 3. Rokit installeren
+
+Rokit is een klein programma dat de juiste versie van Rojo en de andere tools voor je installeert.
+
+1. Open in VS Code bovenin het menu **Terminal** > **New Terminal**. Onderin opent een venster (PowerShell).
+2. Plak dit commando en druk op Enter:
+
+   ```powershell
+   Invoke-RestMethod https://raw.githubusercontent.com/rojo-rbx/rokit/main/scripts/install.ps1 | Invoke-Expression
+   ```
+
+3. Als het klaar is: **herstart je computer**. Dat is nodig, anders kent Windows het commando `rokit` nog niet.
+
+### Stap 4. Tools installeren
+
+1. Open de map weer in VS Code (GitHub Desktop > **Repository** > **Open in Visual Studio Code**) en open een terminal (**Terminal** > **New Terminal**).
+2. Typ en druk op Enter:
+
+   ```powershell
+   rokit install
+   ```
+
+3. Vraagt Rokit of je een tool vertrouwt (*trust*)? Typ `y` en druk op Enter. Dat gebeurt één keer per tool.
+4. Controleer of het gelukt is:
+
+   ```powershell
+   rojo --version
+   ```
+
+   Je ziet nu iets als `Rojo 7.7.1`.
+
+### Stap 5. Rojo-plugin in Studio installeren
+
+1. **Sluit Roblox Studio** als het open staat.
+2. Typ in de terminal:
+
+   ```powershell
+   rojo plugin install
+   ```
+
+   Zo krijg je precies de plugin die bij jouw Rojo-versie hoort.
+3. Open Roblox Studio. Bovenin, bij het tabblad **Plugins**, staat nu een knop **Rojo**.
+
+### Stap 6. Eerste keer koppelen
+
+1. Typ in de terminal van VS Code:
+
+   ```powershell
+   rojo serve
+   ```
+
+   Je ziet `Rojo server listening` met het adres `localhost:34872`. **Laat dit venster open**, anders stopt de koppeling.
+2. Open Roblox Studio en kies **Baseplate** om een nieuwe place te maken.
+3. Klik op **Plugins** > **Rojo**. Er opent een paneel. Klik op **Connect**.
+4. Rojo vraagt misschien om de wijzigingen te bevestigen. Klik op **Accept**.
+5. Klik op **Play** (of druk op F5). Bovenin het scherm verschijnt een paarse balk met **"Brainrot Royale: Rojo werkt!"**. Open ook **View** > **Output**: daar staat `Server gestart ... Rojo werkt!`.
+
+Zie je de paarse balk? Dan werkt alles.
+
+### Stap 7. Place opslaan in de Roblox-cloud
+
+1. Stop het testen (Stop-knop of Shift+F5).
+2. Klik op **File** > **Publish to Roblox**.
+3. Kies **Create new experience**, noem hem **Brainrot Royale** en klik op **Create**.
+
+Vanaf nu open je deze place via Studio (bij **My Games**) en niet meer als nieuwe Baseplate.
+
+---
+
+## Elke keer dat je gaat werken
+
+1. **GitHub Desktop**: klik op **Fetch origin** en daarna op **Pull origin** als die knop verschijnt. Zo haal je de nieuwste code binnen die Claude heeft geschreven.
+2. **VS Code**: open de map en typ in de terminal `rojo serve`.
+3. **Roblox Studio**: open de place Brainrot Royale, klik op **Plugins** > **Rojo** > **Connect**.
+4. Werk in Studio aan modellen en UI. Sla op met **File** > **Publish to Roblox** (of Ctrl+Alt+P).
+5. Heb je zelf code veranderd in VS Code? Ga naar **GitHub Desktop**, typ links onderin een korte omschrijving, klik op **Commit to main** en daarna op **Push origin**.
+
+Belangrijk: verander code alleen in VS Code, niet in Studio. Bij scripts die Rojo beheert, overschrijft Rojo je Studio-wijzigingen.
+
+## Problemen oplossen
+
+| Probleem | Oplossing |
+| --- | --- |
+| `rokit` wordt niet herkend | Herstart je computer na stap 3. |
+| `rojo` wordt niet herkend | Zorg dat de terminal in de map `brainrot-royale` staat en voer `rokit install` opnieuw uit. |
+| Geen Rojo-knop in Studio | Sluit Studio, voer `rojo plugin install` uit en open Studio opnieuw. |
+| Rojo zegt dat de versies niet passen | Sluit Studio, voer `rojo plugin install` uit en open Studio opnieuw. |
+| Connect lukt niet | Kijk of `rojo serve` nog draait in VS Code. Start het opnieuw als het venster dicht is. |
+| Windows Firewall vraagt toegang voor rojo | Klik op **Toestaan**. Rojo praat alleen met je eigen pc. |
+
+## Tools in deze repo
+
+- **Rojo** synchroniseert de code naar Studio.
+- **Selene** zoekt fouten in de code.
+- **StyLua** zet de code netjes op.
+
+De versies staan in `rokit.toml`. Rokit installeert ze met `rokit install`.
