@@ -206,6 +206,9 @@ Alle geluidseffecten en de muziek zijn **zelf gemaakt** met `tools/audio/generat
 muziek van anderen, dus geen rechtenproblemen). De bestanden staan in `assets/audio/` (42 stuks, `.ogg`).
 De code staat al klaar: zolang een geluid geen ID heeft, blijft het gewoon stil.
 
+**Status:** alle 42 geluiden zijn al geüpload en de IDs staan in `src/client/Sounds.luau`. De stappen hieronder heb je
+alleen nodig voor nieuwe of aangepaste geluiden.
+
 1. Open je place in Studio en kies **Window > Asset Manager**.
 2. Klik op **Bulk Import** en selecteer alle `.ogg`-bestanden in `assets/audio/` (Ctrl+A in die map). Gratis, maar Roblox
    keurt audio eerst even goed; dat duurt meestal een paar minuten.
