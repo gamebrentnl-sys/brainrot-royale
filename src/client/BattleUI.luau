@@ -16,6 +16,7 @@ local Cards = require(ReplicatedStorage.Shared.Cards)
 local GameConfig = require(ReplicatedStorage.Shared.GameConfig)
 local CharacterModels = require(script.Parent.CharacterModels)
 local UIKit = require(script.Parent.UIKit)
+local UIAssets = require(script.Parent.UIAssets)
 
 local BattleUI = {}
 
@@ -163,6 +164,13 @@ local function makeCard(parent: Instance, compact: boolean): CardView
 	UIKit.corner(rim, 5)
 	UIKit.stroke(rim, 1.5, C.Ink, 0.4)
 
+	-- Met de sprite-sheet: getekende gouden lijst over de rand van de kaart.
+	if UIAssets.enabled() then
+		local frameImage = UIAssets.image(face, "cardFrame", nil, 0.5)
+		frameImage.Name = "FrameArt"
+		frameImage.ZIndex = 7
+	end
+
 	local nameLabel: TextLabel? = nil
 
 	-- Paarse Aura-diamant met de kosten, onderaan midden op de rand van de kaart.
@@ -176,6 +184,7 @@ local function makeCard(parent: Instance, compact: boolean): CardView
 	UIKit.corner(gem, 5)
 	UIKit.stroke(gem, UIKit.Style.Stroke)
 	UIKit.gradient(gem, C.AuraLight, C.Aura, 45)
+	UIKit.skin(gem, "gem")
 	local costLabel = UIKit.text(holder, "", UDim2.fromScale(gemSize, gemSize), gemPosition, F.Title, 2)
 	costLabel.AnchorPoint = Vector2.new(0.5, 0.5)
 	costLabel.SizeConstraint = Enum.SizeConstraint.RelativeXX
@@ -531,6 +540,7 @@ local function buildBottomPanel(root: Frame, onCardPressed: (number) -> ())
 	UIKit.corner(orb, UIKit.Style.Radius)
 	UIKit.stroke(orb, UIKit.Style.Stroke + 0.5)
 	UIKit.gradient(orb, C.AuraLight, Color3.fromRGB(120, 30, 200), 45)
+	UIKit.skin(orb, "gem")
 	local l = UIKit.text(auraRow, "5", UDim2.fromScale(1.1, 1.1), UDim2.fromScale(0.06, 0.5), F.Title, 2.5)
 	l.AnchorPoint = Vector2.new(0.5, 0.5)
 	l.SizeConstraint = Enum.SizeConstraint.RelativeYY

@@ -154,6 +154,19 @@ Er is nog geen kaartencollectie. Welke 8 kaarten jij krijgt, staat in `PlayerDec
 
 Sla het bestand op in VS Code terwijl `rojo serve` draait, stop het testen in Studio en druk weer op **Play**.
 
+## UI-plaatjes aanzetten (eenmalig)
+
+De HUD (balken, panelen, kronen, gems, kaartlijst) kan getekende plaatjes gebruiken in plaats van vlakken uit code.
+Alle plaatjes zitten samen in één bestand: `assets/ui/ui_atlas.png`. Zolang je dit niet doet, ziet alles eruit zoals eerst.
+
+1. Open je place in Studio en kies bovenin **Window > Asset Manager** (bij oudere versies: View > Asset Manager).
+2. Klik in de Asset Manager op het knopje **Bulk Import** (pijltje omhoog) en kies `assets/ui/ui_atlas.png` uit je repo-map.
+3. Wacht tot het plaatje in de map **Images** staat. Klik er met rechts op en kies **Copy ID to Clipboard**.
+4. Open `src/client/UIAssets.luau` in VS Code en zet het ID tussen de aanhalingstekens:
+   `UIAssets.Atlas = "rbxassetid://1234567890"` (jouw getal). Opslaan; Rojo zet het in Studio.
+
+Plaatjes aanpassen: verander `tools/make_ui_atlas.py`, draai `python3 tools/make_ui_atlas.py` en upload het nieuwe bestand opnieuw (nieuw ID).
+
 ## Problemen oplossen
 
 | Probleem | Oplossing |
