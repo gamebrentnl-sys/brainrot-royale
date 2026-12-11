@@ -16,6 +16,7 @@ local Cards = require(ReplicatedStorage.Shared.Cards)
 local GameConfig = require(ReplicatedStorage.Shared.GameConfig)
 local CharacterModels = require(script.Parent.CharacterModels)
 local UIKit = require(script.Parent.UIKit)
+local UIAssets = require(script.Parent.UIAssets)
 
 local BattleUI = {}
 
@@ -43,6 +44,7 @@ type CardView = {
 	Viewport: ViewportFrame,
 	Backdrop: UIGradient,
 	NameLabel: TextLabel?,
+	FrameArt: ImageLabel?,
 	CostLabel: TextLabel,
 	Dim: Frame,
 	Charge: Frame,
@@ -181,6 +183,15 @@ local function makeCard(parent: Instance, compact: boolean): CardView
 	UIKit.corner(rim, 5)
 	UIKit.stroke(rim, 1.5, C.Ink, 0.4)
 
+	-- Getekende lijst per zeldzaamheid (tweede plaatje); setCard kiest welke.
+	local frameArt: ImageLabel? = nil
+	if UIAssets.has("frameCommon") then
+		frameArt = UIAssets.image(face, "frameCommon", nil, 0.5);
+		(frameArt :: ImageLabel).Name = "FrameArt"
+		(frameArt :: ImageLabel).ZIndex = 7
+		faceStroke.Enabled = false
+	end
+
 	local nameLabel: TextLabel? = nil
 
 	-- Paarse Aura-steen met de kosten, half over de onderrand van de kaart (zoals in het genre).
@@ -194,7 +205,7 @@ local function makeCard(parent: Instance, compact: boolean): CardView
 	UIKit.corner(gem, 5)
 	UIKit.stroke(gem, UIKit.Style.Stroke)
 	UIKit.gradient(gem, C.AuraLight, C.Aura, 45)
-	UIKit.skin(gem, "gem")
+	UIKit.skin(gem, if UIAssets.has("drop") then "drop" else "gem")
 	local costLabel = UIKit.text(holder, "", UDim2.fromScale(gemSize, gemSize), gemPosition, F.Title, 1.5)
 	costLabel.AnchorPoint = Vector2.new(0.5, 0.5)
 	costLabel.SizeConstraint = Enum.SizeConstraint.RelativeXX
@@ -220,6 +231,7 @@ local function makeCard(parent: Instance, compact: boolean): CardView
 		Viewport = viewport,
 		Backdrop = backdropGradient,
 		NameLabel = nameLabel,
+		FrameArt = frameArt,
 		CostLabel = costLabel,
 		Dim = dim,
 		Charge = charge,
@@ -243,6 +255,10 @@ local function setCard(view: CardView, cardId: string)
 	-- De lijst van de kaart toont de zeldzaamheid (zoals in het genre);
 	-- de achtergrond van het plaatje krijgt de eigen kleur van het poppetje.
 	view.FaceGradient.Color = RARITY_FRAMES[data.Rarity] or RARITY_FRAMES.Common
+	local art = view.FrameArt
+	if art then
+		UIAssets.apply(art, "frame" .. data.Rarity, 0.5)
+	end
 	view.Backdrop.Color = ColorSequence.new(tint(data.Color, 0.35), shade(data.Color, 0.25))
 	CharacterModels.showInViewport(view.Viewport, cardId)
 	view.CostLabel.Text = tostring(data.Cost)
@@ -340,55 +356,67 @@ end
 -- Opbouw van het scherm
 ---------------------------------------------------------------------------
 
--- Naam en kronenteller zoals in het genre: geen paneel erachter, de naam 18 px in de teamkleur
--- en daaronder één kroontje met het aantal gewonnen kronen.
-local function playerCard(parent: Instance, side: number, size: UDim2, position: UDim2)
+-- Naambordje: klein donker vlakje (zelfde stijl als de klok) met links een streep in de teamkleur,
+-- de naam in de teamkleur en daaronder een kroontje met het aantal gewonnen kronen.
+local function playerCard(parent: Instance, side: number, position: UDim2)
 	local team = GameConfig.TeamColors[side]
-	local plate = UIKit.frame(parent, if side == 1 then "You" else "Opponent", size, position)
+	local plate = UIKit.hudBox(parent, if side == 1 then "You" else "Opponent", UDim2.fromOffset(96, 50), position)
+	local stripe = UIKit.frame(plate, "Stripe", UDim2.new(0, 3, 1, -12), UDim2.fromOffset(5, 6), team)
+	stripe.ZIndex = 2
+	UIKit.corner(stripe, 2)
 	local name = UIKit.text(
 		plate,
 		if side == 1 then "Jij" else "Bot",
-		UDim2.new(1, 0, 0, 20),
-		UDim2.fromScale(0, 0),
+		UDim2.new(1, -18, 0, 18),
+		UDim2.fromOffset(13, 5),
 		F.Title,
 		1.5
 	)
-	UIKit.textSize(name, 18)
+	UIKit.textSize(name, 16)
 	name.TextXAlignment = Enum.TextXAlignment.Left
-	name.TextColor3 = tint(team, 0.35)
+	name.TextColor3 = tint(team, 0.45)
+	name.ZIndex = 2
 
-	local icon = UIKit.crown(plate, UDim2.fromOffset(16, 16), UDim2.fromOffset(0, 23))
+	local icon = UIKit.crown(plate, UDim2.fromOffset(18, 18), UDim2.fromOffset(12, 27))
+	icon.ZIndex = 2
 	UIKit.setCrown(icon, true)
-	local count = UIKit.text(plate, "0", UDim2.fromOffset(30, 16), UDim2.fromOffset(20, 23), F.Title, 1.5)
+	local count = UIKit.text(plate, "0", UDim2.fromOffset(30, 16), UDim2.fromOffset(34, 28), F.Title, 1.5)
 	UIKit.textSize(count, 16)
 	count.TextXAlignment = Enum.TextXAlignment.Left
+	count.ZIndex = 2
 	table.insert(crownCounters[side], { Icon = icon, Label = count })
 end
 
--- Klok: zwart vlak op 55%, klein label "Tijd" in oranje-goud en de tijd groot eronder.
+-- Klok: donker vlakje met klein label "Tijd" in oranje-goud en de tijd groot eronder.
 local function timerCard(parent: Instance, position: UDim2)
-	local box = UIKit.frame(parent, "Clock", UDim2.fromOffset(78, 50), position, Color3.new(0, 0, 0))
+	local box = UIKit.hudBox(parent, "Clock", UDim2.fromOffset(80, 50), position)
 	box.AnchorPoint = Vector2.new(1, 0)
-	box.BackgroundTransparency = 0.45
-	UIKit.corner(box, 4)
-	local small = UIKit.text(box, "Tijd", UDim2.new(1, -12, 0, 13), UDim2.fromOffset(6, 4), F.Body, 1)
+	local small = UIKit.text(box, "Tijd", UDim2.new(1, -16, 0, 13), UDim2.fromOffset(8, 5), F.Body, 1)
 	UIKit.textSize(small, 11)
 	small.TextXAlignment = Enum.TextXAlignment.Right
 	small.TextColor3 = Color3.fromRGB(255, 182, 72)
-	local timer = UIKit.text(box, "3:00", UDim2.new(1, -12, 0, 28), UDim2.fromOffset(6, 18), F.Title, 1.5)
-	UIKit.textSize(timer, 26)
+	small.ZIndex = 2
+	local timer = UIKit.text(box, "3:00", UDim2.new(1, -16, 0, 26), UDim2.fromOffset(8, 19), F.Title, 1.5)
+	UIKit.textSize(timer, 24)
 	timer.TextXAlignment = Enum.TextXAlignment.Right
+	timer.ZIndex = 2
 	table.insert(timerLabels, timer)
 end
 
--- Rond icoon van 32 px in de Aura-kleur met "x2", links naast de klok.
+-- Rond Aura-icoon van 32 px met "x2", links naast de klok.
 local function doubleBadge(parent: Instance, position: UDim2)
-	local badge = UIKit.frame(parent, "DoubleAura", UDim2.fromOffset(32, 32), position, C.Aura)
+	local badge = UIKit.frame(parent, "DoubleAura", UDim2.fromOffset(32, 32), position, C.White)
 	badge.AnchorPoint = Vector2.new(1, 0.5)
 	badge.Visible = false
 	badge.ZIndex = 3
 	UIKit.round(badge)
-	UIKit.stroke(badge, 1.5)
+	UIKit.stroke(badge, 2)
+	UIKit.gradient(badge, C.AuraLight, Color3.fromRGB(120, 36, 190))
+	local rim = UIKit.frame(badge, "Rim", UDim2.new(1, -4, 1, -4), UDim2.fromOffset(2, 2))
+	rim.ZIndex = 4
+	UIKit.round(rim)
+	UIKit.stroke(rim, 1, C.White, 0.55)
+	UIKit.skin(badge, "orb")
 	local l = UIKit.text(badge, "x2", UDim2.fromScale(1, 1), UDim2.fromScale(0, 0), F.Title, 1.5)
 	UIKit.textSize(l, 14)
 	l.ZIndex = 5
@@ -401,17 +429,12 @@ local function buildTopStrip(column: Frame): Frame
 	local strip = UIKit.frame(column, "TopHud", UDim2.fromScale(1, STRIP_FRACTION), UDim2.fromScale(0, 0), C.Ink)
 	local fade = Instance.new("UIGradient")
 	fade.Rotation = 90
-	fade.Transparency = NumberSequence.new(0.4, 1)
+	fade.Transparency = NumberSequence.new(0.6, 1)
 	fade.Parent = strip
-	playerCard(strip, 2, UDim2.fromOffset(140, 40), UDim2.fromOffset(8, 8))
+	playerCard(strip, 2, UDim2.fromOffset(8, 8))
 	timerCard(strip, UDim2.new(1, -8, 0, 8))
 	doubleBadge(strip, UDim2.new(1, -94, 0, 33))
-	playerCard(
-		strip,
-		1,
-		UDim2.fromOffset(140, 40),
-		UDim2.new(0, 8, (1 - BattleUI.BottomFraction) / STRIP_FRACTION, -48)
-	)
+	playerCard(strip, 1, UDim2.new(0, 8, (1 - BattleUI.BottomFraction) / STRIP_FRACTION, -58))
 	return strip
 end
 
@@ -529,7 +552,7 @@ local function buildBottomPanel(root: Frame, onCardPressed: (number) -> ())
 	UIKit.corner(orb, UIKit.Style.Radius)
 	UIKit.stroke(orb, 1.5)
 	UIKit.gradient(orb, C.AuraLight, Color3.fromRGB(120, 30, 200), 45)
-	if UIKit.skin(orb, "gem") then
+	if UIKit.skin(orb, if UIAssets.has("drop") then "drop" else "gem") then
 		orb.Size = UDim2.fromOffset(40, 40)
 	end
 	local l = UIKit.text(auraRow, "5", UDim2.fromOffset(40, 40), UDim2.fromScale(0.07, 0.5), F.Title, 2)

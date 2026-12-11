@@ -170,6 +170,12 @@ Laat de UI na het invullen nog vlakken uit code zien en staat er in de Output "[
 waarschijnlijk het Decal-ID. Plak dat ID in Studio bij een ImageLabel in het veld **Image**: Studio verandert het zelf in het
 Image-ID (`rbxassetid://...`). Dat getal zet je in `UIAssets.luau`.
 
+### Tweede plaatje: schildjes, Aura-druppel en kaartlijsten
+
+`assets/ui/ui_atlas2.png` bevat de schildjes bij de hp-balken, de Aura-druppel, de kaartlijsten per zeldzaamheid
+en de donkere vlakjes voor de klok en de namen. Upload dit plaatje op dezelfde manier als hierboven. Zet het ID daarna bij
+`UIAssets.Atlas2 = "rbxassetid://..."` in `src/client/UIAssets.luau`. Of stuur het ID naar Claude, dan vult Claude het in.
+
 Plaatjes aanpassen: verander `tools/make_ui_atlas.py`, draai `python3 tools/make_ui_atlas.py` en upload het nieuwe bestand opnieuw (nieuw ID).
 
 ## Problemen oplossen

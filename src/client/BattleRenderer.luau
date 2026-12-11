@@ -17,6 +17,7 @@ local ArenaBuilder = require(script.Parent.ArenaBuilder)
 local CameraController = require(script.Parent.CameraController)
 local CharacterModels = require(script.Parent.CharacterModels)
 local Effects = require(script.Parent.Effects)
+local UIAssets = require(script.Parent.UIAssets)
 local UIKit = require(script.Parent.UIKit)
 
 local TILE = ArenaLayout.TileSize
@@ -258,7 +259,6 @@ local function destroyUnit(view: UnitView)
 	local color = if card then card.Color else Color3.new(1, 1, 1)
 	Effects.poof(center, Color3.new(1, 1, 1), view.Height + 3, 0.35)
 	Effects.burst(center, { color, Color3.new(1, 1, 1), GameConfig.TeamColors[view.Side] }, 10, 22, 0.7)
-	Effects.text(center + Vector3.new(0, 1, 0), "POEF!", Color3.fromRGB(255, 245, 200), 18, 0.6)
 	releaseHighlight(view.Highlight)
 	view.Model:Destroy()
 	view.Ring:Destroy()
@@ -510,7 +510,7 @@ local function createTowerBars()
 		anchor.Parent = folder
 		local width = if spot.IsKing then 64 else 52
 		local barThickness = if spot.IsKing then 8 else 6
-		local badgeWidth, badgeHeight = 14, 16
+		local badgeWidth, badgeHeight = 16, 18
 		local labelHeight = 13
 		local gap = 3
 		local gui, fill = makeBar(folder, anchor, width, barThickness, 0, GameConfig.TeamColors[spot.Side])
@@ -551,6 +551,13 @@ local function createTowerBars()
 		badgeStroke.Thickness = 1
 		badgeStroke.Color = INK
 		badgeStroke.Parent = badge
+		-- Met het tweede plaatje: een echt schildje in de teamkleur in plaats van een vierkantje.
+		if UIAssets.has("shield") then
+			badge.BackgroundTransparency = 1
+			badgeCorner:Destroy()
+			badgeStroke:Destroy()
+			UIAssets.image(badge, "shield", team:Lerp(Color3.new(1, 1, 1), 0.15)).ZIndex = 5
+		end
 		if spot.IsKing then
 			local crown = UIKit.crown(badge, UDim2.fromScale(0.9, 0.9), UDim2.fromScale(0.05, 0.05))
 			crown.ZIndex = 7
