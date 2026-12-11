@@ -132,7 +132,10 @@ De poppetjes, torens en de arena zijn gebouwd uit simpele Roblox-vormen (bollen,
 
 ### Nieuwe kaarten testen
 
-Er is nog geen kaartencollectie. Welke 8 kaarten jij krijgt, staat in `PlayerDeck` in `src/shared/GameConfig.luau`; het deck van de bot staat eronder in `BotDeck`. Zet er de Id's van kaarten uit `src/shared/Cards.luau` in. Nu zitten de 4 kaarten van Pasta Plaza in jouw deck: Clippini, Buzzini (vliegen), Pentolino en het gebouw Cannoncino.
+Er is nog geen kaartencollectie. Welke 8 kaarten jij krijgt, staat in `PlayerDeck` in `src/shared/GameConfig.luau`; het deck van de bot staat eronder in `BotDeck`. Zet er de Id's van kaarten uit `src/shared/Cards.luau` in. Alle 32 kaarten zitten er nu in. Jij speelt met 8 kaarten uit arena 2 en 3 (zoals Forkaroni, Staplerone, Fiammo en Valigio), de bot met 8 kaarten uit arena 4 t/m 6 (zoals Donutino, Mozzaloon, Armadio Armato en Sir Carrello). Zo zie je in één gevecht 16 nieuwe kaarten. Wil je de andere zien? Ruil dan Id's in de twee lijstjes.
+
+- **Gebouwen die troepen maken** (Staplerone, Strega Pasta) en **spreuken die troepen oproepen** (Valigio) zetten extra poppetjes op het veld.
+- **Granita** bevriest alles, ook torens. **Zappa Zappa** verdooft heel even.
 
 - **Vliegende troepen** zweven boven het veld en vliegen recht over de rivier. Alleen troepen die lucht raken (zoals Polpo Pizza en Lampadina), torens en spreuken kunnen ze raken.
 - **Gebouwen** staan stil, verliezen langzaam levens en verdwijnen na hun tijd. Troepen die alleen gebouwen aanvallen (zoals Scooterino) lopen er ook op af.

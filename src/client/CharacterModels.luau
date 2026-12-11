@@ -474,6 +474,7 @@ require(script.Parent.CardDesigns)(designs, {
 	shade = shade,
 	tint = tint,
 	INK = INK,
+	MOUTH = MOUTH,
 	WHITE = WHITE,
 	METAL = METAL,
 	RED = RED,
