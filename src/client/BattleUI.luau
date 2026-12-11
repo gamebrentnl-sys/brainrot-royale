@@ -42,6 +42,7 @@ type CardView = {
 	FaceGradient: UIGradient,
 	FaceStroke: UIStroke,
 	Viewport: ViewportFrame,
+	Backdrop: UIGradient,
 	NameLabel: TextLabel?,
 	CostLabel: TextLabel,
 	Dim: Frame,
@@ -128,46 +129,57 @@ local function makeCard(parent: Instance, compact: boolean): CardView
 	local faceStroke = UIKit.stroke(face, 3)
 	local faceGradient = UIKit.gradient(face, C.White, C.White)
 
-	-- Binnenrandje voor een "ingelijst" gevoel.
-	local rim = UIKit.frame(face, "Rim", UDim2.new(1, -6, 1, -6), UDim2.fromOffset(3, 3))
-	UIKit.corner(rim, 10)
-	UIKit.stroke(rim, 1.5, C.White, 0.55)
+	-- Het plaatje vult de hele kaart (binnen een dun lijstje): het poppetje is de kaart, geen naam nodig.
+	-- Achter het poppetje een verloop in zijn eigen kleur, onderin donkerder zodat de kosten-gem opvalt.
+	local backdrop = UIKit.frame(face, "Backdrop", UDim2.new(1, -8, 1, -8), UDim2.fromOffset(4, 4), C.White)
+	backdrop.ZIndex = 3
+	UIKit.corner(backdrop, 9)
+	local backdropGradient = UIKit.gradient(backdrop, C.White, C.White)
+	local floor = UIKit.frame(backdrop, "Floor", UDim2.fromScale(0.9, 0.2), UDim2.fromScale(0.05, 0.66), C.Ink)
+	floor.BackgroundTransparency = 0.75
+	floor.ZIndex = 3
+	UIKit.round(floor)
 
 	local viewport = Instance.new("ViewportFrame")
 	viewport.Name = "Portrait"
 	viewport.BorderSizePixel = 0
-	viewport.Position = UDim2.fromScale(0.08, 0.06)
-	viewport.Size = if compact then UDim2.fromScale(0.84, 0.88) else UDim2.fromScale(0.84, 0.64)
-	viewport.ZIndex = 3
-	UIKit.corner(viewport, 9)
-	UIKit.stroke(viewport, 2, C.Ink, 0.35)
+	viewport.BackgroundTransparency = 1
+	viewport.Position = UDim2.new(0, 4, 0, 2)
+	viewport.Size = UDim2.new(1, -8, 0.9, 0)
+	viewport.ZIndex = 4
 	viewport.Parent = face
 
-	local nameLabel: TextLabel? = nil
-	if not compact then
-		local plate = UIKit.frame(face, "NamePlate", UDim2.new(1, -8, 0.22, 0), UDim2.new(0, 4, 0.74, 0), C.Ink)
-		plate.BackgroundTransparency = 0.3
-		plate.ZIndex = 3
-		UIKit.corner(plate, 8)
-		local l = UIKit.text(plate, "", UDim2.fromScale(0.92, 0.78), UDim2.fromScale(0.04, 0.11), F.Body, 1.5)
-		l.ZIndex = 4
-		nameLabel = l
-	end
+	local fade = UIKit.frame(face, "Fade", UDim2.new(1, -8, 0.4, -4), UDim2.new(0, 4, 0.6, 0), C.Ink)
+	fade.ZIndex = 5
+	UIKit.corner(fade, 9)
+	local fadeGradient = Instance.new("UIGradient")
+	fadeGradient.Rotation = 90
+	fadeGradient.Transparency = NumberSequence.new(1, 0.35)
+	fadeGradient.Parent = fade
 
-	-- Paarse Aura-diamant met de kosten.
-	local gemSize = if compact then 0.36 else 0.34
-	local gem = UIKit.frame(holder, "Gem", UDim2.fromScale(gemSize, gemSize), UDim2.fromScale(0.12, 0.09), C.Aura)
+	-- Binnenrandje voor een "ingelijst" gevoel.
+	local rim = UIKit.frame(face, "Rim", UDim2.new(1, -8, 1, -8), UDim2.fromOffset(4, 4))
+	rim.ZIndex = 6
+	UIKit.corner(rim, 9)
+	UIKit.stroke(rim, 1.5, C.Ink, 0.4)
+
+	local nameLabel: TextLabel? = nil
+
+	-- Paarse Aura-diamant met de kosten, onderaan midden op de rand van de kaart.
+	local gemSize = if compact then 0.42 else 0.3
+	local gemPosition = UDim2.fromScale(0.5, 0.9)
+	local gem = UIKit.frame(holder, "Gem", UDim2.fromScale(gemSize, gemSize), gemPosition, C.Aura)
 	gem.AnchorPoint = Vector2.new(0.5, 0.5)
 	gem.SizeConstraint = Enum.SizeConstraint.RelativeXX
 	gem.Rotation = 45
-	gem.ZIndex = 6
-	UIKit.corner(gem, 6)
+	gem.ZIndex = 8
+	UIKit.corner(gem, 5)
 	UIKit.stroke(gem, 2.5)
 	UIKit.gradient(gem, C.AuraLight, C.Aura, 45)
-	local costLabel = UIKit.text(holder, "", UDim2.fromScale(gemSize, gemSize), UDim2.fromScale(0.12, 0.09), F.Title, 2)
+	local costLabel = UIKit.text(holder, "", UDim2.fromScale(gemSize, gemSize), gemPosition, F.Title, 2)
 	costLabel.AnchorPoint = Vector2.new(0.5, 0.5)
 	costLabel.SizeConstraint = Enum.SizeConstraint.RelativeXX
-	costLabel.ZIndex = 7
+	costLabel.ZIndex = 9
 
 	-- Donker vlak als je te weinig Aura hebt, met een paarse "laadbalk" die omhoog loopt.
 	local dim = UIKit.frame(holder, "Dim", UDim2.fromScale(1, 1), UDim2.fromScale(0, 0), Color3.new(0, 0, 0))
@@ -186,6 +198,7 @@ local function makeCard(parent: Instance, compact: boolean): CardView
 		FaceGradient = faceGradient,
 		FaceStroke = faceStroke,
 		Viewport = viewport,
+		Backdrop = backdropGradient,
 		NameLabel = nameLabel,
 		CostLabel = costLabel,
 		Dim = dim,
@@ -210,7 +223,7 @@ local function setCard(view: CardView, cardId: string)
 	-- Elke kaart heeft hetzelfde gouden lijstje (zo oogt de hand als één geheel);
 	-- de achtergrond van het plaatje krijgt de eigen kleur van het poppetje.
 	view.FaceGradient.Color = ColorSequence.new(Color3.fromRGB(255, 232, 170), Color3.fromRGB(214, 150, 70))
-	view.Viewport.BackgroundColor3 = tint(data.Color, 0.45)
+	view.Backdrop.Color = ColorSequence.new(tint(data.Color, 0.35), shade(data.Color, 0.25))
 	CharacterModels.showInViewport(view.Viewport, cardId)
 	view.CostLabel.Text = tostring(data.Cost)
 	local nameLabel = view.NameLabel

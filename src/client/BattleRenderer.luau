@@ -21,8 +21,8 @@ local TILE = ArenaLayout.TileSize
 local INK = Color3.fromRGB(28, 20, 40)
 -- Roblox laat maximaal 31 Highlights tegelijk zien; we houden wat ruimte over.
 local MAX_HIGHLIGHTS = 26
-local SIDE_TOWER_TOP = 9
-local KING_TOWER_TOP = 12
+local SIDE_TOWER_TOP = 9 * ArenaBuilder.SideTowerScale
+local KING_TOWER_TOP = 12 * ArenaBuilder.KingTowerScale
 local VISUAL_SCALE = CharacterModels.VisualScale
 
 type UnitView = {
@@ -410,54 +410,62 @@ local function createTowerBars()
 		return
 	end
 	for _, spot in ArenaLayout.Towers do
-		local barHeight = if spot.IsKing then 17 else 12
+		-- Kleine, compacte balk zoals in het genre: bij de tegenstander boven de toren, bij jou eronder
+		-- (aan de kant van de camera), zodat de balken de torens niet bedekken.
+		local mine = spot.Side == 1
+		local barY = if mine then spot.Y - (if spot.IsKing then 2.4 else 1.9) else spot.Y
+		local barHeight = if mine then 0.5 elseif spot.IsKing then KING_TOWER_TOP + 3.5 else SIDE_TOWER_TOP + 3
 		local anchor = Effects.newPart(
 			Vector3.one * 0.2,
-			CFrame.new(worldPosition(spot.X, spot.Y, barHeight)),
+			CFrame.new(worldPosition(spot.X, barY, barHeight)),
 			Color3.new()
 		) or Instance.new("Part")
 		anchor.Transparency = 1
 		anchor.Parent = folder
-		local width = if spot.IsKing then 96 else 76
-		local gui, fill = makeBar(folder, anchor, width, 14, 0, GameConfig.TeamColors[spot.Side])
+		local width = if spot.IsKing then 66 else 54
+		local barThickness = 8
+		local badgeSize = 16
+		local gui, fill = makeBar(folder, anchor, width, barThickness, 0, GameConfig.TeamColors[spot.Side])
+		gui.Size = UDim2.fromOffset(width + badgeSize, 13 + barThickness)
+		gui.ClipsDescendants = false
+		local back = fill.Parent :: Frame
+		back.Size = UDim2.fromOffset(width, barThickness)
+		back.Position = UDim2.new(0, badgeSize - 2, 1, -barThickness)
 
+		-- Het getal staat klein links boven de balk.
 		local label = Instance.new("TextLabel")
 		label.BackgroundTransparency = 1
-		label.Size = UDim2.fromScale(1, 1.2)
-		label.Position = UDim2.fromScale(0, -0.1)
+		label.Size = UDim2.fromOffset(width, 13)
+		label.Position = UDim2.fromOffset(badgeSize, -1)
 		label.Font = Enum.Font.FredokaOne
-		label.TextScaled = true
+		label.TextSize = 13
+		label.TextXAlignment = Enum.TextXAlignment.Left
 		label.TextColor3 = Color3.new(1, 1, 1)
 		label.ZIndex = 3
 		label.Text = ""
 		local stroke = Instance.new("UIStroke")
-		stroke.Thickness = 2
+		stroke.Thickness = 1.5
 		stroke.Color = INK
 		stroke.Parent = label
 		label.Parent = gui
 
-		-- Klein schildje links van de balk: kroon voor de koning, ster voor de zijtorens.
-		local badge = Instance.new("TextLabel")
+		-- Klein ruitje in de teamkleur links van de balk (goud voor de koning).
+		local badge = Instance.new("Frame")
 		badge.AnchorPoint = Vector2.new(0.5, 0.5)
-		badge.Position = UDim2.new(0, 0, 0.5, 0)
-		badge.Size = UDim2.fromOffset(22, 22)
-		badge.BackgroundColor3 = GameConfig.TeamColors[spot.Side]
-		badge.Font = Enum.Font.LuckiestGuy
-		badge.TextScaled = true
-		badge.TextColor3 = Color3.new(1, 1, 1)
-		badge.Text = if spot.IsKing then "👑" else "★"
+		badge.Position = UDim2.new(0, badgeSize / 2, 1, -barThickness / 2)
+		badge.Size = UDim2.fromOffset(badgeSize - 4, badgeSize - 4)
+		badge.Rotation = 45
+		badge.BackgroundColor3 = if spot.IsKing then Color3.fromRGB(255, 200, 60) else GameConfig.TeamColors[spot.Side]
+		badge.BorderSizePixel = 0
 		badge.ZIndex = 4
 		local badgeCorner = Instance.new("UICorner")
-		badgeCorner.CornerRadius = UDim.new(0.5, 0)
+		badgeCorner.CornerRadius = UDim.new(0, 3)
 		badgeCorner.Parent = badge
 		local badgeStroke = Instance.new("UIStroke")
-		badgeStroke.Thickness = 2
+		badgeStroke.Thickness = 1.5
 		badgeStroke.Color = INK
-		badgeStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 		badgeStroke.Parent = badge
 		badge.Parent = gui
-		gui.ClipsDescendants = false
-		gui.Size = UDim2.fromOffset(width + 10, 14)
 
 		towers[spot.Id] = {
 			Spot = spot,
@@ -684,7 +692,7 @@ RunService.RenderStepped:Connect(function(dt)
 		local drawPos = nextPos + lungeOffset + Vector3.new(0, hop + idle + drop, 0)
 		local lean = math.rad(-8) * view.Moving
 		view.Model:PivotTo(CFrame.lookAt(drawPos, drawPos + facing.Unit) * CFrame.Angles(lean, 0, waddle))
-		view.Ring.CFrame = CFrame.new(Vector3.new(nextPos.X, ground + 0.1, nextPos.Z))
+		view.Ring.CFrame = CFrame.new(Vector3.new(nextPos.X, ground + 0.3, nextPos.Z))
 			* CFrame.Angles(0, 0, math.pi / 2)
 
 		local h = view.Highlight

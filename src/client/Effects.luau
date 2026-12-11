@@ -87,7 +87,7 @@ end
 
 -- Platte ring op de grond die uitdijt (schokgolf).
 function Effects.ring(position: Vector3, color: Color3, radius: number, time: number?)
-	local base = CFrame.new(Vector3.new(position.X, groundY + 0.15, position.Z)) * CFrame.Angles(0, 0, math.pi / 2)
+	local base = CFrame.new(Vector3.new(position.X, groundY + 0.35, position.Z)) * CFrame.Angles(0, 0, math.pi / 2)
 	local part =
 		newPart(Vector3.new(0.15, radius * 0.4, radius * 0.4), base, color, Enum.PartType.Cylinder, Enum.Material.Neon)
 	if not part then

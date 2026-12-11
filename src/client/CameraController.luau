@@ -37,7 +37,7 @@ function CameraController.focus(origin: Vector3, layout: Layout, layoutChanged: 
 	camera.FieldOfView = FOV
 
 	local w, l = ArenaLayout.Width, ArenaLayout.Length
-	local margin = 0.3
+	local margin = 0.15
 	local near = {
 		ArenaLayout.toWorld(origin, -margin, -margin),
 		ArenaLayout.toWorld(origin, w + margin, -margin),
