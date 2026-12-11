@@ -395,7 +395,7 @@ local function playZone(effect: BattleTypes.Effect)
 	local duration = effect.delay or 2
 	local disc = Effects.newPart(
 		Vector3.new(0.2, radius * 2, radius * 2),
-		CFrame.new(worldPosition(effect.x, effect.y, 0.12)) * CFrame.Angles(0, 0, math.pi / 2),
+		CFrame.new(worldPosition(effect.x, effect.y, 0.3)) * CFrame.Angles(0, 0, math.pi / 2),
 		color,
 		Enum.PartType.Cylinder,
 		Enum.Material.Neon
