@@ -19,11 +19,19 @@ local shakeStrength = 0
 local shakeTime = 0
 local random = Random.new()
 local viewportConnection: RBXScriptConnection? = nil
+local layoutConnection: RBXScriptConnection? = nil
 local renderConnection: RBXScriptConnection? = nil
 
--- topFraction/bottomFraction: welk deel van het scherm vrij moet blijven voor de UI.
--- columnRatio: breedte van het speelvlak als deel van de schermhoogte (op pc), zie BattleUI.
-function CameraController.focus(origin: Vector3, topFraction: number, bottomFraction: number, columnRatio: number)
+export type Layout = {
+	TopFraction: number,
+	BottomFraction: number,
+	ColumnRatio: number,
+}
+
+-- layout: welk deel van het scherm vrij moet blijven voor de UI (boven/onder) en hoe breed het
+-- 9:16-speelvlak is. De waarden worden bij elke herberekening opnieuw gelezen, zie BattleUI.
+-- layoutChanged: optioneel signaal waarop de camera opnieuw past (bijv. telefoon <-> pc-layout).
+function CameraController.focus(origin: Vector3, layout: Layout, layoutChanged: RBXScriptSignal?)
 	local camera = Workspace.CurrentCamera
 	camera.CameraType = Enum.CameraType.Scriptable
 	camera.FieldOfView = FOV
@@ -43,7 +51,8 @@ function CameraController.focus(origin: Vector3, topFraction: number, bottomFrac
 
 	local function fits(): boolean
 		local size = camera.ViewportSize
-		local columnWidth = math.min(size.X, size.Y * columnRatio)
+		local topFraction, bottomFraction = layout.TopFraction, layout.BottomFraction
+		local columnWidth = math.min(size.X, size.Y * layout.ColumnRatio)
 		local left = (size.X - columnWidth) / 2 + 2
 		local right = left + columnWidth - 4
 		for _, corner in near do
@@ -54,8 +63,8 @@ function CameraController.focus(origin: Vector3, topFraction: number, bottomFrac
 		end
 		for _, corner in far do
 			local p = camera:WorldToViewportPoint(corner)
-			-- De achterrand mag een klein stukje onder het scorebord doorlopen.
-			if p.Z <= 0 or p.X < left or p.X > right or p.Y < size.Y * topFraction * 0.4 then
+			-- De achterrand blijft helemaal onder de UI bovenin: niets bedekt het speelveld.
+			if p.Z <= 0 or p.X < left or p.X > right or p.Y < size.Y * topFraction then
 				return false
 			end
 		end
@@ -84,6 +93,13 @@ function CameraController.focus(origin: Vector3, topFraction: number, bottomFrac
 		viewportConnection:Disconnect()
 	end
 	viewportConnection = camera:GetPropertyChangedSignal("ViewportSize"):Connect(fit)
+	if layoutConnection then
+		layoutConnection:Disconnect()
+		layoutConnection = nil
+	end
+	if layoutChanged then
+		layoutConnection = layoutChanged:Connect(fit)
+	end
 
 	if not renderConnection then
 		-- Houd de camera vast, ook als een standaard-script hem probeert te verplaatsen.

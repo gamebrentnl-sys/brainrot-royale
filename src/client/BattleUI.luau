@@ -20,10 +20,16 @@ local UIKit = require(script.Parent.UIKit)
 local BattleUI = {}
 
 -- Deel van het scherm dat de UI inneemt (de camera houdt hier rekening mee).
+-- TopFraction verandert met de layout: op een telefoon staat bovenin een strook met de score,
+-- op pc staat de score in zijpanelen naast het speelveld en is er bovenin bijna niets.
 BattleUI.TopFraction = 0.08
 BattleUI.BottomFraction = 0.23
--- Breedte van het staande speelvlak op pc, als deel van de schermhoogte.
-BattleUI.ColumnRatio = 0.58
+-- Het speelveld is altijd 9:16 (staand). Op pc staat het in het midden met zijpanelen ernaast.
+BattleUI.ColumnRatio = 9 / 16
+local STRIP_FRACTION = 0.075
+local SIDE_MIN_WIDTH = 170
+local layoutChanged = Instance.new("BindableEvent")
+BattleUI.LayoutChanged = layoutChanged.Event
 
 local C = UIKit.Colors
 local F = UIKit.Fonts
@@ -51,9 +57,9 @@ local auraFill: Frame? = nil
 local auraPartial: Frame? = nil
 local auraLabel: TextLabel? = nil
 local auraOrb: Frame? = nil
-local timerLabel: TextLabel? = nil
-local doubleBadge: Frame? = nil
-local crownSlots: { { TextLabel } } = { {}, {} }
+local timerLabels: { TextLabel } = {}
+local doubleBadges: { Frame } = {}
+local crownSlots: { { Frame } } = { {}, {} }
 local shownCrowns = { 0, 0 }
 local bigLabel: TextLabel? = nil
 local toastFrame: Frame? = nil
@@ -63,7 +69,7 @@ local result: {
 	Rays: Frame,
 	Title: TextLabel,
 	TitleGradient: UIGradient,
-	Crowns: { TextLabel },
+	Crowns: { Frame },
 	Score: TextLabel,
 	Button: TextButton,
 }? =
@@ -302,67 +308,104 @@ end
 -- Opbouw van het scherm
 ---------------------------------------------------------------------------
 
-local function buildScoreboard(root: Frame)
-	local bar = UIKit.frame(root, "TopBar", UDim2.fromScale(1, BattleUI.TopFraction), UDim2.fromScale(0, 0))
+local function maxText(label: TextLabel, size: number)
+	local c = Instance.new("UITextSizeConstraint")
+	c.MaxTextSize = size
+	c.Parent = label
+end
 
-	local board = UIKit.frame(bar, "Scoreboard", UDim2.new(0.92, 0, 1, -16), UDim2.new(0.5, 0, 0, 10), C.Ink)
-	board.AnchorPoint = Vector2.new(0.5, 0)
-	UIKit.aspect(board, 4.2)
-	UIKit.corner(board, UDim.new(0.3, 0))
-	UIKit.stroke(board, 3)
-
-	local names = { "JIJ", "BOT" }
-	for side = 1, 2 do
-		local team = GameConfig.TeamColors[side]
-		local section = UIKit.frame(
-			board,
-			if side == 1 then "You" else "Opponent",
-			UDim2.new(0.34, -6, 1, -8),
-			if side == 1 then UDim2.fromOffset(4, 4) else UDim2.new(0.66, 2, 0, 4),
-			team
-		)
-		UIKit.corner(section, UDim.new(0.3, 0))
-		UIKit.gradient(section, tint(team, 0.3), shade(team, 0.2))
-		UIKit.shine(section, 0.4, 0.8)
-		UIKit.text(section, names[side], UDim2.fromScale(0.9, 0.36), UDim2.fromScale(0.05, 0.06), F.Title, 2)
-
-		local row = UIKit.frame(section, "Crowns", UDim2.fromScale(0.9, 0.5), UDim2.fromScale(0.05, 0.45))
-		local layout = Instance.new("UIListLayout")
-		layout.FillDirection = Enum.FillDirection.Horizontal
-		layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
-		layout.VerticalAlignment = Enum.VerticalAlignment.Center
-		layout.Padding = UDim.new(0.04, 0)
-		layout.Parent = row
-		for i = 1, 3 do
-			local slot = UIKit.text(row, "👑", UDim2.fromScale(0.28, 1), UDim2.fromScale(0, 0), F.Title, 0)
-			slot.LayoutOrder = i
-			slot.TextTransparency = 0.7
-			UIKit.aspect(slot, 1)
-			crownSlots[side][i] = slot
-		end
+-- Kaartje met naam en drie kroon-vakjes in de teamkleur.
+local function playerCard(parent: Instance, side: number, size: UDim2, position: UDim2)
+	local team = GameConfig.TeamColors[side]
+	local face = UIKit.panel(
+		parent,
+		if side == 1 then "You" else "Opponent",
+		size,
+		position,
+		tint(team, 0.25),
+		shade(team, 0.25)
+	)
+	local name = UIKit.text(
+		face,
+		if side == 1 then "JIJ" else "BOT",
+		UDim2.fromScale(0.9, 0.4),
+		UDim2.fromScale(0.05, 0.07),
+		F.Title,
+		2
+	)
+	maxText(name, 30)
+	local row = UIKit.frame(face, "Crowns", UDim2.fromScale(0.9, 0.46), UDim2.fromScale(0.05, 0.48))
+	local layout = Instance.new("UIListLayout")
+	layout.FillDirection = Enum.FillDirection.Horizontal
+	layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	layout.VerticalAlignment = Enum.VerticalAlignment.Center
+	layout.Padding = UDim.new(0.04, 0)
+	layout.Parent = row
+	for i = 1, 3 do
+		local icon = UIKit.crown(row, UDim2.fromScale(0.3, 1), UDim2.fromScale(0, 0))
+		icon.LayoutOrder = i
+		table.insert(crownSlots[side], icon)
 	end
+end
 
-	local clock = UIKit.frame(board, "Clock", UDim2.new(0.32, -4, 1, -8), UDim2.new(0.34, 2, 0, 4), C.PanelDark)
-	UIKit.corner(clock, UDim.new(0.3, 0))
-	UIKit.gradient(clock, C.Panel, C.PanelDark)
-	local small = UIKit.text(clock, "TIJD", UDim2.fromScale(0.8, 0.28), UDim2.fromScale(0.1, 0.06), F.Body, 1.5)
-	small.TextColor3 = Color3.fromRGB(205, 185, 255)
-	timerLabel = UIKit.text(clock, "3:00", UDim2.fromScale(0.9, 0.6), UDim2.fromScale(0.05, 0.34), F.Title, 2.5)
+-- Donker kaartje met de resterende tijd.
+local function timerCard(parent: Instance, size: UDim2, position: UDim2)
+	local face = UIKit.panel(parent, "Clock", size, position, C.Panel, C.PanelDark)
+	local small = UIKit.text(face, "TIJD OVER", UDim2.fromScale(0.86, 0.28), UDim2.fromScale(0.07, 0.08), F.Body, 1.5)
+	small.TextColor3 = Color3.fromRGB(205, 190, 255)
+	maxText(small, 18)
+	local timer = UIKit.text(face, "3:00", UDim2.fromScale(0.9, 0.58), UDim2.fromScale(0.05, 0.36), F.Title, 2.5)
+	maxText(timer, 52)
+	table.insert(timerLabels, timer)
+end
 
-	local badge = UIKit.frame(board, "DoubleAura", UDim2.fromScale(0.26, 0.42), UDim2.new(0.5, 0, 1, 6), C.Aura)
+local function doubleBadge(parent: Instance, size: UDim2, position: UDim2)
+	local badge = UIKit.frame(parent, "DoubleAura", size, position, C.Aura)
 	badge.AnchorPoint = Vector2.new(0.5, 0)
 	badge.Visible = false
+	badge.ZIndex = 3
 	UIKit.round(badge)
 	UIKit.stroke(badge, 2.5)
 	UIKit.gradient(badge, C.AuraLight, C.Aura)
-	UIKit.text(badge, "2x AURA", UDim2.fromScale(0.86, 0.76), UDim2.fromScale(0.07, 0.12), F.Title, 2)
-	doubleBadge = badge
+	local l = UIKit.text(badge, "2x AURA", UDim2.fromScale(0.86, 0.72), UDim2.fromScale(0.07, 0.14), F.Title, 2)
+	maxText(l, 24)
+	table.insert(doubleBadges, badge)
+end
+
+-- Telefoon: een strook bovenin het speelveld. De camera houdt de arena eronder, dus hij bedekt niets.
+local function buildTopStrip(column: Frame): Frame
+	local strip = UIKit.frame(column, "TopStrip", UDim2.fromScale(1, STRIP_FRACTION), UDim2.fromScale(0, 0), C.Ink)
+	UIKit.gradient(strip, Color3.fromRGB(40, 32, 72), Color3.fromRGB(20, 16, 40))
+	local edge = UIKit.frame(strip, "Edge", UDim2.new(1, 0, 0, 3), UDim2.new(0, 0, 1, -3), Color3.fromRGB(110, 90, 200))
+	edge.ZIndex = 2
+	playerCard(strip, 1, UDim2.new(0.34, 0, 1, -16), UDim2.new(0.02, 0, 0, 5))
+	timerCard(strip, UDim2.new(0.24, 0, 1, -16), UDim2.new(0.38, 0, 0, 5))
+	playerCard(strip, 2, UDim2.new(0.34, 0, 1, -16), UDim2.new(0.64, 0, 0, 5))
+	doubleBadge(strip, UDim2.fromScale(0.26, 0.42), UDim2.new(0.5, 0, 1, 4))
+	return strip
+end
+
+-- Pc: panelen links en rechts naast het speelveld. Tegenstander bovenaan (bij zijn kant van de arena),
+-- jij onderaan (bij jouw kant), klok rechtsboven.
+local function buildSidePanels(root: ScreenGui): (Frame, Frame)
+	local left = UIKit.frame(root, "LeftSide", UDim2.fromOffset(200, 400), UDim2.fromScale(0, 0))
+	local right = UIKit.frame(root, "RightSide", UDim2.fromOffset(200, 400), UDim2.fromScale(0, 0))
+	for _, side in { left, right } do
+		local size = Instance.new("UISizeConstraint")
+		size.MaxSize = Vector2.new(260, math.huge)
+		size.Parent = side
+	end
+	playerCard(left, 2, UDim2.new(1, 0, 0.11, 0), UDim2.fromScale(0, 0.04))
+	playerCard(left, 1, UDim2.new(1, 0, 0.11, 0), UDim2.fromScale(0, 0.68))
+	timerCard(right, UDim2.new(1, 0, 0.12, 0), UDim2.fromScale(0, 0.04))
+	doubleBadge(right, UDim2.fromScale(0.7, 0.055), UDim2.fromScale(0.5, 0.18))
+	return left, right
 end
 
 local function buildBottomPanel(root: Frame, onCardPressed: (number) -> ())
 	local panel = UIKit.frame(root, "Hand", UDim2.fromScale(1, BattleUI.BottomFraction), UDim2.fromScale(0, 1), C.Panel)
 	panel.AnchorPoint = Vector2.new(0, 1)
-	UIKit.gradient(panel, Color3.fromRGB(78, 54, 140), Color3.fromRGB(28, 18, 52))
+	UIKit.gradient(panel, Color3.fromRGB(44, 36, 82), Color3.fromRGB(18, 14, 36))
 
 	-- Zachte schaduw boven het paneel, zodat de arena er "achter" lijkt te liggen.
 	local shadeFrame = UIKit.frame(panel, "Shade", UDim2.new(1, 0, 0, 28), UDim2.new(0, 0, 0, -28), C.Ink)
@@ -370,7 +413,7 @@ local function buildBottomPanel(root: Frame, onCardPressed: (number) -> ())
 	fade.Rotation = 90
 	fade.Transparency = NumberSequence.new(1, 0.45)
 	fade.Parent = shadeFrame
-	local edge = UIKit.frame(panel, "Edge", UDim2.new(1, 0, 0, 4), UDim2.fromScale(0, 0), Color3.fromRGB(160, 120, 255))
+	local edge = UIKit.frame(panel, "Edge", UDim2.new(1, 0, 0, 3), UDim2.fromScale(0, 0), Color3.fromRGB(110, 90, 200))
 	edge.ZIndex = 2
 
 	local content = UIKit.frame(panel, "Content", UDim2.fromScale(0.97, 0.9), UDim2.fromScale(0.5, 0.52))
@@ -403,6 +446,11 @@ local function buildBottomPanel(root: Frame, onCardPressed: (number) -> ())
 		local slot = UIKit.frame(row, `Slot{i}`, UDim2.fromScale(0.235, 1), UDim2.fromScale(0, 0))
 		slot.LayoutOrder = i
 		UIKit.aspect(slot, 0.8)
+		-- Verzonken vakje waar de kaart in ligt.
+		local socket =
+			UIKit.frame(slot, "Socket", UDim2.new(1, 6, 1, 6), UDim2.fromOffset(-3, 0), Color3.fromRGB(10, 8, 22))
+		socket.BackgroundTransparency = 0.35
+		UIKit.corner(socket, 14)
 		local view = makeCard(slot, false)
 		view.Button.Activated:Connect(function()
 			UIKit.pop(view.Button, 0.9, 0.2)
@@ -524,11 +572,10 @@ local function buildOverlays(root: ScreenGui, column: Frame, onRematch: () -> ()
 	layout.VerticalAlignment = Enum.VerticalAlignment.Center
 	layout.Padding = UDim.new(0.03, 0)
 	layout.Parent = crownRow
-	local crowns: { TextLabel } = {}
+	local crowns: { Frame } = {}
 	for i = 1, 3 do
-		local crown = UIKit.text(crownRow, "👑", UDim2.fromScale(0.3, 1), UDim2.fromScale(0, 0), F.Title, 0)
+		local crown = UIKit.crown(crownRow, UDim2.fromScale(0.3, 1), UDim2.fromScale(0, 0))
 		crown.LayoutOrder = i
-		UIKit.aspect(crown, 1)
 		crowns[i] = crown
 	end
 
@@ -579,14 +626,57 @@ function BattleUI.init(playerGui: PlayerGui, onRematch: () -> ())
 		fade.Parent = edge
 	end
 
-	-- Staande "kolom" in het midden: op een telefoon het hele scherm, op pc een staand vlak
-	-- zo breed als de arena, zodat kaarten en scorebord netjes boven/onder de arena staan.
+	-- Staande 9:16-"kolom" in het midden: op een telefoon het hele scherm, op pc een staand vlak
+	-- met zijpanelen ernaast. Alles wat met het gevecht te maken heeft staat in deze kolom.
 	local column = UIKit.frame(root, "Column", UDim2.fromScale(1, 1), UDim2.fromScale(0.5, 0))
 	column.AnchorPoint = Vector2.new(0.5, 0)
+	-- Op pc: donkere lijst rond de kolom en iets donkerdere zijkanten, zodat het speelveld omlijst is.
+	local frameBorder = UIKit.frame(root, "ColumnBorder", UDim2.fromScale(1, 1), UDim2.fromScale(0.5, 0))
+	frameBorder.AnchorPoint = Vector2.new(0.5, 0)
+	UIKit.stroke(frameBorder, 4, C.Ink)
+	local innerBorder = UIKit.frame(frameBorder, "Inner", UDim2.new(1, -8, 1, 0), UDim2.fromOffset(4, 0))
+	UIKit.stroke(innerBorder, 1.5, Color3.fromRGB(150, 120, 230), 0.3)
+	local shades: { Frame } = {}
+	for i = 1, 2 do
+		local sideShade = UIKit.frame(root, "SideShade", UDim2.fromScale(0, 1), UDim2.fromScale(0, 0), C.Ink)
+		sideShade.BackgroundTransparency = 0.45
+		shades[i] = sideShade
+	end
+	local strip = buildTopStrip(column)
+	local leftPanel, rightPanel = buildSidePanels(root)
+
 	local function fitColumn()
 		local size = root.AbsoluteSize
-		if size.Y > 0 then
-			column.Size = UDim2.new(0, math.min(size.X, size.Y * BattleUI.ColumnRatio), 1, 0)
+		if size.Y <= 0 then
+			return
+		end
+		local columnWidth = math.min(size.X, size.Y * BattleUI.ColumnRatio)
+		local spare = (size.X - columnWidth) / 2
+		local wide = spare >= SIDE_MIN_WIDTH
+		column.Size = UDim2.new(0, columnWidth, 1, 0)
+		frameBorder.Size = UDim2.new(0, columnWidth, 1, 0)
+		frameBorder.Visible = wide
+		strip.Visible = not wide
+		leftPanel.Visible = wide
+		rightPanel.Visible = wide
+		shades[1].Visible = wide
+		shades[2].Visible = wide
+		if wide then
+			local panelWidth = math.min(260, spare - 40)
+			local panelHeight = size.Y * (1 - BattleUI.BottomFraction)
+			leftPanel.Size = UDim2.fromOffset(panelWidth, panelHeight)
+			leftPanel.Position = UDim2.new(0.5, -columnWidth / 2 - 20 - panelWidth, 0, 0)
+			rightPanel.Size = UDim2.fromOffset(panelWidth, panelHeight)
+			rightPanel.Position = UDim2.new(0.5, columnWidth / 2 + 20, 0, 0)
+			shades[1].Size = UDim2.new(0, spare, 1, 0)
+			shades[2].Size = UDim2.new(0, spare, 1, 0)
+			shades[2].Position = UDim2.new(1, -spare, 0, 0)
+		end
+		local top = if wide then 0.015 else STRIP_FRACTION + 0.005
+		if top ~= BattleUI.TopFraction or wide ~= (BattleUI :: any).Wide then
+			BattleUI.TopFraction = top;
+			(BattleUI :: any).Wide = wide
+			layoutChanged:Fire()
 		end
 	end
 	root:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitColumn)
@@ -598,7 +688,6 @@ function BattleUI.init(playerGui: PlayerGui, onRematch: () -> ())
 	alarmStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 	timeAlarm = alarmStroke
 
-	buildScoreboard(column)
 	buildBottomPanel(column, function(index)
 		if selectedIndex == index then
 			setSelected(nil)
@@ -694,9 +783,10 @@ local function formatTime(seconds: number): string
 end
 
 local function setCrowns(side: number, count: number)
-	for i, slot in crownSlots[side] do
+	for index, slot in crownSlots[side] do
+		local i = (index - 1) % 3 + 1 -- elke layout heeft zijn eigen rij van 3 kronen
 		local earned = i <= count
-		slot.TextTransparency = if earned then 0 else 0.7
+		UIKit.setCrown(slot, earned)
 		if earned and i > shownCrowns[side] then
 			UIKit.pop(slot, 2.5, 0.45)
 		end
@@ -729,27 +819,27 @@ function BattleUI.update(snapshot: BattleTypes.Snapshot)
 		UIKit.pop(preview.Button, 0.5, 0.3)
 	end
 
-	local timer = timerLabel
-	if timer then
-		local seconds = if snapshot.phase == "countdown" then GameConfig.Battle.MatchTime else snapshot.timeLeft
+	local seconds = if snapshot.phase == "countdown" then GameConfig.Battle.MatchTime else snapshot.timeLeft
+	local urgent = snapshot.phase == "overtime" or (snapshot.phase == "battle" and snapshot.timeLeft <= 10)
+	alarmOn = urgent and snapshot.timeLeft <= 10
+	local second = math.ceil(snapshot.timeLeft)
+	for _, timer in timerLabels do
 		timer.Text = formatTime(seconds)
-		local urgent = snapshot.phase == "overtime" or (snapshot.phase == "battle" and snapshot.timeLeft <= 10)
-		alarmOn = urgent and snapshot.timeLeft <= 10
 		timer.TextColor3 = if urgent then Color3.fromRGB(255, 110, 110) else C.White
-		local second = math.ceil(snapshot.timeLeft)
 		if urgent and second ~= lastSecond and snapshot.timeLeft <= 10 then
 			UIKit.pop(timer, 1.35, 0.3)
 		end
-		lastSecond = second
 	end
+	lastSecond = second
 
-	local badge = doubleBadge
-	if badge then
+	for _, badge in doubleBadges do
 		badge.Visible = snapshot.doubleAura
-		if snapshot.doubleAura and not lastDouble and snapshot.phase == "battle" then
-			banner("2x AURA!", C.AuraLight, 1.4)
+		if snapshot.doubleAura and not lastDouble then
 			UIKit.pop(badge, 2, 0.4)
 		end
+	end
+	if snapshot.doubleAura and not lastDouble and snapshot.phase == "battle" then
+		banner("2x AURA!", C.AuraLight, 1.4)
 	end
 	lastDouble = snapshot.doubleAura
 
@@ -834,10 +924,10 @@ function BattleUI.showResult(outcome: string, crowns: { number })
 	end
 	UIKit.pop(r.Title, 2.6, 0.5)
 	for i, crown in r.Crowns do
-		crown.TextTransparency = 0.75
+		UIKit.setCrown(crown, false)
 		if i <= mine then
 			task.delay(0.35 + i * 0.3, function()
-				crown.TextTransparency = 0
+				UIKit.setCrown(crown, true)
 				UIKit.pop(crown, 2.4, 0.4)
 			end)
 		end

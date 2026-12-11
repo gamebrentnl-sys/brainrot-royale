@@ -181,4 +181,71 @@ function UIKit.button(parent: Instance, text: string, color: Color3, darkColor: 
 	return button, face
 end
 
+-- Paneel met diepte: donkere rand, een donkerder "onderlip" (alsof het paneel dik is),
+-- een verloop op de voorkant en een dun licht randje bovenaan. Geeft de voorkant terug,
+-- daar zet je de inhoud in. Alle panelen in het spel gebruiken dit, zodat alles één stijl heeft.
+function UIKit.panel(parent: Instance, name: string, size: UDim2, position: UDim2, top: Color3, bottom: Color3): Frame
+	local holder = UIKit.frame(parent, name, size, position)
+	local lip = UIKit.frame(
+		holder,
+		"Lip",
+		UDim2.new(1, 0, 1, 0),
+		UDim2.fromOffset(0, 4),
+		bottom:Lerp(Color3.new(0, 0, 0), 0.45)
+	)
+	UIKit.corner(lip, 10)
+	UIKit.stroke(lip, 2.5)
+	local face = UIKit.frame(holder, "Face", UDim2.fromScale(1, 1), UDim2.fromScale(0, 0), Color3.new(1, 1, 1))
+	UIKit.corner(face, 10)
+	UIKit.stroke(face, 2.5)
+	UIKit.gradient(face, top, bottom)
+	local highlight =
+		UIKit.frame(face, "Highlight", UDim2.new(1, -12, 0, 2), UDim2.fromOffset(6, 3), Color3.new(1, 1, 1))
+	highlight.BackgroundTransparency = 0.55
+	UIKit.round(highlight)
+	return face
+end
+
+-- Getekende kroon (geen emoji): gouden band met drie punten en edelsteentjes.
+-- Gebruik UIKit.setCrown om hem aan (goud) of uit (donker) te zetten.
+function UIKit.crown(parent: Instance, size: UDim2, position: UDim2): Frame
+	local icon = UIKit.frame(parent, "Crown", size, position)
+	UIKit.aspect(icon, 1)
+	local function piece(name: string, s: UDim2, p: UDim2, rotation: number, round: boolean): Frame
+		local f = UIKit.frame(icon, name, s, p, UIKit.Colors.Gold)
+		f.AnchorPoint = Vector2.new(0.5, 0.5)
+		f.Rotation = rotation
+		if round then
+			UIKit.round(f)
+		else
+			UIKit.corner(f, UDim.new(0.2, 0))
+		end
+		UIKit.stroke(f, 1.5)
+		return f
+	end
+	piece("Point", UDim2.fromScale(0.26, 0.26), UDim2.fromScale(0.24, 0.5), 45, false)
+	piece("Point", UDim2.fromScale(0.26, 0.26), UDim2.fromScale(0.76, 0.5), 45, false)
+	piece("Point", UDim2.fromScale(0.3, 0.3), UDim2.fromScale(0.5, 0.43), 45, false)
+	local band = piece("Band", UDim2.fromScale(0.78, 0.28), UDim2.fromScale(0.5, 0.7), 0, false)
+	band.ZIndex = 2
+	for _, x in { 0.3, 0.5, 0.7 } do
+		local gem = piece("Gem", UDim2.fromScale(0.12, 0.12), UDim2.fromScale(x, 0.7), 0, true)
+		gem.ZIndex = 3
+	end
+	UIKit.setCrown(icon, false)
+	return icon
+end
+
+function UIKit.setCrown(icon: Frame, earned: boolean)
+	for _, child in icon:GetChildren() do
+		if child:IsA("Frame") then
+			if child.Name == "Gem" then
+				child.BackgroundColor3 = if earned then Color3.fromRGB(255, 80, 110) else Color3.fromRGB(70, 66, 92)
+			else
+				child.BackgroundColor3 = if earned then UIKit.Colors.Gold else Color3.fromRGB(52, 48, 72)
+			end
+		end
+	end
+end
+
 return UIKit
