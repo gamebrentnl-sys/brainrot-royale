@@ -165,6 +165,11 @@ Alle plaatjes zitten samen in één bestand: `assets/ui/ui_atlas.png`. Zolang je
 4. Open `src/client/UIAssets.luau` in VS Code en zet het ID tussen de aanhalingstekens:
    `UIAssets.Atlas = "rbxassetid://1234567890"` (jouw getal). Opslaan; Rojo zet het in Studio.
 
+Lukt Bulk Import niet? Upload het plaatje dan op create.roblox.com (Creations > Development Items > Decals of Images).
+Laat de UI na het invullen nog vlakken uit code zien en staat er in de Output "[UIAssets] Kon ... niet laden"? Dan heb je
+waarschijnlijk het Decal-ID. Plak dat ID in Studio bij een ImageLabel in het veld **Image**: Studio verandert het zelf in het
+Image-ID (`rbxassetid://...`). Dat getal zet je in `UIAssets.luau`.
+
 Plaatjes aanpassen: verander `tools/make_ui_atlas.py`, draai `python3 tools/make_ui_atlas.py` en upload het nieuwe bestand opnieuw (nieuw ID).
 
 ## Problemen oplossen

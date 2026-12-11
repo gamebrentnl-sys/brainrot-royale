@@ -16,6 +16,7 @@ local BattleUI = require(script.Parent.BattleUI)
 local CameraController = require(script.Parent.CameraController)
 local Placement = require(script.Parent.Placement)
 local SceneLighting = require(script.Parent.SceneLighting)
+local UIAssets = require(script.Parent.UIAssets)
 
 local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui") :: PlayerGui
@@ -29,6 +30,7 @@ pcall(function()
 end)
 
 SceneLighting.apply()
+UIAssets.preload()
 
 local remotes = Net.setup()
 

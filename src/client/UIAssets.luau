@@ -6,9 +6,11 @@
 -- 1. Upload assets/ui/ui_atlas.png in Studio (Asset Manager > Bulk Import).
 -- 2. Kopieer het ID en zet het hieronder, bijvoorbeeld: UIAssets.Atlas = "rbxassetid://1234567890"
 
+local ContentProvider = game:GetService("ContentProvider")
+
 local UIAssets = {}
 
-UIAssets.Atlas = ""
+UIAssets.Atlas = "rbxassetid://100330540239674"
 
 export type Piece = {
 	Rect: { number }, -- x, y, breedte, hoogte in het plaatje (zelfde als RECTS in tools/make_ui_atlas.py)
@@ -27,6 +29,28 @@ UIAssets.Pieces = {
 	cardFrame = { Rect = { 196, 100, 160, 200 }, Slice = Rect.new(24, 24, 136, 176) },
 	badge = { Rect = { 360, 100, 64, 64 }, Slice = Rect.new(18, 18, 46, 46) },
 } :: { [string]: Piece }
+
+-- Laadt het plaatje vooraf. Lukt dat niet (verkeerd ID, of een Decal-ID in plaats van het Image-ID),
+-- dan schakelen we terug naar de UI uit code en zetten we een melding in de Output.
+function UIAssets.preload()
+	if UIAssets.Atlas == "" then
+		return
+	end
+	local ok = false
+	pcall(function()
+		ContentProvider:PreloadAsync({ UIAssets.Atlas }, function(_, status)
+			ok = status == Enum.AssetFetchStatus.Success
+		end)
+	end)
+	if not ok then
+		warn(
+			"[UIAssets] Kon "
+				.. UIAssets.Atlas
+				.. " niet laden. Is dit het Image-ID (niet het Decal-ID)? De UI valt terug op vlakken uit code."
+		)
+		UIAssets.Atlas = ""
+	end
+end
 
 function UIAssets.enabled(): boolean
 	return UIAssets.Atlas ~= ""
