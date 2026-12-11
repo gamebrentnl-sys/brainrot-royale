@@ -1,8 +1,10 @@
 --!strict
--- Bouwt de arena met onderdelen (Parts) in Workspace: geblokt gras, zandpaden, een rivier met
+-- Bouwt de arena op het scherm van de speler (client) met onderdelen (Parts): geblokt gras, zandpaden, een rivier met
 -- stenen oevers, houten bruggen, stenen muurtjes, decoratie eromheen en zes torens.
 -- De koningstoren heeft een groot roze brein met een kroon (dat is het "koning-brein" van Brainrot Royale).
 -- Alles is van simpele vormen gemaakt; later kunnen we onderdelen vervangen door echte 3D-modellen uit Studio.
+-- Waarom op de client? De server rekent het gevecht alleen met getallen uit. Bovendien laadt Roblox met
+-- "StreamingEnabled" geen onderdelen van de server in als de speler geen poppetje (character) heeft.
 
 local Workspace = game:GetService("Workspace")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -71,6 +73,7 @@ local function makePart(props: PartProps): Part
 	part.Anchored = true
 	part.CanCollide = false
 	part.CanTouch = false
+	part.CanQuery = false
 	part.CastShadow = props.Shadow ~= false
 	part.TopSurface = Enum.SurfaceType.Smooth
 	part.BottomSurface = Enum.SurfaceType.Smooth

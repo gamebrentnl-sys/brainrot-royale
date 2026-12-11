@@ -67,6 +67,8 @@ local result: {
 }? =
 	nil
 local blur: BlurEffect? = nil
+local timeAlarm: UIStroke? = nil
+local alarmOn = false
 
 local selectedIndex: number? = nil
 local selectionChanged = Instance.new("BindableEvent")
@@ -197,8 +199,10 @@ local function setCard(view: CardView, cardId: string)
 		end
 		return
 	end
-	view.FaceGradient.Color = ColorSequence.new(tint(data.Color, 0.35), shade(data.Color, 0.3))
-	view.Viewport.BackgroundColor3 = tint(data.Color, 0.6)
+	-- Elke kaart heeft hetzelfde gouden lijstje (zo oogt de hand als één geheel);
+	-- de achtergrond van het plaatje krijgt de eigen kleur van het poppetje.
+	view.FaceGradient.Color = ColorSequence.new(Color3.fromRGB(255, 232, 170), Color3.fromRGB(214, 150, 70))
+	view.Viewport.BackgroundColor3 = tint(data.Color, 0.45)
 	CharacterModels.showInViewport(view.Viewport, cardId)
 	view.CostLabel.Text = tostring(data.Cost)
 	local nameLabel = view.NameLabel
@@ -296,7 +300,7 @@ end
 -- Opbouw van het scherm
 ---------------------------------------------------------------------------
 
-local function buildScoreboard(root: ScreenGui)
+local function buildScoreboard(root: Frame)
 	local bar = UIKit.frame(root, "TopBar", UDim2.fromScale(1, BattleUI.TopFraction), UDim2.fromScale(0, 0))
 
 	local board = UIKit.frame(bar, "Scoreboard", UDim2.new(0.92, 0, 1, -16), UDim2.new(0.5, 0, 0, 10), C.Ink)
@@ -353,17 +357,17 @@ local function buildScoreboard(root: ScreenGui)
 	doubleBadge = badge
 end
 
-local function buildBottomPanel(root: ScreenGui, onCardPressed: (number) -> ())
+local function buildBottomPanel(root: Frame, onCardPressed: (number) -> ())
 	local panel = UIKit.frame(root, "Hand", UDim2.fromScale(1, BattleUI.BottomFraction), UDim2.fromScale(0, 1), C.Panel)
 	panel.AnchorPoint = Vector2.new(0, 1)
 	UIKit.gradient(panel, Color3.fromRGB(78, 54, 140), Color3.fromRGB(28, 18, 52))
 
 	-- Zachte schaduw boven het paneel, zodat de arena er "achter" lijkt te liggen.
-	local shade = UIKit.frame(panel, "Shade", UDim2.new(1, 0, 0, 28), UDim2.new(0, 0, 0, -28), C.Ink)
+	local shadeFrame = UIKit.frame(panel, "Shade", UDim2.new(1, 0, 0, 28), UDim2.new(0, 0, 0, -28), C.Ink)
 	local fade = Instance.new("UIGradient")
 	fade.Rotation = 90
 	fade.Transparency = NumberSequence.new(1, 0.45)
-	fade.Parent = shade
+	fade.Parent = shadeFrame
 	local edge = UIKit.frame(panel, "Edge", UDim2.new(1, 0, 0, 4), UDim2.fromScale(0, 0), Color3.fromRGB(160, 120, 255))
 	edge.ZIndex = 2
 
@@ -454,15 +458,15 @@ local function buildBottomPanel(root: ScreenGui, onCardPressed: (number) -> ())
 	auraOrb = orb
 end
 
-local function buildOverlays(root: ScreenGui, onRematch: () -> ())
-	local big = UIKit.text(root, "", UDim2.fromScale(0.9, 0.14), UDim2.fromScale(0.5, 0.4), F.Title, 5)
+local function buildOverlays(root: ScreenGui, column: Frame, onRematch: () -> ())
+	local big = UIKit.text(column, "", UDim2.fromScale(0.9, 0.14), UDim2.fromScale(0.5, 0.4), F.Title, 5)
 	big.AnchorPoint = Vector2.new(0.5, 0.5)
 	big.Visible = false
 	big.ZIndex = 15
 	bigLabel = big
 
 	local toast = UIKit.frame(
-		root,
+		column,
 		"Toast",
 		UDim2.fromScale(0.62, 0.05),
 		UDim2.fromScale(0.5, 1 - BattleUI.BottomFraction - 0.035),
@@ -558,16 +562,36 @@ function BattleUI.init(playerGui: PlayerGui, onRematch: () -> ())
 	root.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	gui = root
 
-	buildScoreboard(root)
-	buildBottomPanel(root, function(index)
+	-- Staande "kolom" in het midden: op een telefoon het hele scherm, op pc een staand vlak
+	-- zo breed als de arena, zodat kaarten en scorebord netjes boven/onder de arena staan.
+	local column = UIKit.frame(root, "Column", UDim2.fromScale(1, 1), UDim2.fromScale(0.5, 0))
+	column.AnchorPoint = Vector2.new(0.5, 0)
+	local function fitColumn()
+		local size = root.AbsoluteSize
+		if size.Y > 0 then
+			column.Size = UDim2.new(0, math.min(size.X, size.Y * 0.62), 1, 0)
+		end
+	end
+	root:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitColumn)
+
+	-- Rode rand rond het speelveld als de tijd bijna op is (of in overtime).
+	local alarm = UIKit.frame(column, "TimeAlarm", UDim2.fromScale(1, 1), UDim2.fromScale(0, 0))
+	alarm.ZIndex = 1
+	local alarmStroke = UIKit.stroke(alarm, 10, Color3.fromRGB(255, 50, 60), 1)
+	alarmStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	timeAlarm = alarmStroke
+
+	buildScoreboard(column)
+	buildBottomPanel(column, function(index)
 		if selectedIndex == index then
 			setSelected(nil)
 		else
 			setSelected(index)
 		end
 	end)
-	buildOverlays(root, onRematch)
+	buildOverlays(root, column, onRematch)
 	root.Parent = playerGui
+	fitColumn()
 
 	local b = Lighting:FindFirstChild("BattleBlur")
 	if not (b and b:IsA("BlurEffect")) then
@@ -614,6 +638,11 @@ function BattleUI.init(playerGui: PlayerGui, onRematch: () -> ())
 			if whole >= MAX_AURA then
 				UIKit.scale(orb).Scale = 1 + math.sin(os.clock() * 8) * 0.06
 			end
+			if fill then
+				fill.BackgroundColor3 = if whole >= MAX_AURA
+					then C.Aura:Lerp(C.AuraLight, 0.5 + math.sin(os.clock() * 8) * 0.5)
+					else C.Aura
+			end
 		end
 		lastWholeAura = whole
 
@@ -628,6 +657,11 @@ function BattleUI.init(playerGui: PlayerGui, onRematch: () -> ())
 				UIKit.pop(card.Button, 1.1, 0.25)
 			end
 			card.Affordable = affordable
+		end
+
+		local alarm = timeAlarm
+		if alarm then
+			alarm.Transparency = if alarmOn then 0.35 + math.abs(math.sin(os.clock() * 4)) * 0.6 else 1
 		end
 
 		local r = result
@@ -683,6 +717,7 @@ function BattleUI.update(snapshot: BattleTypes.Snapshot)
 		local seconds = if snapshot.phase == "countdown" then GameConfig.Battle.MatchTime else snapshot.timeLeft
 		timer.Text = formatTime(seconds)
 		local urgent = snapshot.phase == "overtime" or (snapshot.phase == "battle" and snapshot.timeLeft <= 10)
+		alarmOn = urgent and snapshot.timeLeft <= 10
 		timer.TextColor3 = if urgent then Color3.fromRGB(255, 110, 110) else C.White
 		local second = math.ceil(snapshot.timeLeft)
 		if urgent and second ~= lastSecond and snapshot.timeLeft <= 10 then
@@ -721,6 +756,7 @@ function BattleUI.update(snapshot: BattleTypes.Snapshot)
 	end
 	if snapshot.phase == "ended" then
 		setSelected(nil)
+		alarmOn = false
 	end
 	lastPhase = snapshot.phase
 end

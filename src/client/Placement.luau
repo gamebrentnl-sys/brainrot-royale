@@ -138,7 +138,7 @@ local function showZone(cardId: string)
 	-- Doorzichtig poppetje boven de cirkel.
 	local troop = card.Troop
 	if troop then
-		local model = CharacterModels.build(cardId, troop.Height * TILE)
+		local model = CharacterModels.build(cardId, troop.Height * TILE * CharacterModels.VisualScale)
 		CharacterModels.setTransparency(model, 0.5)
 		model:PivotTo(CFrame.new(0, -1000, 0))
 		model.Parent = folder
@@ -163,7 +163,7 @@ local function moveGhost(position: Vector3)
 	end
 	local valid = isValid(cardId, x, y)
 	g.Transparency = 0.45
-	g.Color = if valid then Color3.fromRGB(255, 255, 255) else Color3.fromRGB(255, 70, 70)
+	g.Color = if valid then Color3.fromRGB(90, 160, 255) else Color3.fromRGB(255, 70, 70)
 	local spot = ArenaLayout.toWorld(o, x, y, 0.3)
 	g.CFrame = CFrame.new(spot) * CFrame.Angles(0, 0, math.rad(90))
 	if model then

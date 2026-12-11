@@ -9,7 +9,6 @@ local ArenaLayout = require(ReplicatedStorage.Shared.ArenaLayout)
 local BattleTypes = require(ReplicatedStorage.Shared.BattleTypes)
 local Cards = require(ReplicatedStorage.Shared.Cards)
 local GameConfig = require(ReplicatedStorage.Shared.GameConfig)
-local ArenaBuilder = require(script.Parent.ArenaBuilder)
 local Combat = require(script.Parent.Combat)
 local ServerTypes = require(script.Parent.ServerTypes)
 
@@ -120,7 +119,7 @@ function Battle.new(player: Player, origin: Vector3, arenaName: string): Battle
 		table.insert(battle.Entities, tower)
 	end
 
-	battle.Arena = ArenaBuilder.build(origin, arenaName)
+	-- De arena zelf (gras, torens, decoratie) bouwt de client: de server rekent alleen met getallen.
 	return battle
 end
 
@@ -277,10 +276,6 @@ local function handleDeaths(battle: Battle)
 								other.Active = true
 							end
 						end
-					end
-					local arena = battle.Arena
-					if arena then
-						ArenaBuilder.destroyTower(arena, e.TowerId)
 					end
 				end
 			else

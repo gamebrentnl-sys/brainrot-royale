@@ -12,6 +12,7 @@ local ArenaLayout = require(ReplicatedStorage.Shared.ArenaLayout)
 local BattleTypes = require(ReplicatedStorage.Shared.BattleTypes)
 local Cards = require(ReplicatedStorage.Shared.Cards)
 local GameConfig = require(ReplicatedStorage.Shared.GameConfig)
+local ArenaBuilder = require(script.Parent.ArenaBuilder)
 local CameraController = require(script.Parent.CameraController)
 local CharacterModels = require(script.Parent.CharacterModels)
 local Effects = require(script.Parent.Effects)
@@ -22,6 +23,7 @@ local INK = Color3.fromRGB(28, 20, 40)
 local MAX_HIGHLIGHTS = 26
 local SIDE_TOWER_TOP = 9
 local KING_TOWER_TOP = 12
+local VISUAL_SCALE = CharacterModels.VisualScale
 
 type UnitView = {
 	Id: number,
@@ -62,7 +64,7 @@ type TowerView = {
 local BattleRenderer = {}
 
 local origin = Vector3.zero
-local arenaName = ""
+local arena: Folder? = nil
 local visuals: Folder? = nil
 local units: { [number]: UnitView } = {}
 local towers: { [string]: TowerView } = {}
@@ -158,8 +160,8 @@ local function createUnit(snap: BattleTypes.UnitSnapshot): UnitView?
 		return nil
 	end
 
-	local height = troop.Height * TILE
-	local diameter = troop.Radius * 2 * TILE
+	local height = troop.Height * TILE * VISUAL_SCALE
+	local diameter = troop.Radius * 2 * TILE * VISUAL_SCALE
 	local teamColor = GameConfig.TeamColors[snap.side]
 
 	local model = CharacterModels.build(snap.card, height)
@@ -383,11 +385,10 @@ local function playEffect(effect: BattleTypes.Effect)
 	end
 end
 
--- De torens zelf staan op de server; we zoeken het model op om een cartoon-rand,
--- hit-flits en open/dichte oogjes van de koning te kunnen tonen.
+-- Zoekt het torenmodel in de arena (voor de cartoon-rand, hit-flits en de oogjes van de koning).
 local function findTowerModel(id: string): Model?
-	local arena = Workspace:FindFirstChild(arenaName)
-	local folder = arena and arena:FindFirstChild("Towers")
+	local a = arena
+	local folder = a and a:FindFirstChild("Towers")
 	local model = folder and folder:FindFirstChild(id)
 	if model and model:IsA("Model") then
 		return model
@@ -398,7 +399,7 @@ end
 local function setKingAwake(model: Model, awake: boolean)
 	for _, descendant in model:GetDescendants() do
 		if descendant:IsA("BasePart") and (descendant.Name == "Lid" or descendant.Name == "LidLine") then
-			descendant.LocalTransparencyModifier = if awake then 1 else 0
+			descendant.Transparency = if awake then 1 else 0
 		end
 	end
 end
@@ -417,14 +418,14 @@ local function createTowerBars()
 		) or Instance.new("Part")
 		anchor.Transparency = 1
 		anchor.Parent = folder
-		local width = if spot.IsKing then 120 else 96
-		local gui, fill = makeBar(folder, anchor, width, 20, 0, GameConfig.TeamColors[spot.Side])
+		local width = if spot.IsKing then 96 else 76
+		local gui, fill = makeBar(folder, anchor, width, 14, 0, GameConfig.TeamColors[spot.Side])
 
 		local label = Instance.new("TextLabel")
 		label.BackgroundTransparency = 1
 		label.Size = UDim2.fromScale(1, 1.2)
 		label.Position = UDim2.fromScale(0, -0.1)
-		label.Font = Enum.Font.LuckiestGuy
+		label.Font = Enum.Font.FredokaOne
 		label.TextScaled = true
 		label.TextColor3 = Color3.new(1, 1, 1)
 		label.ZIndex = 3
@@ -439,7 +440,7 @@ local function createTowerBars()
 		local badge = Instance.new("TextLabel")
 		badge.AnchorPoint = Vector2.new(0.5, 0.5)
 		badge.Position = UDim2.new(0, 0, 0.5, 0)
-		badge.Size = UDim2.fromOffset(28, 28)
+		badge.Size = UDim2.fromOffset(22, 22)
 		badge.BackgroundColor3 = GameConfig.TeamColors[spot.Side]
 		badge.Font = Enum.Font.LuckiestGuy
 		badge.TextScaled = true
@@ -456,7 +457,7 @@ local function createTowerBars()
 		badgeStroke.Parent = badge
 		badge.Parent = gui
 		gui.ClipsDescendants = false
-		gui.Size = UDim2.fromOffset(width + 14, 20)
+		gui.Size = UDim2.fromOffset(width + 10, 14)
 
 		towers[spot.Id] = {
 			Spot = spot,
@@ -484,16 +485,21 @@ function BattleRenderer.clear()
 	if folder then
 		folder:Destroy()
 	end
+	local a = arena
+	if a then
+		a:Destroy()
+	end
+	arena = nil
 	visuals = nil
 	units = {}
 	towers = {}
 	Effects.setParent(nil, 0)
 end
 
-function BattleRenderer.start(newOrigin: Vector3, newArenaName: string)
+function BattleRenderer.start(newOrigin: Vector3)
 	BattleRenderer.clear()
 	origin = newOrigin
-	arenaName = newArenaName
+	arena = ArenaBuilder.build(origin, "BattleArena")
 	local folder = Instance.new("Folder")
 	folder.Name = "BattleVisuals"
 	folder.Parent = Workspace
@@ -552,6 +558,10 @@ local function updateTower(view: TowerView, tower: BattleTypes.TowerSnapshot)
 		})
 		Effects.text(base + Vector3.new(0, 8, 0), "BOEM!", Color3.fromRGB(255, 220, 80), 40, 1.1)
 		CameraController.shake(if view.Spot.IsKing then 3.5 else 2.5, 0.6)
+		local a = arena
+		if a then
+			ArenaBuilder.destroyTower(a, view.Spot.Id)
+		end
 		return
 	end
 

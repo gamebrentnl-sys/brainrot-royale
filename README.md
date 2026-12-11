@@ -141,7 +141,7 @@ De poppetjes, torens en de arena zijn gebouwd uit simpele Roblox-vormen (bollen,
 | Het scherm tijdens het gevecht (kaarten, Aura, klok, eindscherm) | `src/client/BattleUI.luau` |
 | Effecten (projectielen, explosies, schadegetallen) | `src/client/Effects.luau` |
 | Licht en kleurfilter | `src/client/SceneLighting.luau` |
-| Arena, torens en decoratie | `src/server/ArenaBuilder.luau` |
+| Arena, torens en decoratie | `src/client/ArenaBuilder.luau` |
 
 Sla het bestand op in VS Code terwijl `rojo serve` draait, stop het testen in Studio en druk weer op **Play**.
 
