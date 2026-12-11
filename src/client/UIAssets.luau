@@ -14,7 +14,7 @@ UIAssets.Atlas = "rbxassetid://100330540239674"
 
 -- Tweede plaatje (assets/ui/ui_atlas2.png, gemaakt door tools/make_ui_atlas2.py): schildjes, Aura-druppel,
 -- kaartlijsten per zeldzaamheid en de donkere HUD-vlakjes. Leeg = die onderdelen worden met code getekend.
-UIAssets.Atlas2 = ""
+UIAssets.Atlas2 = "rbxassetid://78769949336277"
 
 export type Piece = {
 	Rect: { number }, -- x, y, breedte, hoogte in het plaatje (zelfde als RECTS in tools/make_ui_atlas.py)
