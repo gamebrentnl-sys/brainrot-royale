@@ -461,6 +461,24 @@ designs.PolpettaCometa = {
 	end,
 }
 
+-- De ontwerpen van de nieuwe kaarten staan in CardDesigns.luau; die krijgen hetzelfde tekengereedschap.
+require(script.Parent.CardDesigns)(designs, {
+	part = part,
+	ball = ball,
+	blob = blob,
+	vcyl = vcyl,
+	xcyl = xcyl,
+	eyes = eyes,
+	angryBrows = angryBrows,
+	mouth = mouth,
+	shade = shade,
+	tint = tint,
+	INK = INK,
+	WHITE = WHITE,
+	METAL = METAL,
+	RED = RED,
+})
+
 local function fallbackDesign(): Design
 	return {
 		Height = 3,

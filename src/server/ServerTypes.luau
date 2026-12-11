@@ -4,6 +4,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local BattleTypes = require(ReplicatedStorage.Shared.BattleTypes)
+local Cards = require(ReplicatedStorage.Shared.Cards)
 
 -- Een "entity" is alles wat levens heeft op het veld: troepen én torens.
 export type Entity = {
@@ -32,6 +33,24 @@ export type Entity = {
 	Cooldown: number,
 	Target: Entity?,
 	Locked: boolean, -- true = staat stil en valt aan
+
+	-- Extra spelregels uit de kaart (nil voor torens).
+	Troop: Cards.TroopStats?,
+	Flying: boolean,
+	HitsAir: boolean,
+	IsBuilding: boolean,
+	-- Toestand tijdens het gevecht.
+	StunTimer: number, -- > 0 = verdoofd of bevroren
+	SlowTimer: number,
+	SlowAmount: number,
+	SpawnTimer: number,
+	ChargeDistance: number,
+	Charging: boolean,
+	RampTarget: Entity?,
+	RampTimer: number,
+	DeathHandled: boolean,
+	-- Vrij geheugen voor twists (zie Twists.luau), bijvoorbeeld een teller.
+	TwistState: { [string]: number },
 }
 
 export type SideState = {
@@ -46,12 +65,23 @@ export type SideState = {
 
 export type PendingSpell = {
 	Side: number,
+	CardId: string,
+	X: number,
+	Y: number,
+	Spell: Cards.SpellStats,
+	Timer: number,
+}
+
+-- Een plek op de grond die een tijdje iets doet (brandplek, gladde vlek).
+export type Zone = {
+	Side: number, -- van wie de zone is; raakt alleen vijanden
 	X: number,
 	Y: number,
 	Radius: number,
-	Damage: number,
-	TowerDamageMultiplier: number,
-	Timer: number,
+	Timer: number, -- hoe lang hij nog blijft
+	DamagePerSecond: number,
+	Slow: number, -- 0.2 = 20% trager zolang je erin staat
+	HitsAir: boolean,
 }
 
 export type BotBrain = {
@@ -66,11 +96,13 @@ export type Battle = {
 	Arena: Folder?,
 	Phase: string, -- "countdown", "battle", "overtime", "ended"
 	TimeLeft: number,
+	Clock: number, -- seconden sinds het begin van het gevecht
 	Entities: { Entity },
 	NextId: number,
 	Sides: { SideState },
 	Effects: { BattleTypes.Effect },
 	PendingSpells: { PendingSpell },
+	Zones: { Zone },
 	Destroyed: { [string]: boolean },
 	Result: number?, -- winnende side, 0 = gelijkspel, nil = nog bezig
 	EndAnnounced: boolean,

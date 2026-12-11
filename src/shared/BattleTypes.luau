@@ -9,6 +9,8 @@ export type UnitSnapshot = {
 	y: number,
 	hp: number,
 	maxHp: number,
+	stun: boolean?, -- verdoofd of bevroren
+	slow: boolean?, -- vertraagd
 }
 
 export type TowerSnapshot = {
@@ -19,10 +21,13 @@ export type TowerSnapshot = {
 	active: boolean,
 }
 
--- kind = "hit" (aanval), "spell" (spreuk onderweg) of "boom" (spreuk slaat in)
+-- kind = "hit" (aanval), "spell" (spreuk onderweg), "boom" (spreuk of ontploffing slaat in)
+-- of "zone" (een plek op de grond die een tijdje iets doet)
 export type Effect = {
 	kind: string,
 	side: number,
+	card: string?, -- welke kaart het effect veroorzaakt
+	delay: number?,
 	x: number,
 	y: number,
 	tx: number?,
@@ -30,7 +35,6 @@ export type Effect = {
 	ranged: boolean?,
 	splash: number?,
 	radius: number?,
-	delay: number?,
 }
 
 export type Snapshot = {
