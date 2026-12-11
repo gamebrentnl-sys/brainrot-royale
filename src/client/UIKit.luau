@@ -7,9 +7,16 @@ local TweenService = game:GetService("TweenService")
 
 local UIKit = {}
 
+-- Eén vet display-font voor alles (zoals in het genre): koppen, getallen én kleine labels.
 UIKit.Fonts = {
-	Title = Enum.Font.LuckiestGuy, -- grote koppen en getallen
-	Body = Enum.Font.FredokaOne, -- namen en kleine tekst
+	Title = Enum.Font.LuckiestGuy,
+	Body = Enum.Font.LuckiestGuy,
+}
+
+-- Vaste maten, zodat alle vlakken dezelfde hoeken en randen hebben.
+UIKit.Style = {
+	Radius = 6, -- hoeken van panelen en kaarten (geen "pillen")
+	Stroke = 2, -- donkere buitenrand
 }
 
 UIKit.Colors = {
@@ -65,6 +72,11 @@ end
 
 -- Verloop van boven (`top`) naar beneden (`bottom`), of opzij met rotation = 0.
 function UIKit.gradient(parent: Instance, top: Color3, bottom: Color3, rotation: number?): UIGradient
+	-- Een element kan maar één verloop hebben: haal de standaard-glans van tekst weg.
+	local sheen = parent:FindFirstChild("TextSheen")
+	if sheen then
+		sheen:Destroy()
+	end
 	local g = Instance.new("UIGradient")
 	g.Rotation = rotation or 90
 	g.Color = ColorSequence.new(top, bottom)
@@ -97,12 +109,69 @@ function UIKit.text(
 	l.Size = size
 	l.Position = position
 	local s = Instance.new("UIStroke")
-	s.Thickness = strokeThickness or 2.5
+	s.Thickness = strokeThickness or 2
 	s.Color = UIKit.Colors.Ink
 	s.LineJoinMode = Enum.LineJoinMode.Round
 	s.Parent = l
+	-- Tekst is bovenin wit en onderin iets koeler: geeft letters wat volume.
+	local sheen = Instance.new("UIGradient")
+	sheen.Name = "TextSheen"
+	sheen.Rotation = 90
+	sheen.Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(214, 212, 236))
+	sheen.Parent = l
 	l.Parent = parent
 	return l
+end
+
+-- Afgeschuinde rand: een dun licht lijntje bovenin en een donkere strook onderin, binnen het vlak.
+-- Zo lijkt elk vlak een beetje dik, zonder grote glimmers.
+function UIKit.bevel(parent: GuiObject, strength: number?)
+	local k = strength or 1
+	local top = UIKit.frame(parent, "BevelTop", UDim2.new(1, -6, 0, 2), UDim2.fromOffset(3, 2), Color3.new(1, 1, 1))
+	top.BackgroundTransparency = 1 - 0.45 * k
+	top.ZIndex = parent.ZIndex + 1
+	UIKit.round(top)
+	local bottom =
+		UIKit.frame(parent, "BevelBottom", UDim2.new(1, -4, 0, 3), UDim2.new(0, 2, 1, -5), Color3.new(0, 0, 0))
+	bottom.BackgroundTransparency = 1 - 0.3 * k
+	bottom.ZIndex = parent.ZIndex + 1
+	UIKit.round(bottom)
+end
+
+-- Plat paneel in de standaardstijl: kleine hoeken, donkere rand, zacht verloop en bevel.
+function UIKit.plate(
+	parent: Instance,
+	name: string,
+	size: UDim2,
+	position: UDim2,
+	color: Color3,
+	transparency: number?
+): Frame
+	local f = UIKit.frame(parent, name, size, position, Color3.new(1, 1, 1))
+	f.BackgroundTransparency = transparency or 0
+	UIKit.corner(f, UIKit.Style.Radius)
+	UIKit.stroke(f, UIKit.Style.Stroke, nil, if transparency then transparency * 0.5 else 0)
+	UIKit.gradient(f, color:Lerp(Color3.new(1, 1, 1), 0.14), color:Lerp(Color3.new(0, 0, 0), 0.14))
+	UIKit.bevel(f, if transparency then 0.6 else 1)
+	return f
+end
+
+-- Getekend torentje (blok met drie kanteeltjes), wit met donkere rand.
+function UIKit.towerIcon(parent: Instance, size: UDim2, position: UDim2): Frame
+	local icon = UIKit.frame(parent, "TowerIcon", size, position)
+	UIKit.aspect(icon, 1)
+	local function block(s: UDim2, p: UDim2)
+		local b = UIKit.frame(icon, "Block", s, p, Color3.new(1, 1, 1))
+		b.AnchorPoint = Vector2.new(0.5, 0.5)
+		b.ZIndex = icon.ZIndex
+		UIKit.corner(b, UDim.new(0.2, 0))
+		UIKit.stroke(b, 1.5)
+	end
+	for _, x in { 0.27, 0.5, 0.73 } do
+		block(UDim2.fromScale(0.2, 0.24), UDim2.fromScale(x, 0.3))
+	end
+	block(UDim2.fromScale(0.66, 0.52), UDim2.fromScale(0.5, 0.66))
+	return icon
 end
 
 -- Glanslaagje bovenop een vlak (lichtreflectie in de bovenste helft).
@@ -159,14 +228,14 @@ function UIKit.button(parent: Instance, text: string, color: Color3, darkColor: 
 	button.Parent = parent
 
 	local base = UIKit.frame(button, "Base", UDim2.new(1, 0, 1, 0), UDim2.fromOffset(0, 6), darkColor)
-	UIKit.corner(base, UDim.new(0.3, 0))
-	UIKit.stroke(base, 3)
+	UIKit.corner(base, UIKit.Style.Radius + 4)
+	UIKit.stroke(base, UIKit.Style.Stroke + 0.5)
 
 	local face = UIKit.frame(button, "Face", UDim2.new(1, 0, 1, 0), UDim2.fromOffset(0, 0), color)
-	UIKit.corner(face, UDim.new(0.3, 0))
-	UIKit.stroke(face, 3)
+	UIKit.corner(face, UIKit.Style.Radius + 4)
+	UIKit.stroke(face, UIKit.Style.Stroke + 0.5)
 	UIKit.gradient(face, color:Lerp(Color3.new(1, 1, 1), 0.25), color)
-	UIKit.shine(face, 0.4, 0.7)
+	UIKit.bevel(face)
 	local label = UIKit.text(face, text, UDim2.fromScale(0.86, 0.62), UDim2.fromScale(0.07, 0.17), UIKit.Fonts.Title, 3)
 	label.ZIndex = face.ZIndex + 2
 
@@ -179,31 +248,6 @@ function UIKit.button(parent: Instance, text: string, color: Color3, darkColor: 
 	button.MouseButton1Up:Connect(release)
 	button.MouseLeave:Connect(release)
 	return button, face
-end
-
--- Paneel met diepte: donkere rand, een donkerder "onderlip" (alsof het paneel dik is),
--- een verloop op de voorkant en een dun licht randje bovenaan. Geeft de voorkant terug,
--- daar zet je de inhoud in. Alle panelen in het spel gebruiken dit, zodat alles één stijl heeft.
-function UIKit.panel(parent: Instance, name: string, size: UDim2, position: UDim2, top: Color3, bottom: Color3): Frame
-	local holder = UIKit.frame(parent, name, size, position)
-	local lip = UIKit.frame(
-		holder,
-		"Lip",
-		UDim2.new(1, 0, 1, 0),
-		UDim2.fromOffset(0, 4),
-		bottom:Lerp(Color3.new(0, 0, 0), 0.45)
-	)
-	UIKit.corner(lip, 10)
-	UIKit.stroke(lip, 2.5)
-	local face = UIKit.frame(holder, "Face", UDim2.fromScale(1, 1), UDim2.fromScale(0, 0), Color3.new(1, 1, 1))
-	UIKit.corner(face, 10)
-	UIKit.stroke(face, 2.5)
-	UIKit.gradient(face, top, bottom)
-	local highlight =
-		UIKit.frame(face, "Highlight", UDim2.new(1, -12, 0, 2), UDim2.fromOffset(6, 3), Color3.new(1, 1, 1))
-	highlight.BackgroundTransparency = 0.55
-	UIKit.round(highlight)
-	return face
 end
 
 -- Getekende kroon (geen emoji): gouden band met drie punten en edelsteentjes.
