@@ -19,6 +19,7 @@ local GameConfig = require(ReplicatedStorage.Shared.GameConfig)
 local ImportedModels = {}
 
 local FOLDER_NAME = "ArtModels"
+local warned: { [string]: boolean } = {}
 
 local function enabled(): boolean
 	return GameConfig.ImportedModels.Enabled == true
@@ -29,9 +30,29 @@ local function source(name: string): Instance?
 		return nil
 	end
 	local folder = ReplicatedStorage:FindFirstChild(FOLDER_NAME)
-	local found = folder and folder:FindFirstChild(name)
-	if found and (found:IsA("Model") or found:IsA("BasePart")) then
-		return found
+	if not folder then
+		return nil
+	end
+	-- Ook een model dieper in de map telt mee, en hoofdletters maken niet uit
+	-- (de 3D Importer stopt een model soms in een extra Model met de bestandsnaam).
+	local wanted = string.lower(name)
+	for _, descendant in folder:GetDescendants() do
+		if string.lower(descendant.Name) == wanted and (descendant:IsA("Model") or descendant:IsA("BasePart")) then
+			return descendant
+		end
+	end
+	if name == "SideTower" and not warned[name] then
+		warned[name] = true
+		local names = {}
+		for _, child in folder:GetChildren() do
+			table.insert(names, `{child.Name} ({child.ClassName})`)
+		end
+		warn(
+			`[Brainrot Royale] Geen 3D-model "{name}" in ReplicatedStorage.ArtModels. Wel gevonden: {table.concat(
+				names,
+				", "
+			)}`
+		)
 	end
 	return nil
 end
