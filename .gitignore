@@ -17,3 +17,8 @@ roblox.yml
 Thumbs.db
 desktop.ini
 *.log
+
+# Tussenbestanden van de Blender-scripts
+*.blend
+*.blend1
+tools/blender3d/out/

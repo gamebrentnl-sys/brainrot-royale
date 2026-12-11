@@ -85,8 +85,8 @@ function ImportedModels.build(name: string, height: number?, width: number?): Mo
 	local bottom = boxCFrame.Position - Vector3.new(0, boxSize.Y / 2, 0)
 	model.WorldPivot = CFrame.new(bottom)
 	model:ScaleTo(scale)
-	-- Midden-onder van het model op (0, 0, 0) zetten.
-	model:PivotTo(CFrame.new())
+	-- Midden-onder van het model op (0, 0, 0) zetten, eventueel gedraaid als de voorkant verkeerd staat.
+	model:PivotTo(CFrame.Angles(0, math.rad(GameConfig.ImportedModels.Yaw), 0))
 
 	local root = Instance.new("Part")
 	root.Name = "Root"

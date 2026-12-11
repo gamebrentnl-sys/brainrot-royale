@@ -37,6 +37,8 @@ local GameConfig = {
 	-- in plaats van de blokjes-versie. Zet Enabled op false om terug te gaan.
 	ImportedModels = {
 		Enabled = true,
+		-- Kijkt een model na het importeren de verkeerde kant op? Zet dit dan op 180 (graden).
+		Yaw = 0,
 	},
 
 	-- Kleuren van de twee teams.
