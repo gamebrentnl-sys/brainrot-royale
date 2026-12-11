@@ -5,6 +5,8 @@
 
 local TweenService = game:GetService("TweenService")
 
+local UIAssets = require(script.Parent.UIAssets)
+
 local UIKit = {}
 
 -- Eén vet display-font voor alles (zoals in het genre): koppen, getallen én kleine labels.
@@ -138,6 +140,30 @@ function UIKit.bevel(parent: GuiObject, strength: number?)
 	UIKit.round(bottom)
 end
 
+-- Vervangt de getekende stijl van een vlak door een plaatje uit de sprite-sheet (als die er is).
+-- Haalt rand, verloop en bevel weg en legt het plaatje onderop. Geeft nil terug zonder sprite-sheet.
+function UIKit.skin(frame: GuiObject, piece: string, color: Color3?, sliceScale: number?): ImageLabel?
+	if not UIAssets.enabled() then
+		return nil
+	end
+	for _, child in frame:GetChildren() do
+		if
+			child:IsA("UIStroke")
+			or child:IsA("UIGradient")
+			or child.Name == "BevelTop"
+			or child.Name == "BevelBottom"
+			or child.Name == "Shine"
+		then
+			child:Destroy()
+		end
+	end
+	frame.BackgroundTransparency = 1
+	frame.Rotation = 0
+	local image = UIAssets.image(frame, piece, color, sliceScale)
+	image.ZIndex = 0
+	return image
+end
+
 -- Plat paneel in de standaardstijl: kleine hoeken, donkere rand, zacht verloop en bevel.
 function UIKit.plate(
 	parent: Instance,
@@ -153,6 +179,10 @@ function UIKit.plate(
 	UIKit.stroke(f, UIKit.Style.Stroke, nil, if transparency then transparency * 0.5 else 0)
 	UIKit.gradient(f, color:Lerp(Color3.new(1, 1, 1), 0.14), color:Lerp(Color3.new(0, 0, 0), 0.14))
 	UIKit.bevel(f, if transparency then 0.6 else 1)
+	local image = UIKit.skin(f, "plate", color:Lerp(Color3.new(1, 1, 1), 0.1), 0.45)
+	if image then
+		image.ImageTransparency = transparency or 0
+	end
 	return f
 end
 
@@ -160,6 +190,10 @@ end
 function UIKit.towerIcon(parent: Instance, size: UDim2, position: UDim2): Frame
 	local icon = UIKit.frame(parent, "TowerIcon", size, position)
 	UIKit.aspect(icon, 1)
+	if UIAssets.enabled() then
+		UIAssets.image(icon, "tower")
+		return icon
+	end
 	local function block(s: UDim2, p: UDim2)
 		local b = UIKit.frame(icon, "Block", s, p, Color3.new(1, 1, 1))
 		b.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -236,6 +270,12 @@ function UIKit.button(parent: Instance, text: string, color: Color3, darkColor: 
 	UIKit.stroke(face, UIKit.Style.Stroke + 0.5)
 	UIKit.gradient(face, color:Lerp(Color3.new(1, 1, 1), 0.25), color)
 	UIKit.bevel(face)
+	if UIKit.skin(face, "button", color, 0.5) then
+		base.BackgroundTransparency = 1
+		for _, child in base:GetChildren() do
+			child:Destroy()
+		end
+	end
 	local label = UIKit.text(face, text, UDim2.fromScale(0.86, 0.62), UDim2.fromScale(0.07, 0.17), UIKit.Fonts.Title, 3)
 	label.ZIndex = face.ZIndex + 2
 
@@ -255,6 +295,10 @@ end
 function UIKit.crown(parent: Instance, size: UDim2, position: UDim2): Frame
 	local icon = UIKit.frame(parent, "Crown", size, position)
 	UIKit.aspect(icon, 1)
+	if UIAssets.enabled() then
+		UIAssets.image(icon, "crownOff")
+		return icon
+	end
 	local function piece(name: string, s: UDim2, p: UDim2, rotation: number, round: boolean): Frame
 		local f = UIKit.frame(icon, name, s, p, UIKit.Colors.Gold)
 		f.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -281,6 +325,11 @@ function UIKit.crown(parent: Instance, size: UDim2, position: UDim2): Frame
 end
 
 function UIKit.setCrown(icon: Frame, earned: boolean)
+	local skin = icon:FindFirstChild("Skin")
+	if skin and skin:IsA("ImageLabel") then
+		UIAssets.apply(skin, if earned then "crownOn" else "crownOff")
+		return
+	end
 	for _, child in icon:GetChildren() do
 		if child:IsA("Frame") then
 			if child.Name == "Gem" then

@@ -17,6 +17,7 @@ local ArenaBuilder = require(script.Parent.ArenaBuilder)
 local CameraController = require(script.Parent.CameraController)
 local CharacterModels = require(script.Parent.CharacterModels)
 local Effects = require(script.Parent.Effects)
+local UIAssets = require(script.Parent.UIAssets)
 local UIKit = require(script.Parent.UIKit)
 
 local TILE = ArenaLayout.TileSize
@@ -153,6 +154,23 @@ local function makeBar(
 	bottom.BorderSizePixel = 0
 	bottom.ZIndex = 4
 	bottom.Parent = fill
+
+	-- Met de sprite-sheet: getekende balk in plaats van de vlakken hierboven.
+	if UIAssets.enabled() then
+		local sliceScale = height / 32
+		back.BackgroundTransparency = 1
+		stroke:Destroy()
+		UIAssets.image(back, "barBack", nil, sliceScale).ZIndex = 1
+		for _, bar in { trail, fill } do
+			bar.BackgroundTransparency = 1
+			for _, child in bar:GetChildren() do
+				if not child:IsA("UICorner") then
+					child:Destroy()
+				end
+			end
+			UIAssets.image(bar, "barFill", bar.BackgroundColor3, sliceScale).ZIndex = bar.ZIndex
+		end
+	end
 
 	fill:GetPropertyChangedSignal("Size"):Connect(function()
 		local target = fill.Size
