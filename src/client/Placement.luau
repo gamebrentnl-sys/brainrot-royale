@@ -110,12 +110,12 @@ local function showZone(cardId: string)
 					runStart = col
 				elseif not forbidden and runStart ~= nil then
 					local startCol: number = runStart
-					local center = ArenaLayout.toWorld(o, (startCol + col) / 2, y, 0.12)
+					local center = ArenaLayout.toWorld(o, (startCol + col) / 2, y, 0.32)
 					plainPart(folder, Vector3.new((col - startCol) * TILE, 0.1, TILE), CFrame.new(center), red, 0.6)
 					runStart = nil
 				end
 				if allowed then
-					local center = ArenaLayout.toWorld(o, col + 0.5, y, 0.12)
+					local center = ArenaLayout.toWorld(o, col + 0.5, y, 0.32)
 					plainPart(folder, Vector3.new(TILE * 0.88, 0.1, TILE * 0.88), CFrame.new(center), white, 0.72)
 				end
 			end
@@ -177,7 +177,7 @@ local function moveGhost(position: Vector3)
 	local valid = isValid(cardId, x, y)
 	g.Transparency = if model then 0.3 else 0.45
 	g.Color = if valid then Color3.fromRGB(90, 160, 255) else Color3.fromRGB(255, 70, 70)
-	local spot = ArenaLayout.toWorld(o, x, y, 0.2)
+	local spot = ArenaLayout.toWorld(o, x, y, 0.42)
 	g.CFrame = if model then CFrame.new(spot) else CFrame.new(spot) * CFrame.Angles(0, 0, math.rad(90))
 	if model then
 		local facing = Vector3.new(0, 0, -1)

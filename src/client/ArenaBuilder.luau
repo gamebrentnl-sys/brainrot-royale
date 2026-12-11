@@ -17,15 +17,24 @@ local ArenaBuilder = {}
 local TILE = ArenaLayout.TileSize
 local HALF_PI = math.pi / 2
 
+-- Torens zijn iets groter dan hun plek in het raster, zodat ze het veld domineren (net als in het genre).
+ArenaBuilder.SideTowerScale = 1.18
+ArenaBuilder.KingTowerScale = 1.15
+
 -- Rijke, iets donkerdere kleuren: in fel zonlicht worden ze vanzelf lichter.
 -- De arena is het lichtste deel van het beeld; de omgeving eromheen is donkerder zodat hij "naar achteren" valt.
 local COLORS = {
 	GrassA = Color3.fromRGB(104, 176, 66),
 	GrassB = Color3.fromRGB(92, 162, 58),
-	Grout = Color3.fromRGB(48, 92, 38), -- de voegen tussen de tegels
-	Path = Color3.fromRGB(205, 168, 112),
-	PathEdge = Color3.fromRGB(150, 116, 72),
-	Water = Color3.fromRGB(40, 140, 210),
+	GrassDark = Color3.fromRGB(78, 144, 52),
+	GrassLight = Color3.fromRGB(128, 192, 76),
+	Worn = Color3.fromRGB(150, 168, 84), -- platgelopen gras langs de paden
+	Path = Color3.fromRGB(214, 178, 118),
+	PathDark = Color3.fromRGB(190, 150, 96),
+	Slab = Color3.fromRGB(176, 168, 186),
+	SlabDark = Color3.fromRGB(146, 138, 160),
+	Water = Color3.fromRGB(48, 178, 232),
+	WaterLight = Color3.fromRGB(130, 220, 250),
 	RiverBed = Color3.fromRGB(16, 58, 110),
 	Foam = Color3.fromRGB(210, 240, 255),
 	Bank = Color3.fromRGB(126, 116, 138),
@@ -353,6 +362,9 @@ local function buildTower(parent: Instance, origin: Vector3, spot: ArenaLayout.T
 	end
 
 	model.PrimaryPart = model:FindFirstChild("Body") :: BasePart
+	-- Schalen vanaf de voet van de toren, zodat hij op de grond blijft staan.
+	model.WorldPivot = CFrame.new(base)
+	model:ScaleTo(if spot.IsKing then ArenaBuilder.KingTowerScale else ArenaBuilder.SideTowerScale)
 	model.Parent = parent
 end
 
@@ -539,63 +551,199 @@ function ArenaBuilder.build(origin: Vector3, name: string): Folder
 	ground.Name = "Ground"
 	ground.Parent = folder
 
-	-- Geblokt gras in losse tegels met donkere voegen ertussen, zodat je het raster en wat diepte ziet.
-	-- Elke tegel krijgt een heel klein beetje een andere tint, alsof hij met de hand geschilderd is.
-	local tint = Random.new(42)
-	for _, half in { { 0, riverMin }, { riverMax, l } } do
-		rect(ground, "Grout", origin, 0, w, half[1], half[2], -0.25, 2, COLORS.Grout)
+	-- De grond is één doorlopend grasveld per helft, zonder voegen: het raster zie je alleen tijdens het
+	-- plaatsen van een kaart (zie Placement). Grote, onregelmatige vlekken lichter en donkerder gras maken
+	-- het levendig, alsof de grond met de hand geschilderd is.
+	local random = Random.new(42)
+	local halves = { { 0, riverMin }, { riverMax, l } }
+	for _, half in halves do
+		local slab = rect(ground, "Grass", origin, 0, w, half[1], half[2], 0, 2, COLORS.GrassA, Enum.Material.Grass)
+		slab.CastShadow = false
 	end
-	for row = 0, l - 1 do
-		if row < riverMin or row >= riverMax then
-			for col = 0, w - 1 do
-				local base = if (row + col) % 2 == 0 then COLORS.GrassA else COLORS.GrassB
-				local shift = tint:NextNumber(-0.06, 0.06)
-				local color = if shift > 0
-					then base:Lerp(Color3.new(1, 1, 0.8), shift)
-					else base:Lerp(Color3.new(0, 0.1, 0), -shift)
-				local tile =
-					rect(ground, "Grass", origin, col + 0.05, col + 0.95, row + 0.05, row + 0.95, 0, 0.6, color)
-				tile.Material = Enum.Material.Grass
+	-- Elke soort vlek heeft zijn eigen hoogte (gras < platgelopen < zand), met een klein verschil per vlek
+	-- zodat overlappende vlekken niet flikkeren.
+	local LAYER_HEIGHT = { GrassPatch = 0.0, Worn = 0.03, Path = 0.06 }
+	local layer = 0
+	local function disc(name: string, x: number, y: number, diameter: number, color: Color3, material: Enum.Material?)
+		layer += 1
+		local part = vcyl(
+			ground,
+			name,
+			diameter * TILE,
+			0.1,
+			ArenaLayout.toWorld(origin, x, y, (LAYER_HEIGHT[name] or 0) + (layer % 10) * 0.002),
+			color,
+			material or Enum.Material.Grass
+		)
+		part.CastShadow = false
+		return part
+	end
+	local function shadeOf(base: Color3, amount: number): Color3
+		return if amount > 0
+			then base:Lerp(Color3.new(1, 1, 0.85), amount)
+			else base:Lerp(Color3.new(0, 0.08, 0), -amount)
+	end
+	for _, half in halves do
+		for _ = 1, 16 do
+			local y = random:NextNumber(half[1] + 0.5, half[2] - 0.5)
+			local x = random:NextNumber(0, w)
+			local room = math.min(y - half[1], half[2] - y) * 2
+			local diameter = math.min(random:NextNumber(3, 7), room)
+			local base = if random:NextNumber() < 0.5 then COLORS.GrassLight else COLORS.GrassDark
+			disc("GrassPatch", x, y, diameter, shadeOf(base, random:NextNumber(-0.04, 0.04)))
+		end
+	end
+
+	-- Zandpaden met zachte, onregelmatige randen: een rij overlappende vlekken in plaats van strakke balken,
+	-- met een rand van platgelopen gras eromheen.
+	local function path(x1: number, y1: number, x2: number, y2: number, width: number)
+		local length = math.max(math.abs(x2 - x1), math.abs(y2 - y1))
+		local steps = math.max(1, math.ceil(length / 0.7))
+		for pass = 1, 2 do
+			for i = 0, steps do
+				local t = i / steps
+				local x = x1 + (x2 - x1) * t + random:NextNumber(-0.12, 0.12)
+				local y = y1 + (y2 - y1) * t + random:NextNumber(-0.12, 0.12)
+				local d = width * random:NextNumber(0.9, 1.15)
+				if pass == 1 then
+					disc("Worn", x, y, d + 0.7, shadeOf(COLORS.Worn, random:NextNumber(-0.03, 0.03)))
+				else
+					local color = COLORS.Path:Lerp(COLORS.PathDark, random:NextNumber(0, 0.6))
+					disc("Path", x, y, d, color, Enum.Material.Sand)
+				end
+			end
+		end
+	end
+	for _, bx in ArenaLayout.BridgeXs do
+		path(bx, 2.6, bx, riverMin + 0.3, 1.7)
+		path(bx, riverMax - 0.3, bx, l - 2.6, 1.7)
+	end
+	path(3.5, 3, 14.5, 3, 1.5)
+	path(3.5, l - 3, 14.5, l - 3, 1.5)
+
+	-- Grote stenen platen rond de koningstoren (een "binnenplaats"), met kleine kiertjes.
+	for _, side in { 1, 2 } do
+		local y0 = if side == 1 then 0 else l - 6
+		for row = 0, 2 do
+			local slabX = 5.2 + (if row % 2 == 0 then 0 else 1)
+			while slabX < 12.8 do
+				local slabW = math.min(random:NextNumber(1.6, 2.4), 12.8 - slabX)
+				local color = COLORS.Slab:Lerp(COLORS.SlabDark, random:NextNumber(0, 0.7))
+				local part = rect(
+					ground,
+					"Slab",
+					origin,
+					slabX + 0.06,
+					slabX + slabW - 0.06,
+					y0 + row * 2 + 0.06,
+					y0 + row * 2 + 2 - 0.06,
+					0.16 + random:NextNumber(0, 0.04),
+					0.3,
+					color,
+					Enum.Material.Slate
+				)
+				part.CastShadow = false
+				slabX += slabW
 			end
 		end
 	end
 
-	-- Zandpaden: van de koningstoren naar de zijtorens en door naar de bruggen.
-	local paths = Instance.new("Folder")
-	paths.Name = "Paths"
-	paths.Parent = folder
-	local function path(minX: number, maxX: number, minY: number, maxY: number)
-		rect(paths, "PathEdge", origin, minX - 0.12, maxX + 0.12, minY - 0.12, maxY + 0.12, 0.06, 0.2, COLORS.PathEdge)
-		rect(paths, "Path", origin, minX, maxX, minY, maxY, 0.1, 0.2, COLORS.Path, Enum.Material.Pavement)
+	-- Grasplukjes en bloemetjes voor detail (niet op de paden).
+	for _ = 1, 50 do
+		local x, y = random:NextNumber(0.4, w - 0.4), random:NextNumber(0.5, l - 0.5)
+		local onPath = math.abs(x - 3.5) < 1.3 or math.abs(x - 14.5) < 1.3 or ArenaLayout.isInRiver(y)
+		if not onPath and math.abs(y - riverMin) > 0.8 and math.abs(y - riverMax) > 0.8 then
+			local tuft = ArenaLayout.toWorld(origin, x, y, 0.15)
+			for k = 0, 2 do
+				blob(
+					ground,
+					"Tuft",
+					Vector3.new(0.35, 0.9, 0.35),
+					CFrame.new(tuft + Vector3.new((k - 1) * 0.3, 0.2, random:NextNumber(-0.2, 0.2)))
+						* CFrame.Angles(0, 0, (k - 1) * 0.4),
+					COLORS.GrassDark
+				)
+			end
+			if random:NextNumber() < 0.3 then
+				ball(ground, "Flower", 0.5, tuft + Vector3.new(0.2, 0.7, 0), FLOWERS[random:NextInteger(1, #FLOWERS)])
+			end
+		end
 	end
-	for _, bx in ArenaLayout.BridgeXs do
-		path(bx - 0.9, bx + 0.9, 2.2, riverMin)
-		path(bx - 0.9, bx + 0.9, riverMax, l - 2.2)
-	end
-	path(3.5, 14.5, 2.2, 3.8)
-	path(3.5, 14.5, l - 3.8, l - 2.2)
 
-	-- Rivier: doorzichtig water boven een donkere bodem, met schuimranden en stenen oevers.
-	rect(folder, "RiverBed", origin, 0, w, riverMin, riverMax, -1.0, 1, COLORS.RiverBed)
-	local water = rect(folder, "River", origin, 0, w, riverMin, riverMax, -0.35, 0.3, COLORS.Water, Enum.Material.Glass)
-	water.Transparency = 0.2
+	-- Rivier: fel, helder water als blikvanger midden in het veld, met stroomstreepjes, schuim en
+	-- dikke ronde stenen langs de oevers. Hij loopt door tot buiten de muren.
+	rect(folder, "RiverBed", origin, -1, w + 1, riverMin, riverMax, -1.0, 1, COLORS.RiverBed)
+	local water = rect(
+		folder,
+		"River",
+		origin,
+		-1,
+		w + 1,
+		riverMin,
+		riverMax,
+		-0.3,
+		0.3,
+		COLORS.Water,
+		Enum.Material.SmoothPlastic
+	)
+	water.Transparency = 0.08
 	water.CastShadow = false
-	for _, edgeY in { riverMin, riverMax } do
-		local foam = rect(folder, "Foam", origin, 0, w, edgeY - 0.18, edgeY + 0.18, -0.3, 0.1, COLORS.Foam)
-		foam.Transparency = 0.25
-		rect(
+	for _ = 1, 14 do
+		local x = random:NextNumber(0, w - 2)
+		local y = random:NextNumber(riverMin + 0.35, riverMax - 0.35)
+		local streak = rect(
 			folder,
-			"Bank",
+			"Flow",
 			origin,
-			0,
-			w,
-			edgeY - 0.12,
-			edgeY + 0.12,
-			0.25,
-			1.2,
-			COLORS.Bank,
-			Enum.Material.Cobblestone
+			x,
+			x + random:NextNumber(1, 2.5),
+			y - 0.05,
+			y + 0.05,
+			-0.27,
+			0.05,
+			COLORS.WaterLight
 		)
+		streak.Transparency = 0.3
+		streak.CastShadow = false
+	end
+	for _, edgeY in { riverMin, riverMax } do
+		local inward = if edgeY == riverMin then 1 else -1
+		local foam = rect(
+			folder,
+			"Foam",
+			origin,
+			-1,
+			w + 1,
+			edgeY + inward * 0.05 - 0.15,
+			edgeY + inward * 0.05 + 0.15,
+			-0.26,
+			0.05,
+			COLORS.Foam
+		)
+		foam.Transparency = 0.15
+		foam.CastShadow = false
+		rect(folder, "Bank", origin, -1, w + 1, edgeY - 0.1, edgeY + 0.1, 0.1, 1.1, COLORS.Bank, Enum.Material.Slate)
+		local x = -0.6
+		while x < w + 0.6 do
+			local nearBridge = false
+			for _, bx in ArenaLayout.BridgeXs do
+				if math.abs(x - bx) < ArenaLayout.BridgeHalfWidth + 0.3 then
+					nearBridge = true
+				end
+			end
+			local size = random:NextNumber(0.45, 0.7)
+			if not nearBridge then
+				blob(
+					folder,
+					"BankStone",
+					Vector3.new(size * TILE, size * TILE * 0.55, size * TILE * 0.8),
+					CFrame.new(ArenaLayout.toWorld(origin, x, edgeY - inward * 0.05, 0.05))
+						* CFrame.Angles(0, random:NextNumber(-0.4, 0.4), 0),
+					COLORS.Bank:Lerp(Color3.new(1, 1, 1), random:NextNumber(0, 0.18))
+				)
+			end
+			x += size * 0.85
+		end
 	end
 	-- Waterlelies.
 	for _, lily in { { 1.5, 15.7 }, { 8.2, 16.4 }, { 10.4, 15.6 }, { 16.8, 16.3 } } do
@@ -686,6 +834,62 @@ function ArenaBuilder.build(origin: Vector3, name: string): Folder
 		vcyl(walls, "CornerRoof", 3.4, 0.8, base + Vector3.new(0, 5.1, 0), team)
 		vcyl(walls, "CornerRoof", 2.0, 0.8, base + Vector3.new(0, 5.9, 0), team)
 		ball(walls, "CornerTop", 0.9, base + Vector3.new(0, 6.6, 0), COLORS.Gold)
+	end
+
+	-- Pilaren met een gouden bol langs de lange muren, en vaandels in de teamkleur aan de binnenkant.
+	for _, wallX in { -0.4, w + 0.4 } do
+		for _, pillarY in { 4, 10, 22, 28 } do
+			local team = GameConfig.TeamColors[if pillarY < l / 2 then 1 else 2]
+			local base = ArenaLayout.toWorld(origin, wallX, pillarY)
+			vcyl(walls, "Pillar", 3.2, 4.6, base + Vector3.new(0, 2.3, 0), COLORS.Stone, Enum.Material.Cobblestone)
+			vcyl(walls, "PillarCap", 3.7, 0.7, base + Vector3.new(0, 4.8, 0), COLORS.StoneMid)
+			ball(walls, "PillarOrb", 1.6, base + Vector3.new(0, 5.8, 0), COLORS.Gold)
+			local inward = if wallX < 0 then 1 else -1
+			makePart({
+				Name = "Banner",
+				Size = Vector3.new(0.2, 3.0, 2.0),
+				CFrame = CFrame.new(base + Vector3.new(inward * 1.85, 2.6, 0)),
+				Color = team,
+				Parent = walls,
+			})
+			makePart({
+				Name = "BannerTrim",
+				Size = Vector3.new(0.25, 0.35, 2.2),
+				CFrame = CFrame.new(base + Vector3.new(inward * 1.87, 4.0, 0)),
+				Color = COLORS.Gold,
+				Parent = walls,
+			})
+		end
+	end
+	-- Grote brein-beelden naast de rivier: het herkenningspunt van deze arena.
+	for _, statueX in { -3.2, w + 3.2 } do
+		local base = ArenaLayout.toWorld(origin, statueX, (riverMin + riverMax) / 2)
+		vcyl(walls, "StatueBase", 7, 2.4, base + Vector3.new(0, 1.2, 0), COLORS.StoneMid, Enum.Material.Cobblestone)
+		vcyl(walls, "StatueTop", 7.6, 0.6, base + Vector3.new(0, 2.6, 0), COLORS.Stone)
+		local facing = if statueX < 0 then 1 else -1
+		for _, half in { -1, 1 } do
+			blob(
+				walls,
+				"StatueBrain",
+				Vector3.new(4, 4.6, 3.2),
+				CFrame.new(base + Vector3.new(0, 5.2, half * 1.5)),
+				COLORS.Brain
+			)
+		end
+		for k = -1, 1 do
+			blob(
+				walls,
+				"StatueFold",
+				Vector3.new(0.6, 0.8, 2.4),
+				CFrame.new(base + Vector3.new(k * 1.1, 7.3, -1.4 + (k + 1) * 1.2)) * CFrame.Angles(0, 0.6 * k, 0),
+				COLORS.BrainDark
+			)
+		end
+		for _, eyeZ in { -1.2, 1.2 } do
+			local eye = base + Vector3.new(facing * 1.9, 5.2, eyeZ)
+			ball(walls, "StatueEye", 1.3, eye, COLORS.White)
+			ball(walls, "StatuePupil", 0.65, eye + Vector3.new(facing * 0.4, 0, 0), COLORS.Ink)
+		end
 	end
 
 	buildSurroundings(folder, origin)
