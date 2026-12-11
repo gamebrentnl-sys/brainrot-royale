@@ -15,6 +15,7 @@ local BattleRenderer = require(script.Parent.BattleRenderer)
 local BattleUI = require(script.Parent.BattleUI)
 local CameraController = require(script.Parent.CameraController)
 local Placement = require(script.Parent.Placement)
+local SceneLighting = require(script.Parent.SceneLighting)
 
 local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui") :: PlayerGui
@@ -26,6 +27,8 @@ pcall(function()
 	StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Health, false)
 	StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, false)
 end)
+
+SceneLighting.apply()
 
 local remotes = Net.setup()
 
@@ -43,7 +46,7 @@ remotes.BattleEvent.OnClientEvent:Connect(function(event: BattleTypes.BattleEven
 		if typeof(origin) ~= "Vector3" then
 			return
 		end
-		BattleRenderer.start(origin)
+		BattleRenderer.start(origin, event.arenaName or "")
 		Placement.start(origin)
 		BattleUI.showStart()
 		CameraController.focus(origin, BattleUI.TopFraction, BattleUI.BottomFraction)

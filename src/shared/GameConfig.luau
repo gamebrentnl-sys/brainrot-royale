@@ -5,7 +5,7 @@
 
 local GameConfig = {
 	GameName = "Brainrot Royale",
-	Version = "0.1.0",
+	Version = "0.2.0",
 	ResourceName = "Aura",
 
 	Battle = {

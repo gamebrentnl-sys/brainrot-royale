@@ -1,7 +1,7 @@
 --!strict
 -- Alle kaarten en hun stats op één plek, zodat we kunnen balanceren zonder code te herschrijven.
 -- Afstanden en snelheden zijn in "tegels" (het speelveld is 18 tegels breed en 32 lang).
--- Fase 1: simpele placeholder-vormen. Echte modellen komen in fase 4 (art).
+-- Hoe elk poppetje eruitziet staat in src/client/CharacterModels.luau (Shape wordt daar niet meer gebruikt).
 -- Alle namen en wezens zijn eigen verzinsels; geen bestaande memes.
 
 export type TroopStats = {

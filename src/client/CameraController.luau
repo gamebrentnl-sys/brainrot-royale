@@ -14,6 +14,9 @@ local PITCH = math.rad(60) -- hoe schuin de camera naar beneden kijkt
 local FOV = 45
 
 local currentCFrame: CFrame? = nil
+local shakeStrength = 0
+local shakeTime = 0
+local random = Random.new()
 local viewportConnection: RBXScriptConnection? = nil
 local renderConnection: RBXScriptConnection? = nil
 
@@ -29,7 +32,7 @@ function CameraController.focus(origin: Vector3, topFraction: number, bottomFrac
 		ArenaLayout.toWorld(origin, w + 0.5, -0.5),
 		ArenaLayout.toWorld(origin, -0.5, l + 0.5),
 		ArenaLayout.toWorld(origin, w + 0.5, l + 0.5),
-		ArenaLayout.toWorld(origin, w / 2, l - 3, 14), -- bovenkant van de vijandelijke koningstoren
+		ArenaLayout.toWorld(origin, w / 2, l - 3, 16), -- bovenkant van de vijandelijke koningstoren
 	}
 	-- Richting van de camera vanaf het midden: omhoog en naar de blauwe kant (+Z).
 	local direction = Vector3.new(0, math.sin(PITCH), math.cos(PITCH))
@@ -75,15 +78,30 @@ function CameraController.focus(origin: Vector3, topFraction: number, bottomFrac
 
 	if not renderConnection then
 		-- Houd de camera vast, ook als een standaard-script hem probeert te verplaatsen.
-		renderConnection = RunService.RenderStepped:Connect(function()
+		renderConnection = RunService.RenderStepped:Connect(function(dt)
 			local cf = currentCFrame
 			local cam = Workspace.CurrentCamera
 			if cf and cam then
 				cam.CameraType = Enum.CameraType.Scriptable
+				-- Schudden bij explosies: kleine willekeurige verschuiving die snel uitdooft.
+				if shakeTime > 0 then
+					shakeTime = math.max(0, shakeTime - dt)
+					local amount = shakeStrength * shakeTime
+					cf = cf
+						* CFrame.new(random:NextNumber(-1, 1) * amount, random:NextNumber(-1, 1) * amount, 0)
+						* CFrame.Angles(0, 0, random:NextNumber(-1, 1) * amount * 0.01)
+				end
 				cam.CFrame = cf
 			end
 		end)
 	end
+end
+
+-- Laat de camera even schudden. `strength` in studs (1 = licht, 4 = flinke knal).
+function CameraController.shake(strength: number, duration: number?)
+	local time = duration or 0.35
+	shakeStrength = math.max(shakeStrength * shakeTime, strength) / time
+	shakeTime = time
 end
 
 return CameraController

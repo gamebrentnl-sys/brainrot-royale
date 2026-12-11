@@ -1,87 +1,110 @@
 --!strict
--- Laat het gevecht zien: maakt voor elke troep een placeholder-poppetje,
--- beweegt ze vloeiend tussen de server-updates door, en tekent levensbalken en effecten.
+-- Laat het gevecht zien: bouwt voor elke troep een brainrot-poppetje (zie CharacterModels),
+-- beweegt ze vloeiend tussen de server-updates door en speelt effecten af
+-- (projectielen, inslagen, explosies, schadegetallen, levensbalken).
 -- Alles hier is alleen voor de ogen; de server rekent het echte gevecht uit.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
-local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
 local ArenaLayout = require(ReplicatedStorage.Shared.ArenaLayout)
 local BattleTypes = require(ReplicatedStorage.Shared.BattleTypes)
 local Cards = require(ReplicatedStorage.Shared.Cards)
 local GameConfig = require(ReplicatedStorage.Shared.GameConfig)
+local CameraController = require(script.Parent.CameraController)
+local CharacterModels = require(script.Parent.CharacterModels)
+local Effects = require(script.Parent.Effects)
 
 local TILE = ArenaLayout.TileSize
+local INK = Color3.fromRGB(28, 20, 40)
+-- Roblox laat maximaal 31 Highlights tegelijk zien; we houden wat ruimte over.
+local MAX_HIGHLIGHTS = 26
+local SIDE_TOWER_TOP = 9
+local KING_TOWER_TOP = 12
 
 type UnitView = {
+	Id: number,
+	CardId: string,
+	Side: number,
 	Model: Model,
+	Ring: Part,
+	Highlight: Highlight?,
+	HpBar: BillboardGui,
+	HpFill: Frame,
 	Target: Vector3,
 	Position: Vector3,
 	Facing: Vector3,
-	HpBar: BillboardGui,
-	HpFill: Frame,
 	Height: number,
 	Moving: number,
+	Hp: number,
+	SpawnTime: number,
+	Landed: boolean,
+	Lunge: number,
+	LungeDir: Vector3,
+	Flash: number,
+	Offset: number,
 }
 
 type TowerView = {
+	Spot: ArenaLayout.TowerSpot,
 	Gui: BillboardGui,
 	Fill: Frame,
 	Label: TextLabel,
-	Anchor: BasePart,
+	Hp: number,
+	Alive: boolean,
+	Active: boolean,
+	Highlight: Highlight?,
+	Model: Model?,
+	NextZzz: number,
 }
 
 local BattleRenderer = {}
 
 local origin = Vector3.zero
+local arenaName = ""
 local visuals: Folder? = nil
 local units: { [number]: UnitView } = {}
 local towers: { [string]: TowerView } = {}
+local highlightCount = 0
 local clock = 0
 
-local function newPart(
-	parent: Instance,
-	size: Vector3,
-	cframe: CFrame,
-	color: Color3,
-	shape: Enum.PartType?,
-	material: Enum.Material?
-): Part
-	local part = Instance.new("Part")
-	part.Anchored = true
-	part.CanCollide = false
-	part.CanQuery = false
-	part.CanTouch = false
-	part.CastShadow = false
-	part.Shape = shape or Enum.PartType.Block
-	part.Material = material or Enum.Material.SmoothPlastic
-	part.TopSurface = Enum.SurfaceType.Smooth
-	part.BottomSurface = Enum.SurfaceType.Smooth
-	part.Size = size
-	part.CFrame = cframe
-	part.Color = color
-	part.Parent = parent
-	return part
+local function worldPosition(x: number, y: number, height: number?): Vector3
+	return ArenaLayout.toWorld(origin, x, y, height)
 end
 
-local function makeBar(adornee: BasePart, width: number, offsetY: number, color: Color3): (BillboardGui, Frame)
+local function groundY(): number
+	return origin.Y + ArenaLayout.GroundHeight
+end
+
+-- Levensbalk boven een troep of toren: donkere rand, gekleurde vulling met glans.
+local function makeBar(
+	parent: Instance,
+	adornee: BasePart,
+	width: number,
+	height: number,
+	offsetY: number,
+	color: Color3
+): (BillboardGui, Frame)
 	local gui = Instance.new("BillboardGui")
 	gui.Adornee = adornee
-	gui.Size = UDim2.fromOffset(width, 8)
+	gui.Size = UDim2.fromOffset(width, height)
 	gui.StudsOffsetWorldSpace = Vector3.new(0, offsetY, 0)
 	gui.AlwaysOnTop = true
 	gui.LightInfluence = 0
 
 	local back = Instance.new("Frame")
 	back.Size = UDim2.fromScale(1, 1)
-	back.BackgroundColor3 = Color3.fromRGB(30, 20, 40)
+	back.BackgroundColor3 = Color3.fromRGB(40, 28, 55)
 	back.BorderSizePixel = 0
 	back.Parent = gui
 	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0, 3)
+	corner.CornerRadius = UDim.new(0.5, 0)
 	corner.Parent = back
+	local stroke = Instance.new("UIStroke")
+	stroke.Thickness = 2
+	stroke.Color = INK
+	stroke.Parent = back
 
 	local fill = Instance.new("Frame")
 	fill.Size = UDim2.fromScale(1, 1)
@@ -89,19 +112,44 @@ local function makeBar(adornee: BasePart, width: number, offsetY: number, color:
 	fill.BorderSizePixel = 0
 	fill.Parent = back
 	local fillCorner = Instance.new("UICorner")
-	fillCorner.CornerRadius = UDim.new(0, 3)
+	fillCorner.CornerRadius = UDim.new(0.5, 0)
 	fillCorner.Parent = fill
+	local gradient = Instance.new("UIGradient")
+	gradient.Rotation = 90
+	gradient.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, Color3.new(1, 1, 1)),
+		ColorSequenceKeypoint.new(0.45, Color3.fromRGB(235, 235, 235)),
+		ColorSequenceKeypoint.new(1, Color3.fromRGB(150, 150, 160)),
+	})
+	gradient.Parent = fill
 
-	gui.Parent = adornee
+	gui.Parent = parent
 	return gui, fill
 end
 
-local function worldPosition(x: number, y: number): Vector3
-	return ArenaLayout.toWorld(origin, x, y)
+local function newHighlight(adornee: Instance, parent: Instance): Highlight?
+	if highlightCount >= MAX_HIGHLIGHTS then
+		return nil
+	end
+	highlightCount += 1
+	local h = Instance.new("Highlight")
+	h.Adornee = adornee
+	h.DepthMode = Enum.HighlightDepthMode.Occluded
+	h.OutlineColor = INK
+	h.OutlineTransparency = 0
+	h.FillColor = Color3.new(1, 1, 1)
+	h.FillTransparency = 1
+	h.Parent = parent
+	return h
 end
 
--- Bouwt een placeholder-troep: een vorm in de kleur van de kaart, een gekleurde ring voor het team
--- en twee grote ogen, zodat het al een beetje een brainrot-wezentje is.
+local function releaseHighlight(h: Highlight?)
+	if h then
+		highlightCount -= 1
+		h:Destroy()
+	end
+end
+
 local function createUnit(snap: BattleTypes.UnitSnapshot): UnitView?
 	local folder = visuals
 	local card = Cards.get(snap.card)
@@ -110,167 +158,248 @@ local function createUnit(snap: BattleTypes.UnitSnapshot): UnitView?
 		return nil
 	end
 
-	local model = Instance.new("Model")
-	model.Name = card.Name
-	local diameter = troop.Radius * 2 * TILE
 	local height = troop.Height * TILE
+	local diameter = troop.Radius * 2 * TILE
 	local teamColor = GameConfig.TeamColors[snap.side]
 
-	local root = newPart(model, Vector3.new(0.2, 0.2, 0.2), CFrame.new(), teamColor)
-	root.Transparency = 1
-	model.PrimaryPart = root
-
-	-- Team-ring op de grond.
-	newPart(
-		model,
-		Vector3.new(0.3, diameter + 0.8, diameter + 0.8),
-		CFrame.new(0, 0.15, 0) * CFrame.Angles(0, 0, math.rad(90)),
-		teamColor,
-		Enum.PartType.Cylinder,
-		Enum.Material.Neon
-	)
-
-	-- Lijf.
-	local frontZ: number
-	if troop.Shape == "Ball" then
-		newPart(model, Vector3.one * height, CFrame.new(0, height / 2 + 0.3, 0), card.Color, Enum.PartType.Ball)
-		frontZ = -height / 2 * 0.85
-	elseif troop.Shape == "Cylinder" then
-		newPart(
-			model,
-			Vector3.new(height, diameter, diameter),
-			CFrame.new(0, height / 2 + 0.3, 0) * CFrame.Angles(0, 0, math.rad(90)),
-			card.Color,
-			Enum.PartType.Cylinder
-		)
-		frontZ = -diameter / 2
-	else
-		newPart(model, Vector3.new(diameter, height, diameter), CFrame.new(0, height / 2 + 0.3, 0), card.Color)
-		frontZ = -diameter / 2
-	end
-
-	-- Ogen.
-	local eyeSize = math.max(0.5, diameter * 0.28)
-	for _, sideX in { -1, 1 } do
-		local eyePos = Vector3.new(sideX * eyeSize * 0.6, height * 0.68 + 0.3, frontZ)
-		newPart(model, Vector3.one * eyeSize, CFrame.new(eyePos), Color3.new(1, 1, 1), Enum.PartType.Ball)
-		newPart(
-			model,
-			Vector3.one * eyeSize * 0.5,
-			CFrame.new(eyePos + Vector3.new(0, 0, -eyeSize * 0.35)),
-			Color3.new(0.05, 0.05, 0.08),
-			Enum.PartType.Ball
-		)
-	end
-
+	local model = CharacterModels.build(snap.card, height)
 	local start = worldPosition(snap.x, snap.y)
 	local facing = if snap.side == 1 then Vector3.new(0, 0, -1) else Vector3.new(0, 0, 1)
-	-- Valt een stukje uit de lucht bij het neerzetten.
-	local dropFrom = start + Vector3.new(0, 6, 0)
-	model:PivotTo(CFrame.lookAt(dropFrom, dropFrom + facing))
+	model:PivotTo(CFrame.lookAt(start + Vector3.new(0, 10, 0), start + Vector3.new(0, 10, 0) + facing))
 	model.Parent = folder
 
-	local hpBar, hpFill = makeBar(root, math.clamp(diameter * 9, 28, 60), height + 1.5, teamColor)
+	-- Gekleurde schijf onder de troep laat zien bij welk team hij hoort.
+	local ring = Effects.newPart(
+		Vector3.new(0.2, diameter + 1, diameter + 1),
+		CFrame.new(start) * CFrame.Angles(0, 0, math.pi / 2),
+		teamColor,
+		Enum.PartType.Cylinder
+	)
+	local ringPart: Part = ring or Instance.new("Part")
+	ringPart.Transparency = 0.25
+	ringPart.Parent = folder
+
+	local root = model.PrimaryPart :: BasePart
+	local hpBar, hpFill = makeBar(folder, root, math.clamp(diameter * 9, 34, 64), 9, height + 1.6, teamColor)
 	hpBar.Enabled = false
 
 	return {
+		Id = snap.id,
+		CardId = snap.card,
+		Side = snap.side,
 		Model = model,
-		Target = start,
-		Position = dropFrom,
-		Facing = facing,
+		Ring = ringPart,
+		Highlight = newHighlight(model, model),
 		HpBar = hpBar,
 		HpFill = hpFill,
+		Target = start,
+		Position = start,
+		Facing = facing,
 		Height = height,
 		Moving = 0,
+		Hp = snap.hp,
+		SpawnTime = clock,
+		Landed = false,
+		Lunge = 0,
+		LungeDir = Vector3.zero,
+		Flash = 0,
+		Offset = math.random() * 10,
 	}
 end
 
-local function poof(position: Vector3, color: Color3, size: number)
+local function destroyUnit(view: UnitView)
+	local card = Cards.get(view.CardId)
+	local center = view.Position + Vector3.new(0, view.Height / 2, 0)
+	local color = if card then card.Color else Color3.new(1, 1, 1)
+	Effects.poof(center, Color3.new(1, 1, 1), view.Height + 3, 0.35)
+	Effects.burst(center, { color, Color3.new(1, 1, 1), GameConfig.TeamColors[view.Side] }, 10, 22, 0.7)
+	Effects.text(center + Vector3.new(0, 1, 0), "POEF!", Color3.fromRGB(255, 245, 200), 18, 0.6)
+	releaseHighlight(view.Highlight)
+	view.Model:Destroy()
+	view.Ring:Destroy()
+	view.HpBar:Destroy()
+end
+
+-- Welke troep (of toren) vuurde dit schot af? We zoeken de dichtstbijzijnde van die kant.
+local function findAttacker(side: number, x: number, y: number): (UnitView?, TowerView?)
+	for _, tower in towers do
+		local spot = tower.Spot
+		if spot.Side == side and math.abs(spot.X - x) < 0.05 and math.abs(spot.Y - y) < 0.05 then
+			return nil, tower
+		end
+	end
+	local best: UnitView? = nil
+	local bestDistance = 1.5
+	local target = worldPosition(x, y)
+	for _, view in units do
+		if view.Side == side then
+			local d = (Vector3.new(view.Target.X, 0, view.Target.Z) - Vector3.new(target.X, 0, target.Z)).Magnitude
+				/ TILE
+			if d < bestDistance then
+				best = view
+				bestDistance = d
+			end
+		end
+	end
+	return best, nil
+end
+
+local function impact(position: Vector3, color: Color3, big: boolean)
+	Effects.poof(position, Color3.new(1, 1, 1), if big then 3.2 else 2.2, 0.2)
+	Effects.burst(position, { color, Color3.new(1, 1, 1) }, if big then 6 else 4, 16, 0.45)
+end
+
+local function playHit(effect: BattleTypes.Effect)
+	local tx, ty = effect.tx, effect.ty
+	if not (tx and ty) then
+		return
+	end
+	local to = worldPosition(tx, ty, 2)
+	local teamColor = GameConfig.TeamColors[effect.side]
+	local attacker, tower = findAttacker(effect.side, effect.x, effect.y)
+	local splash = effect.splash or 0
+
+	if tower then
+		local spot = tower.Spot
+		local top = worldPosition(spot.X, spot.Y, if spot.IsKing then KING_TOWER_TOP else SIDE_TOWER_TOP)
+		if spot.IsKing then
+			Effects.projectile("brain", top, to, 0.3, teamColor, function()
+				impact(to, Color3.fromRGB(255, 140, 200), false)
+			end)
+		else
+			Effects.poof(top, Color3.fromRGB(255, 240, 200), 2.5, 0.15)
+			Effects.projectile("cannon", top, to, 0.35, teamColor, function()
+				impact(to, Color3.fromRGB(90, 85, 100), false)
+			end)
+		end
+		return
+	end
+
+	if attacker then
+		local direction = Vector3.new(to.X - attacker.Position.X, 0, to.Z - attacker.Position.Z)
+		if direction.Magnitude > 0.01 then
+			attacker.Facing = direction.Unit
+			attacker.LungeDir = direction.Unit
+		end
+		attacker.Lunge = 1
+	end
+
+	local cardId = if attacker then attacker.CardId else ""
+	local from = if attacker
+		then attacker.Position + Vector3.new(0, attacker.Height * 0.7, 0)
+		else worldPosition(effect.x, effect.y, 3)
+
+	if cardId == "LampadinaMagica" then
+		local zapColor = Color3.fromRGB(255, 235, 110)
+		Effects.zap(from, to, zapColor)
+		if splash > 0 then
+			Effects.ring(to, zapColor, splash * TILE, 0.35)
+		end
+	elseif effect.ranged then
+		local look = if cardId == "PolpoPizzaiolo" then "pizza" else "ball"
+		Effects.projectile(look, from, to, 0.3, teamColor, function()
+			if look == "pizza" then
+				Effects.burst(to, { Color3.fromRGB(250, 205, 90), Color3.fromRGB(200, 45, 40) }, 7, 18, 0.5)
+				Effects.poof(to, Color3.fromRGB(255, 230, 160), 2.6, 0.2)
+			else
+				impact(to, teamColor, false)
+			end
+			if splash > 0 then
+				Effects.ring(to, teamColor, splash * TILE, 0.35)
+			end
+		end)
+	else
+		-- Klap van dichtbij: wacht tot de "uithaal" halverwege is.
+		task.delay(0.08, function()
+			local card = Cards.get(cardId)
+			impact(to, if card then card.Color else teamColor, true)
+		end)
+	end
+end
+
+local function playSpell(effect: BattleTypes.Effect)
 	local folder = visuals
 	if not folder then
 		return
 	end
-	local part =
-		newPart(folder, Vector3.one * size * 0.4, CFrame.new(position), color, Enum.PartType.Ball, Enum.Material.Neon)
-	part.Transparency = 0.2
-	local tween = TweenService:Create(
-		part,
-		TweenInfo.new(0.35, Enum.EasingStyle.Quad),
-		{ Size = Vector3.one * size, Transparency = 1 }
+	local radius = (effect.radius or 2) * TILE
+	local delay = effect.delay or 1
+	local target = worldPosition(effect.x, effect.y)
+
+	-- Waarschuwingscirkel op de grond die oplicht tot de inslag.
+	local marker = Effects.newPart(
+		Vector3.new(0.2, radius * 2, radius * 2),
+		CFrame.new(target + Vector3.new(0, 0.15, 0)) * CFrame.Angles(0, 0, math.pi / 2),
+		Color3.fromRGB(255, 120, 50),
+		Enum.PartType.Cylinder,
+		Enum.Material.Neon
 	)
-	tween.Completed:Once(function()
-		part:Destroy()
+	if marker then
+		marker.Transparency = 0.75
+	end
+
+	-- De gehaktbal komt uit de lucht vallen, met vuurstaart.
+	local meatball = CharacterModels.build("PolpettaCometa", 6)
+	meatball.Parent = folder
+	local skyStart = target + Vector3.new(0, 55, 25)
+	local age = 0
+	local trail = 0
+	Effects.animate(function(dt)
+		age += dt
+		local t = math.min(1, age / delay)
+		local eased = t * t
+		local position = skyStart:Lerp(target, eased)
+		meatball:PivotTo(
+			CFrame.lookAt(position, position + (target - skyStart).Unit) * CFrame.Angles(math.rad(-70), 0, 0)
+		)
+		trail += dt
+		if trail > 0.04 then
+			trail = 0
+			Effects.poof(position + Vector3.new(0, 2, 2), Color3.fromRGB(255, 150, 50), 3, 0.3)
+		end
+		if marker then
+			marker.Transparency = 0.75 - 0.35 * t + math.sin(age * 25) * 0.08
+		end
+		if t >= 1 then
+			meatball:Destroy()
+			if marker then
+				marker:Destroy()
+			end
+			return true
+		end
+		return false
 	end)
-	tween:Play()
 end
 
 local function playEffect(effect: BattleTypes.Effect)
-	local folder = visuals
-	if not folder then
-		return
-	end
-	local from = worldPosition(effect.x, effect.y)
-	local tx, ty = effect.tx, effect.ty
-
-	if effect.kind == "hit" and tx and ty then
-		local to = worldPosition(tx, ty) + Vector3.new(0, 2, 0)
-		local color = GameConfig.TeamColors[effect.side]
-		if effect.ranged then
-			local start = from + Vector3.new(0, 3, 0)
-			local ball =
-				newPart(folder, Vector3.one * 1.2, CFrame.new(start), color, Enum.PartType.Ball, Enum.Material.Neon)
-			local tween =
-				TweenService:Create(ball, TweenInfo.new(0.22, Enum.EasingStyle.Linear), { CFrame = CFrame.new(to) })
-			tween.Completed:Once(function()
-				ball:Destroy()
-				local splash = effect.splash or 0
-				if splash > 0 then
-					poof(to, color, splash * 2 * TILE)
-				else
-					poof(to, Color3.new(1, 1, 1), 2)
-				end
-			end)
-			tween:Play()
-		else
-			poof(to, Color3.new(1, 1, 1), 2.5)
-		end
+	if effect.kind == "hit" then
+		playHit(effect)
 	elseif effect.kind == "spell" then
-		local radius = (effect.radius or 2) * TILE
-		local delay = effect.delay or 1
-		local target = from
-		-- Rode cirkel op de grond waar de spreuk landt.
-		local marker = newPart(
-			folder,
-			Vector3.new(0.2, radius * 2, radius * 2),
-			CFrame.new(target + Vector3.new(0, 0.2, 0)) * CFrame.Angles(0, 0, math.rad(90)),
-			Color3.fromRGB(255, 80, 60),
-			Enum.PartType.Cylinder,
-			Enum.Material.Neon
-		)
-		marker.Transparency = 0.6
-		-- De gehaktbal valt uit de lucht.
-		local meatball = newPart(
-			folder,
-			Vector3.one * 4,
-			CFrame.new(target + Vector3.new(0, 45, 15)),
-			Color3.fromRGB(140, 60, 30),
-			Enum.PartType.Ball
-		)
-		local fire = Instance.new("Fire")
-		fire.Size = 6
-		fire.Parent = meatball
-		local tween =
-			TweenService:Create(meatball, TweenInfo.new(delay, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
-				CFrame = CFrame.new(target + Vector3.new(0, 1, 0)),
-			})
-		tween.Completed:Once(function()
-			meatball:Destroy()
-			marker:Destroy()
-		end)
-		tween:Play()
+		playSpell(effect)
 	elseif effect.kind == "boom" then
 		local radius = (effect.radius or 2) * TILE
-		poof(from + Vector3.new(0, 1, 0), Color3.fromRGB(255, 140, 40), radius * 2)
+		Effects.explosion(worldPosition(effect.x, effect.y, 1), radius)
+		CameraController.shake(1.2, 0.35)
+	end
+end
+
+-- De torens zelf staan op de server; we zoeken het model op om een cartoon-rand,
+-- hit-flits en open/dichte oogjes van de koning te kunnen tonen.
+local function findTowerModel(id: string): Model?
+	local arena = Workspace:FindFirstChild(arenaName)
+	local folder = arena and arena:FindFirstChild("Towers")
+	local model = folder and folder:FindFirstChild(id)
+	if model and model:IsA("Model") then
+		return model
+	end
+	return nil
+end
+
+local function setKingAwake(model: Model, awake: boolean)
+	for _, descendant in model:GetDescendants() do
+		if descendant:IsA("BasePart") and (descendant.Name == "Lid" or descendant.Name == "LidLine") then
+			descendant.LocalTransparencyModifier = if awake then 1 else 0
+		end
 	end
 end
 
@@ -280,33 +409,77 @@ local function createTowerBars()
 		return
 	end
 	for _, spot in ArenaLayout.Towers do
-		local height = if spot.IsKing then 15 else 13
-		local anchor = newPart(
-			folder,
-			Vector3.new(0.2, 0.2, 0.2),
-			CFrame.new(ArenaLayout.toWorld(origin, spot.X, spot.Y, height)),
+		local barHeight = if spot.IsKing then 17 else 12
+		local anchor = Effects.newPart(
+			Vector3.one * 0.2,
+			CFrame.new(worldPosition(spot.X, spot.Y, barHeight)),
 			Color3.new()
-		)
+		) or Instance.new("Part")
 		anchor.Transparency = 1
-		local gui, fill = makeBar(anchor, if spot.IsKing then 110 else 90, 0, GameConfig.TeamColors[spot.Side])
-		gui.Size = UDim2.fromOffset(if spot.IsKing then 110 else 90, 16)
+		anchor.Parent = folder
+		local width = if spot.IsKing then 120 else 96
+		local gui, fill = makeBar(folder, anchor, width, 20, 0, GameConfig.TeamColors[spot.Side])
 
 		local label = Instance.new("TextLabel")
 		label.BackgroundTransparency = 1
-		label.Size = UDim2.fromScale(1, 1)
-		label.Font = Enum.Font.FredokaOne
+		label.Size = UDim2.fromScale(1, 1.2)
+		label.Position = UDim2.fromScale(0, -0.1)
+		label.Font = Enum.Font.LuckiestGuy
 		label.TextScaled = true
 		label.TextColor3 = Color3.new(1, 1, 1)
-		label.TextStrokeTransparency = 0.3
 		label.ZIndex = 3
 		label.Text = ""
+		local stroke = Instance.new("UIStroke")
+		stroke.Thickness = 2
+		stroke.Color = INK
+		stroke.Parent = label
 		label.Parent = gui
 
-		towers[spot.Id] = { Gui = gui, Fill = fill, Label = label, Anchor = anchor }
+		-- Klein schildje links van de balk: kroon voor de koning, ster voor de zijtorens.
+		local badge = Instance.new("TextLabel")
+		badge.AnchorPoint = Vector2.new(0.5, 0.5)
+		badge.Position = UDim2.new(0, 0, 0.5, 0)
+		badge.Size = UDim2.fromOffset(28, 28)
+		badge.BackgroundColor3 = GameConfig.TeamColors[spot.Side]
+		badge.Font = Enum.Font.LuckiestGuy
+		badge.TextScaled = true
+		badge.TextColor3 = Color3.new(1, 1, 1)
+		badge.Text = if spot.IsKing then "👑" else "★"
+		badge.ZIndex = 4
+		local badgeCorner = Instance.new("UICorner")
+		badgeCorner.CornerRadius = UDim.new(0.5, 0)
+		badgeCorner.Parent = badge
+		local badgeStroke = Instance.new("UIStroke")
+		badgeStroke.Thickness = 2
+		badgeStroke.Color = INK
+		badgeStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+		badgeStroke.Parent = badge
+		badge.Parent = gui
+		gui.ClipsDescendants = false
+		gui.Size = UDim2.fromOffset(width + 14, 20)
+
+		towers[spot.Id] = {
+			Spot = spot,
+			Gui = gui,
+			Fill = fill,
+			Label = label,
+			Hp = -1,
+			Alive = true,
+			Active = not spot.IsKing,
+			Highlight = nil,
+			Model = nil,
+			NextZzz = 0,
+		}
 	end
 end
 
 function BattleRenderer.clear()
+	for _, view in units do
+		releaseHighlight(view.Highlight)
+	end
+	for _, tower in towers do
+		releaseHighlight(tower.Highlight)
+	end
 	local folder = visuals
 	if folder then
 		folder:Destroy()
@@ -314,16 +487,92 @@ function BattleRenderer.clear()
 	visuals = nil
 	units = {}
 	towers = {}
+	Effects.setParent(nil, 0)
 end
 
-function BattleRenderer.start(newOrigin: Vector3)
+function BattleRenderer.start(newOrigin: Vector3, newArenaName: string)
 	BattleRenderer.clear()
 	origin = newOrigin
+	arenaName = newArenaName
 	local folder = Instance.new("Folder")
 	folder.Name = "BattleVisuals"
 	folder.Parent = Workspace
 	visuals = folder
+	Effects.setParent(folder, groundY())
 	createTowerBars()
+end
+
+local function updateTower(view: TowerView, tower: BattleTypes.TowerSnapshot)
+	local folder = visuals
+	if not folder then
+		return
+	end
+	-- Model en cartoon-rand pas toevoegen als de server het model heeft doorgestuurd.
+	if not view.Model then
+		local model = findTowerModel(tower.id)
+		if model then
+			view.Model = model
+			view.Highlight = newHighlight(model, folder)
+			if view.Spot.IsKing then
+				setKingAwake(model, tower.active)
+			end
+		end
+	end
+
+	local top = worldPosition(view.Spot.X, view.Spot.Y, if view.Spot.IsKing then KING_TOWER_TOP else SIDE_TOWER_TOP)
+	if view.Hp >= 0 and tower.hp < view.Hp and tower.alive then
+		local damage = view.Hp - tower.hp
+		Effects.text(
+			top + Vector3.new(math.random() * 2 - 1, 1, 0),
+			`-{damage}`,
+			Color3.fromRGB(255, 235, 235),
+			20,
+			0.7
+		)
+		local h = view.Highlight
+		if h then
+			h.FillTransparency = 0.45
+			task.delay(0.08, function()
+				h.FillTransparency = 1
+			end)
+		end
+	end
+	view.Hp = tower.hp
+
+	if view.Alive and not tower.alive then
+		view.Alive = false
+		view.Gui.Enabled = false
+		releaseHighlight(view.Highlight)
+		view.Highlight = nil
+		local base = worldPosition(view.Spot.X, view.Spot.Y, 4)
+		Effects.explosion(base, if view.Spot.IsKing then 9 else 7, {
+			GameConfig.TeamColors[view.Spot.Side],
+			Color3.fromRGB(214, 208, 226),
+			Color3.fromRGB(150, 142, 170),
+		})
+		Effects.text(base + Vector3.new(0, 8, 0), "BOEM!", Color3.fromRGB(255, 220, 80), 40, 1.1)
+		CameraController.shake(if view.Spot.IsKing then 3.5 else 2.5, 0.6)
+		return
+	end
+
+	if tower.alive then
+		view.Fill.Size = UDim2.fromScale(math.clamp(tower.hp / tower.maxHp, 0, 1), 1)
+		view.Label.Text = tostring(tower.hp)
+		if view.Spot.IsKing and tower.active ~= view.Active then
+			local model = view.Model
+			if model then
+				setKingAwake(model, tower.active)
+			end
+			if tower.active then
+				Effects.text(top + Vector3.new(0, 4, 0), "!", Color3.fromRGB(255, 90, 90), 46, 0.9)
+			end
+		end
+		view.Active = tower.active
+		if not tower.active and clock >= view.NextZzz then
+			view.NextZzz = clock + 1.6
+			Effects.text(top + Vector3.new(1.5, 2, 0), "z", Color3.fromRGB(200, 220, 255), 18, 1.4)
+		end
+	end
 end
 
 function BattleRenderer.apply(snapshot: BattleTypes.Snapshot)
@@ -344,6 +593,10 @@ function BattleRenderer.apply(snapshot: BattleTypes.Snapshot)
 		end
 		if view then
 			view.Target = worldPosition(snap.x, snap.y)
+			if snap.hp < view.Hp then
+				view.Flash = 1
+			end
+			view.Hp = snap.hp
 			local fraction = math.clamp(snap.hp / snap.maxHp, 0, 1)
 			view.HpFill.Size = UDim2.fromScale(fraction, 1)
 			view.HpBar.Enabled = fraction < 1
@@ -353,8 +606,7 @@ function BattleRenderer.apply(snapshot: BattleTypes.Snapshot)
 	-- Troepen die niet meer in de lijst staan zijn verslagen.
 	for id, view in units do
 		if not seen[id] then
-			poof(view.Position + Vector3.new(0, view.Height / 2, 0), Color3.new(1, 1, 1), view.Height + 2)
-			view.Model:Destroy()
+			destroyUnit(view)
 			units[id] = nil
 		end
 	end
@@ -362,12 +614,7 @@ function BattleRenderer.apply(snapshot: BattleTypes.Snapshot)
 	for _, tower in snapshot.towers do
 		local view = towers[tower.id]
 		if view then
-			if tower.alive then
-				view.Fill.Size = UDim2.fromScale(math.clamp(tower.hp / tower.maxHp, 0, 1), 1)
-				view.Label.Text = if tower.active then tostring(tower.hp) else `zzz {tower.hp}`
-			else
-				view.Gui.Enabled = false
-			end
+			updateTower(view, tower)
 		end
 	end
 
@@ -376,24 +623,67 @@ function BattleRenderer.apply(snapshot: BattleTypes.Snapshot)
 	end
 end
 
--- Elke frame: schuif de poppetjes richting hun echte plek, met een klein huppeltje.
+-- Elke frame: laat de poppetjes vallen, lopen, waggelen, uithalen en oplichten.
 RunService.RenderStepped:Connect(function(dt)
 	clock += dt
 	local alpha = 1 - math.exp(-dt * 12)
+	local ground = groundY()
 	for _, view in units do
 		local previous = view.Position
 		local nextPos = previous:Lerp(view.Target, alpha)
 		local delta = Vector3.new(view.Target.X - previous.X, 0, view.Target.Z - previous.Z)
 		if delta.Magnitude > 0.05 then
-			view.Facing = delta.Unit
+			view.Facing = view.Facing:Lerp(delta.Unit, math.min(1, dt * 10))
 			view.Moving = math.min(1, view.Moving + dt * 6)
 		else
 			view.Moving = math.max(0, view.Moving - dt * 6)
 		end
 		view.Position = nextPos
-		local hop = math.abs(math.sin(clock * 12)) * 0.6 * view.Moving
-		local drawPos = nextPos + Vector3.new(0, hop, 0)
-		view.Model:PivotTo(CFrame.lookAt(drawPos, drawPos + view.Facing))
+
+		-- Neerzetten: valt uit de lucht en stuitert even na.
+		local age = clock - view.SpawnTime
+		local drop = 0
+		if age < 0.3 then
+			local t = 1 - age / 0.3
+			drop = t * t * 10
+		elseif age < 0.5 then
+			drop = math.sin((age - 0.3) / 0.2 * math.pi) * 0.8
+		end
+		if not view.Landed and age >= 0.3 then
+			view.Landed = true
+			Effects.dust(Vector3.new(nextPos.X, ground, nextPos.Z), view.Height * 0.5 + 1)
+			Effects.ring(nextPos, GameConfig.TeamColors[view.Side], view.Height * 0.8 + 2, 0.4)
+		end
+
+		local phase = clock * 11 + view.Offset
+		local hop = math.abs(math.sin(phase)) * 0.12 * view.Height * view.Moving
+		local idle = math.sin(clock * 3 + view.Offset) * 0.04 * view.Height * (1 - view.Moving)
+		local waddle = math.sin(phase) * math.rad(9) * view.Moving
+
+		-- Uithalen bij een aanval.
+		local lungeOffset = Vector3.zero
+		if view.Lunge > 0 then
+			view.Lunge = math.max(0, view.Lunge - dt * 5)
+			lungeOffset = view.LungeDir * math.sin((1 - view.Lunge) * math.pi) * (0.3 * view.Height + 0.6)
+		end
+
+		local facing = Vector3.new(view.Facing.X, 0, view.Facing.Z)
+		if facing.Magnitude < 0.01 then
+			facing = Vector3.new(0, 0, -1)
+		end
+		local drawPos = nextPos + lungeOffset + Vector3.new(0, hop + idle + drop, 0)
+		local lean = math.rad(-8) * view.Moving
+		view.Model:PivotTo(CFrame.lookAt(drawPos, drawPos + facing.Unit) * CFrame.Angles(lean, 0, waddle))
+		view.Ring.CFrame = CFrame.new(Vector3.new(nextPos.X, ground + 0.1, nextPos.Z))
+			* CFrame.Angles(0, 0, math.pi / 2)
+
+		local h = view.Highlight
+		if h then
+			if view.Flash > 0 then
+				view.Flash = math.max(0, view.Flash - dt * 7)
+			end
+			h.FillTransparency = 1 - view.Flash * 0.8
+		end
 	end
 end)
 

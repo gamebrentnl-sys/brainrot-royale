@@ -1,6 +1,6 @@
 --!strict
 -- Kaart neerzetten: kies een kaart onderin en tik daarna op de arena.
--- Laat een groen vlak zien waar je mag neerzetten, en op pc een "spookje" onder je muis.
+-- Laat een licht vlak zien waar je mag neerzetten, en op pc een doorzichtig "spookje" van het poppetje onder je muis.
 -- De server controleert alles nog een keer; dit is alleen voor het gemak van de speler.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -11,6 +11,7 @@ local ArenaLayout = require(ReplicatedStorage.Shared.ArenaLayout)
 local BattleTypes = require(ReplicatedStorage.Shared.BattleTypes)
 local Cards = require(ReplicatedStorage.Shared.Cards)
 local BattleUI = require(script.Parent.BattleUI)
+local CharacterModels = require(script.Parent.CharacterModels)
 
 local TILE = ArenaLayout.TileSize
 local PLAYER_SIDE = 1
@@ -22,6 +23,7 @@ local destroyed: { [string]: boolean } = {}
 local phase = ""
 local zoneFolder: Folder? = nil
 local ghost: Part? = nil
+local ghostModel: Model? = nil
 local onPlay: ((number, number, number) -> ())? = nil
 
 local function screenToTile(position: Vector3): (number?, number?)
@@ -59,14 +61,27 @@ local function clearZone()
 		folder:Destroy()
 	end
 	zoneFolder = nil
-	local g = ghost
-	if g then
-		g:Destroy()
-	end
 	ghost = nil
+	ghostModel = nil
 end
 
--- Groene vlakken waar je mag neerzetten.
+local function plainPart(parent: Instance, size: Vector3, cframe: CFrame, color: Color3, transparency: number): Part
+	local part = Instance.new("Part")
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.CastShadow = false
+	part.Material = Enum.Material.Neon
+	part.Color = color
+	part.Transparency = transparency
+	part.Size = size
+	part.CFrame = cframe
+	part.Parent = parent
+	return part
+end
+
+-- Lichte vlakken (met een rand) waar je mag neerzetten.
 local function showZone(cardId: string)
 	clearZone()
 	local o = origin
@@ -80,35 +95,55 @@ local function showZone(cardId: string)
 	zoneFolder = folder
 
 	if card.Troop then
+		local white = Color3.fromRGB(255, 255, 255)
 		for _, rect in ArenaLayout.deployRects(PLAYER_SIDE, destroyed) do
-			local part = Instance.new("Part")
-			part.Anchored = true
-			part.CanCollide = false
-			part.CanQuery = false
-			part.CanTouch = false
-			part.Material = Enum.Material.Neon
-			part.Color = Color3.fromRGB(120, 255, 140)
-			part.Transparency = 0.8
-			part.Size = Vector3.new((rect.MaxX - rect.MinX) * TILE, 0.2, (rect.MaxY - rect.MinY) * TILE)
-			part.CFrame =
-				CFrame.new(ArenaLayout.toWorld(o, (rect.MinX + rect.MaxX) / 2, (rect.MinY + rect.MaxY) / 2, 0.15))
-			part.Parent = folder
+			local sizeX = (rect.MaxX - rect.MinX) * TILE
+			local sizeZ = (rect.MaxY - rect.MinY) * TILE
+			local center = ArenaLayout.toWorld(o, (rect.MinX + rect.MaxX) / 2, (rect.MinY + rect.MaxY) / 2, 0.15)
+			plainPart(folder, Vector3.new(sizeX, 0.1, sizeZ), CFrame.new(center), white, 0.85)
+			-- Randjes.
+			for _, sideZ in { -1, 1 } do
+				plainPart(
+					folder,
+					Vector3.new(sizeX, 0.15, 0.3),
+					CFrame.new(center + Vector3.new(0, 0, sideZ * sizeZ / 2)),
+					white,
+					0.35
+				)
+			end
+			for _, sideX in { -1, 1 } do
+				plainPart(
+					folder,
+					Vector3.new(0.3, 0.15, sizeZ),
+					CFrame.new(center + Vector3.new(sideX * sizeX / 2, 0, 0)),
+					white,
+					0.35
+				)
+			end
 		end
 	end
 
-	-- Spookje dat laat zien waar de kaart komt.
+	-- Cirkel op de grond die laat zien waar de kaart komt (bij een spreuk: hoe groot de inslag is).
 	local radius = if card.Spell then card.Spell.Radius elseif card.Troop then card.Troop.Radius + 0.3 else 1
-	local g = Instance.new("Part")
-	g.Anchored = true
-	g.CanCollide = false
-	g.CanQuery = false
-	g.CanTouch = false
+	local g = plainPart(
+		folder,
+		Vector3.new(0.3, radius * 2 * TILE, radius * 2 * TILE),
+		CFrame.new(),
+		Color3.fromRGB(255, 255, 255),
+		1
+	)
 	g.Shape = Enum.PartType.Cylinder
-	g.Material = Enum.Material.Neon
-	g.Size = Vector3.new(0.3, radius * 2 * TILE, radius * 2 * TILE)
-	g.Transparency = 1
-	g.Parent = folder
 	ghost = g
+
+	-- Doorzichtig poppetje boven de cirkel.
+	local troop = card.Troop
+	if troop then
+		local model = CharacterModels.build(cardId, troop.Height * TILE)
+		CharacterModels.setTransparency(model, 0.5)
+		model:PivotTo(CFrame.new(0, -1000, 0))
+		model.Parent = folder
+		ghostModel = model
+	end
 end
 
 local function moveGhost(position: Vector3)
@@ -117,14 +152,24 @@ local function moveGhost(position: Vector3)
 	if not (g and o and cardId) then
 		return
 	end
+	local model = ghostModel
 	local x, y = screenToTile(position)
 	if not (x and y) or not ArenaLayout.isInBounds(x, y) then
 		g.Transparency = 1
+		if model then
+			model:PivotTo(CFrame.new(0, -1000, 0))
+		end
 		return
 	end
+	local valid = isValid(cardId, x, y)
 	g.Transparency = 0.45
-	g.Color = if isValid(cardId, x, y) then Color3.fromRGB(255, 255, 255) else Color3.fromRGB(255, 70, 70)
-	g.CFrame = CFrame.new(ArenaLayout.toWorld(o, x, y, 0.3)) * CFrame.Angles(0, 0, math.rad(90))
+	g.Color = if valid then Color3.fromRGB(255, 255, 255) else Color3.fromRGB(255, 70, 70)
+	local spot = ArenaLayout.toWorld(o, x, y, 0.3)
+	g.CFrame = CFrame.new(spot) * CFrame.Angles(0, 0, math.rad(90))
+	if model then
+		local facing = Vector3.new(0, 0, -1)
+		model:PivotTo(if valid then CFrame.lookAt(spot, spot + facing) else CFrame.new(0, -1000, 0))
+	end
 end
 
 local function tryPlace(position: Vector3)
