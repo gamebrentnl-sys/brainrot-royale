@@ -216,7 +216,7 @@ end
 -- Vervangt de getekende stijl van een vlak door een plaatje uit de sprite-sheet (als die er is).
 -- Haalt rand, verloop en bevel weg en legt het plaatje onderop. Geeft nil terug zonder sprite-sheet.
 function UIKit.skin(frame: GuiObject, piece: string, color: Color3?, sliceScale: number?): ImageLabel?
-	if not UIAssets.enabled() then
+	if not UIAssets.has(piece) then
 		return nil
 	end
 	for _, child in frame:GetChildren() do
@@ -257,6 +257,17 @@ function UIKit.plate(
 		image.ImageTransparency = transparency or 0
 	end
 	return f
+end
+
+-- Donker doorschijnend HUD-vlakje (klok, namen): zwart op 55% met een dun licht lijntje bovenin.
+-- Met het tweede plaatje wordt het een getekend vlakje met zachte hoeken.
+function UIKit.hudBox(parent: Instance, name: string, size: UDim2, position: UDim2): Frame
+	local box = UIKit.frame(parent, name, size, position, Color3.new(0, 0, 0))
+	box.BackgroundTransparency = 0.45
+	UIKit.corner(box, 6)
+	UIKit.stroke(box, 1, Color3.new(1, 1, 1), 0.82)
+	UIKit.skin(box, "hud", nil, 0.5)
+	return box
 end
 
 -- Getekend torentje (blok met drie kanteeltjes), wit met donkere rand.
