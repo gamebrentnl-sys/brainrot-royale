@@ -72,6 +72,10 @@ type TowerView = {
 
 local BattleRenderer = {}
 
+-- Vuurt als een toren valt: (kant van de toren, plek in de wereld). De UI laat dan een kroon wegvliegen.
+local towerFallen = Instance.new("BindableEvent")
+BattleRenderer.TowerFallen = towerFallen.Event
+
 local origin = Vector3.zero
 local arena: Folder? = nil
 local visuals: Folder? = nil
@@ -665,6 +669,7 @@ local function updateTower(view: TowerView, tower: BattleTypes.TowerSnapshot)
 			Color3.fromRGB(150, 142, 170),
 		})
 		Effects.text(base + Vector3.new(0, 8, 0), "BOEM!", Color3.fromRGB(255, 220, 80), 40, 1.1)
+		towerFallen:Fire(view.Spot.Side, base + Vector3.new(0, 6, 0))
 		CameraController.shake(if view.Spot.IsKing then 3.5 else 2.5, 0.6)
 		local a = arena
 		if a then

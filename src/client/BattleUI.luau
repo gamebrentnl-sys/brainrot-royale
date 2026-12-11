@@ -842,16 +842,78 @@ end
 
 local function setCrowns(side: number, count: number)
 	for _, counter in crownCounters[side] do
+		-- De pop-animatie komt van de kroon die erheen vliegt (flyCrown).
 		counter.Label.Text = tostring(count)
-		if count > shownCrowns[side] then
-			UIKit.pop(counter.Icon, 1.8, 0.4)
-			UIKit.pop(counter.Label, 1.6, 0.4)
-		end
 	end
 	shownCrowns[side] = count
 end
 
+-- Kroon vliegt van een gevallen toren (plek in de wereld) naar de kronenteller van `side`.
+function BattleUI.flyCrown(worldPosition: Vector3, side: number)
+	local root, camera = gui, workspace.CurrentCamera
+	local counter = crownCounters[side][1]
+	if not (root and camera and counter) then
+		return
+	end
+	local point, onScreen = camera:WorldToViewportPoint(worldPosition)
+	local start = if onScreen then Vector2.new(point.X, point.Y) else root.AbsoluteSize / 2
+	local target = counter.Icon.AbsolutePosition + counter.Icon.AbsoluteSize / 2
+	local crown = UIKit.crown(root, UDim2.fromOffset(56, 56), UDim2.fromOffset(start.X, start.Y))
+	crown.AnchorPoint = Vector2.new(0.5, 0.5)
+	crown.ZIndex = 18
+	UIKit.setCrown(crown, true)
+	UIKit.pop(crown, 0.2, 0.35)
+	task.delay(0.45, function()
+		UIKit.tween(crown, 0.5, {
+			Position = UDim2.fromOffset(target.X, target.Y),
+			Size = UDim2.fromOffset(18, 18),
+		}, Enum.EasingStyle.Quad, Enum.EasingDirection.In).Completed
+			:Once(function()
+				crown:Destroy()
+				UIKit.pop(counter.Icon, 2, 0.4)
+				UIKit.pop(counter.Label, 1.8, 0.4)
+			end)
+	end)
+end
+
+-- Kleine "-3" die bij de Aura-steen omhoog zweeft als je Aura uitgeeft.
+local function spendPopup(amount: number)
+	local orb = auraOrb
+	if not orb then
+		return
+	end
+	local row = orb.Parent :: Instance
+	local l =
+		UIKit.text(row, `-{amount}`, UDim2.fromOffset(40, 20), orb.Position + UDim2.fromOffset(0, -26), F.Title, 1.5)
+	l.AnchorPoint = Vector2.new(0.5, 0.5)
+	l.ZIndex = 9
+	l.TextColor3 = C.AuraLight
+	UIKit.textSize(l, 18)
+	UIKit.tween(l, 0.7, { Position = orb.Position + UDim2.fromOffset(0, -56), TextTransparency = 1 })
+	task.delay(0.75, function()
+		l:Destroy()
+	end)
+end
+
+-- Nieuwe kaart in de hand: schuift vanuit het "volgende"-vakje naar zijn plek.
+local function slideIn(card: CardView)
+	local preview = nextCard
+	if not preview then
+		UIKit.pop(card.Button, 0.3, 0.35)
+		return
+	end
+	local delta = preview.Holder.AbsolutePosition - card.Holder.AbsolutePosition
+	card.Holder.Position = UDim2.fromOffset(delta.X, delta.Y)
+	UIKit.scale(card.Holder).Scale = 0.6
+	UIKit.tween(card.Holder, 0.25, { Position = UDim2.fromScale(0, 0) }, Enum.EasingStyle.Back)
+	UIKit.tween(UIKit.scale(card.Holder), 0.25, { Scale = 1 }, Enum.EasingStyle.Back)
+end
+
 function BattleUI.update(snapshot: BattleTypes.Snapshot)
+	local before = BattleUI.currentAura()
+	if lastAuraTime > 0 and snapshot.phase ~= "countdown" and snapshot.aura < before - 0.9 then
+		spendPopup(math.floor(before - snapshot.aura + 0.5))
+	end
 	lastAura = snapshot.aura
 	lastAuraRate = snapshot.auraRate
 	lastAuraTime = os.clock()
@@ -866,7 +928,7 @@ function BattleUI.update(snapshot: BattleTypes.Snapshot)
 				setSelected(nil)
 			end
 			if not wasEmpty then
-				UIKit.pop(card.Button, 0.3, 0.35)
+				slideIn(card)
 			end
 		end
 	end
@@ -885,6 +947,14 @@ function BattleUI.update(snapshot: BattleTypes.Snapshot)
 		timer.TextColor3 = if urgent then Color3.fromRGB(255, 110, 110) else C.White
 		if urgent and second ~= lastSecond and snapshot.timeLeft <= 10 then
 			UIKit.pop(timer, 1.35, 0.3)
+		end
+	end
+	-- Laatste tien seconden: groot aftellen midden in beeld, half doorzichtig zodat je het veld blijft zien.
+	if urgent and second ~= lastSecond and snapshot.timeLeft <= 10 and second > 0 then
+		banner(tostring(second), Color3.fromRGB(255, 120, 120), 0.7)
+		local big = bigLabel
+		if big then
+			big.TextTransparency = 0.35
 		end
 	end
 	lastSecond = second

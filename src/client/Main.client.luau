@@ -38,6 +38,11 @@ BattleUI.init(playerGui, function()
 	remotes.RequestBattle:FireServer()
 end)
 
+-- Valt er een toren, dan vliegt er een kroon naar de teller van de andere kant.
+BattleRenderer.TowerFallen:Connect(function(side: number, position: Vector3)
+	BattleUI.flyCrown(position, if side == 1 then 2 else 1)
+end)
+
 Placement.init(function(handIndex, x, y)
 	remotes.PlayCard:FireServer(handIndex, x, y)
 end)
