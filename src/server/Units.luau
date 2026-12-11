@@ -5,6 +5,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Cards = require(ReplicatedStorage.Shared.Cards)
+local Progression = require(ReplicatedStorage.Shared.Progression)
 local ServerTypes = require(script.Parent.ServerTypes)
 
 type Entity = ServerTypes.Entity
@@ -47,6 +48,7 @@ function Units.newEntity(battle: Battle): Entity
 		Cooldown = 0,
 		Target = nil,
 		Locked = false,
+		Power = 1,
 
 		Troop = nil,
 		Flying = false,
@@ -65,6 +67,15 @@ function Units.newEntity(battle: Battle): Entity
 	}
 end
 
+-- Hoe sterk een kaart van deze kant is door zijn level (1 = level 1, elk level +10%).
+function Units.powerFor(battle: Battle, side: number, cardId: string): number
+	local state = battle.Sides[side]
+	if not state then
+		return 1
+	end
+	return Progression.power(state.Levels[cardId] or state.BaseLevel)
+end
+
 -- Zet de troepen van een kaart neer rond (x, y). Geeft de nieuwe troepen terug.
 function Units.spawnTroop(
 	battle: Battle,
@@ -81,6 +92,7 @@ function Units.spawnTroop(
 		return {}
 	end
 	local count = countOverride or troop.Count
+	local power = Units.powerFor(battle, side, cardId)
 	local spawned = {}
 	for i = 1, count do
 		local unit = Units.newEntity(battle)
@@ -97,9 +109,10 @@ function Units.spawnTroop(
 			unit.Y = y
 		end
 		unit.Radius = troop.Radius
-		unit.Hp = troop.Hp
-		unit.MaxHp = troop.Hp
-		unit.Damage = troop.Damage
+		unit.Power = power
+		unit.Hp = math.floor(troop.Hp * power + 0.5)
+		unit.MaxHp = unit.Hp
+		unit.Damage = troop.Damage * power
 		unit.HitSpeed = troop.HitSpeed
 		unit.Range = troop.Range
 		unit.Sight = troop.Sight

@@ -119,20 +119,37 @@ Vanaf nu open je deze place via Studio (bij **My Games**) en niet meer als nieuw
 
 Belangrijk: verander code alleen in VS Code, niet in Studio. Bij scripts die Rojo beheert, overschrijft Rojo je Studio-wijzigingen.
 
-## Fase 1: gevecht tegen de bot
+## Het gevecht tegen de bot
 
-Druk in Studio op **Play** (met Rojo verbonden). Je ziet van bovenaf een arena met gras, een rivier en twee bruggen. Jij bent **blauw** (onder), de bot is **rood** (boven). Na het aftellen (3, 2, 1, Vechten!) begint het gevecht.
+Druk in Studio op **Play** (met Rojo verbonden) en klik in de lobby op **GEVECHT!**. Je ziet van bovenaf een arena met gras, een rivier en twee bruggen. Jij bent **blauw** (onder), de bot is **rood** (boven). Na het aftellen (3, 2, 1, Vechten!) begint het gevecht.
 
 - **Kaart spelen:** tik of klik onderin op een kaart. Er verschijnt een groen vlak: daar mag je neerzetten. Tik of klik daarna op de arena. Op pc kun je ook de toetsen **1** tot **4** gebruiken en **Esc** om te annuleren.
 - **Aura:** de paarse balk onderin. Elke kaart kost Aura (het paarse rondje op de kaart). Je hebt er maximaal 10. In de laatste minuut laadt Aura twee keer zo snel.
 - **Winnen:** sloop de torens van de bot. Elke toren is een kroon. Val je de koningstoren (in het midden, met het gouden kroontje), dan win je meteen. Na 3 minuten wint wie de meeste kronen heeft; is het gelijk, dan volgt 1 minuut overtime.
-- **Opnieuw:** na afloop klik je op **Opnieuw spelen**.
+- **Na afloop:** je ziet je trofeeën, goud en kist. Klik op **OK** om terug te gaan naar de lobby.
 
 De poppetjes, torens en de arena zijn gebouwd uit simpele Roblox-vormen (bollen, cilinders, blokken) in een vrolijke cartoon-stijl. Later kunnen we ze vervangen door echte 3D-modellen.
 
+## De lobby: trofeeën, arena's, kisten en je deck
+
+Je begint in de **lobby**. Onderin staan drie tabbladen: **Kaarten**, **Gevecht** en **Ranglijst**.
+
+- **Gevecht:** je trofeeën, je arena (tik erop voor alle arena's en hun kaarten), de grote **GEVECHT!**-knop, links de gratis kist (elke 4 uur), rechts de kroonkist (verzamel 10 kronen) en onderin je 4 kistplekken.
+- **Trofeeën:** winnen = +30, verliezen = -20. Je zakt nooit terug onder het begin van een arena die je al gehaald hebt. Nieuwe arena's: 300, 600, 1000, 1400 en 1800 trofeeën. Kom je in een nieuwe arena, dan krijg je meteen één van elke nieuwe kaart.
+- **Kisten:** elke overwinning geeft een kist uit een vaste, zichtbare volgorde (geen verborgen kansen). Tik op een kist om hem te laten openen (er kan er één tegelijk aftellen), of open hem meteen met gems. Kisten geven kaarten en goud; kisten uit hogere arena's geven meer.
+- **Kaarten:** je deck van 8 bovenaan, daaronder je collectie. Tik op een kaart voor info. **Gebruik** zet hem in je deck (tik daarna op de kaart die eruit moet), **Upgrade** maakt hem een level sterker voor kaarten + goud (elk level +10% levens en schade). Upgraden geeft ook ervaring voor je koningslevel; dat maakt je torens sterker.
+- **Ranglijst:** de beste spelers op trofeeën.
+- **De bot** speelt met kaarten uit jouw arena, op jouw gemiddelde level.
+
+**In Studio gaan alle wachttijden 60 keer sneller** (een kist van 3 uur duurt 3 minuten), zodat je alles kunt testen. Op Roblox zelf gelden de echte tijden. De getallen (trofeeën, kisten, levels, goud) staan in `src/shared/Progression.luau`.
+
+**Voortgang opslaan:** dat gebeurt automatisch met ProfileStore (`src/server/PlayerData.luau`). In Studio onthoudt hij je voortgang alleen als je **Game Settings > Security > Enable Studio Access to API Services** aanzet; anders begin je na elke Stop opnieuw (handig om te testen).
+
 ### Nieuwe kaarten testen
 
-Er is nog geen kaartencollectie. Welke 8 kaarten jij krijgt, staat in `PlayerDeck` in `src/shared/GameConfig.luau`; het deck van de bot staat eronder in `BotDeck`. Zet er de Id's van kaarten uit `src/shared/Cards.luau` in. Alle 32 kaarten zitten er nu in. Jij speelt met 8 kaarten uit arena 2 en 3 (zoals Forkaroni, Staplerone, Fiammo en Valigio), de bot met 8 kaarten uit arena 4 t/m 6 (zoals Donutino, Mozzaloon, Armadio Armato en Sir Carrello). Zo zie je in één gevecht 16 nieuwe kaarten. Wil je de andere zien? Ruil dan Id's in de twee lijstjes.
+Wil je in Studio een kaart testen die je nog niet hebt? Zet in `src/shared/GameConfig.luau` **TestDeckInStudio** op `true` en zet 8 kaart-Id's in `PlayerDeck`. Dan speel je in Studio met dat deck in plaats van je eigen deck. Het deck van de bot komt uit je arena; `BotDeck` wordt alleen gebruikt als er te weinig kaarten zijn.
+
+Alle 32 kaarten zitten nu in het spel; je vindt ze in kisten en via nieuwe arena's.
 
 - **Gebouwen die troepen maken** (Staplerone, Strega Pasta) en **spreuken die troepen oproepen** (Valigio) zetten extra poppetjes op het veld.
 - **Granita** bevriest alles, ook torens. **Zappa Zappa** verdooft heel even.
@@ -146,7 +163,9 @@ Er is nog geen kaartencollectie. Welke 8 kaarten jij krijgt, staat in `PlayerDec
 | Wat | Bestand |
 | --- | --- |
 | Levens, schade, snelheid en kosten van kaarten | `src/shared/Cards.luau` |
-| Speeltijd, Aura-snelheid, torens en je deck | `src/shared/GameConfig.luau` |
+| Speeltijd, Aura-snelheid, torens en het startdeck | `src/shared/GameConfig.luau` |
+| Trofeeën, arena's, kisten, kaartlevels en goud | `src/shared/Progression.luau` |
+| De lobby (tabbladen, kisten, deck, ranglijst) | `src/client/LobbyUI.luau`, `DeckPage.luau`, `ChestReveal.luau`, `LobbyArt.luau` |
 | Hoe de poppetjes eruitzien | `src/client/CharacterModels.luau` (nieuwe kaarten: `src/client/CardDesigns.luau`) |
 | De eigen gimmick ("twist") van een kaart | `src/server/Twists.luau` |
 | Kleuren, lettertypes en knoppen van het scherm | `src/client/UIKit.luau` |

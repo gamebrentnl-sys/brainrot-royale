@@ -18,6 +18,18 @@ local names: { [string]: string } = {
 	BattleState = "BattleState",
 	-- server -> client: begin en einde van een gevecht
 	BattleEvent = "BattleEvent",
+
+	-- Lobby
+	-- client -> server: (actie, argument1, argument2), bijv. ("Upgrade", "Sokkolino")
+	LobbyAction = "LobbyAction",
+	-- server -> client: (profiel, servertijd) na elke wijziging
+	ProfileData = "ProfileData",
+	-- server -> client: (beloning) als er een kist opengaat
+	ChestOpened = "ChestOpened",
+	-- server -> client: (tekst) korte melding, bijv. "Te weinig goud"
+	Notice = "Notice",
+	-- server -> client: ({ { Name, Trophies, UserId } }) de ranglijst
+	LeaderboardData = "LeaderboardData",
 }
 Net.Names = names
 

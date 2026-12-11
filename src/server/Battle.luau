@@ -9,6 +9,7 @@ local ArenaLayout = require(ReplicatedStorage.Shared.ArenaLayout)
 local BattleTypes = require(ReplicatedStorage.Shared.BattleTypes)
 local Cards = require(ReplicatedStorage.Shared.Cards)
 local GameConfig = require(ReplicatedStorage.Shared.GameConfig)
+local Progression = require(ReplicatedStorage.Shared.Progression)
 local Combat = require(script.Parent.Combat)
 local ServerTypes = require(script.Parent.ServerTypes)
 local Units = require(script.Parent.Units)
@@ -16,6 +17,7 @@ local Units = require(script.Parent.Units)
 type Battle = ServerTypes.Battle
 type Entity = ServerTypes.Entity
 type SideState = ServerTypes.SideState
+type SideSetup = ServerTypes.SideSetup
 
 local Config = GameConfig.Battle
 
@@ -30,8 +32,8 @@ local function shuffled(list: { string }): { string }
 	return copy
 end
 
-local function newSide(side: number, player: Player?, deckList: { string }): SideState
-	local deck = shuffled(deckList)
+local function newSide(side: number, player: Player?, setup: SideSetup): SideState
+	local deck = shuffled(setup.Deck)
 	local hand = {}
 	for i = 1, Config.HandSize do
 		hand[i] = deck[i]
@@ -48,10 +50,22 @@ local function newSide(side: number, player: Player?, deckList: { string }): Sid
 		Hand = hand,
 		Queue = queue,
 		Crowns = 0,
+		Levels = setup.Levels,
+		BaseLevel = setup.BaseLevel,
 	}
 end
 
-function Battle.new(player: Player, origin: Vector3, arenaName: string): Battle
+-- Zonder setups spelen beide kanten met de decks uit GameConfig op level 1 (handig om te testen).
+function Battle.new(
+	player: Player,
+	origin: Vector3,
+	arenaName: string,
+	playerSetup: SideSetup?,
+	botSetup: SideSetup?
+): Battle
+	local mine: SideSetup = playerSetup or { Deck = GameConfig.PlayerDeck, Levels = {}, BaseLevel = 1, TowerLevel = 1 }
+	local theirs: SideSetup = botSetup or { Deck = GameConfig.BotDeck, Levels = {}, BaseLevel = 1, TowerLevel = 1 }
+	local towerLevels = { mine.TowerLevel, theirs.TowerLevel }
 	local battle: Battle = {
 		Origin = origin,
 		ArenaName = arenaName,
@@ -61,7 +75,7 @@ function Battle.new(player: Player, origin: Vector3, arenaName: string): Battle
 		Entities = {},
 		NextId = 0,
 		Clock = 0,
-		Sides = { newSide(1, player, GameConfig.PlayerDeck), newSide(2, nil, GameConfig.BotDeck) },
+		Sides = { newSide(1, player, mine), newSide(2, nil, theirs) },
 		Effects = {},
 		PendingSpells = {},
 		Zones = {},
@@ -81,9 +95,12 @@ function Battle.new(player: Player, origin: Vector3, arenaName: string): Battle
 		tower.X = spot.X
 		tower.Y = spot.Y
 		tower.Radius = stats.Radius
-		tower.Hp = stats.Hp
-		tower.MaxHp = stats.Hp
-		tower.Damage = stats.Damage
+		-- Torens worden sterker met het koningslevel van hun kant.
+		local power = Progression.power(towerLevels[spot.Side] or 1)
+		tower.Power = power
+		tower.Hp = math.floor(stats.Hp * power)
+		tower.MaxHp = tower.Hp
+		tower.Damage = stats.Damage * power
 		tower.HitSpeed = stats.HitSpeed
 		tower.Range = stats.Range
 		tower.Ranged = true
@@ -171,7 +188,7 @@ end
 local function landSpell(battle: Battle, pending: ServerTypes.PendingSpell)
 	local spell = pending.Spell
 	for _, e in Units.enemiesInRadius(battle, pending.Side, pending.X, pending.Y, spell.Radius, true) do
-		local damage = spell.Damage
+		local damage = spell.Damage * Units.powerFor(battle, pending.Side, pending.CardId)
 		if e.IsTower then
 			damage *= spell.TowerDamageMultiplier
 		end

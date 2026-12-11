@@ -639,9 +639,10 @@ local function buildOverlays(root: ScreenGui, column: Frame, onRematch: () -> ()
 	local score = UIKit.text(frame, "", UDim2.fromScale(0.8, 0.05), UDim2.fromScale(0.5, 0.47), F.Body, 2)
 	score.AnchorPoint = Vector2.new(0.5, 0.5)
 
-	local button = UIKit.button(frame, "OPNIEUW", C.Green, C.GreenDark)
+	-- Terug naar de lobby (daar zie je je nieuwe trofeeën en kist).
+	local button = UIKit.button(frame, "OK", C.Green, C.GreenDark)
 	button.AnchorPoint = Vector2.new(0.5, 0.5)
-	button.Position = UDim2.fromScale(0.5, 0.6)
+	button.Position = UDim2.fromScale(0.5, 0.82)
 	button.Size = UDim2.fromScale(0.5, 0.09)
 	UIKit.aspect(button, 3.4)
 	button.Activated:Connect(function()

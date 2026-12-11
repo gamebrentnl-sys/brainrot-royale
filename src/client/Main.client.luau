@@ -1,7 +1,7 @@
 --!strict
 -- Startpunt van de client (de speler). Staat in Studio onder
 -- StarterPlayer > StarterPlayerScripts > Client > Main.
--- Fase 1: koppelt camera, scherm, invoer en de weergave van het gevecht aan elkaar.
+-- Koppelt de lobby, camera, scherm, invoer en de weergave van het gevecht aan elkaar.
 
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
@@ -15,7 +15,10 @@ local BattleAudio = require(script.Parent.BattleAudio)
 local BattleRenderer = require(script.Parent.BattleRenderer)
 local BattleUI = require(script.Parent.BattleUI)
 local CameraController = require(script.Parent.CameraController)
+local LobbyUI = require(script.Parent.LobbyUI)
 local Placement = require(script.Parent.Placement)
+local ProfileClient = require(script.Parent.ProfileClient)
+local ResultRewards = require(script.Parent.ResultRewards)
 local SceneLighting = require(script.Parent.SceneLighting)
 local UIAssets = require(script.Parent.UIAssets)
 
@@ -35,15 +38,63 @@ UIAssets.preload()
 
 local remotes = Net.setup()
 
-BattleUI.init(playerGui, function()
+ProfileClient.init(remotes)
+
+local lastRewards: BattleTypes.BattleRewards? = nil
+local lobbyOk = false
+
+-- Terug naar de lobby: gevecht opruimen, camera los, lobby aan.
+local function backToLobby()
+	BattleUI.clearSelection()
+	BattleRenderer.clear()
+	CameraController.release()
+	local battleGui = BattleUI.getGui()
+	if battleGui then
+		battleGui.Enabled = false
+	end
+	remotes.LobbyAction:FireServer("Home")
+	if lobbyOk then
+		LobbyUI.show(lastRewards)
+	else
+		remotes.RequestBattle:FireServer()
+	end
+	lastRewards = nil
+end
+
+BattleUI.init(playerGui, backToLobby)
+-- Gaat er iets mis met de lobby, dan kun je in elk geval nog gevechten spelen (zie de Output).
+local lobbyError
+lobbyOk, lobbyError = pcall(LobbyUI.init, playerGui, function()
 	remotes.RequestBattle:FireServer()
 end)
+if not lobbyOk then
+	warn("[Lobby] Kon de lobby niet bouwen, je gaat meteen naar een gevecht:", lobbyError)
+end
 BattleAudio.init(playerGui)
 BattleUI.SelectionChanged:Connect(BattleAudio.cardSelected)
 
 -- Valt er een toren, dan vliegt er een kroon naar de teller van de andere kant.
 BattleRenderer.TowerFallen:Connect(function(side: number, position: Vector3)
 	BattleUI.flyCrown(position, if side == 1 then 2 else 1)
+end)
+
+do
+	local battleGui = BattleUI.getGui()
+	if battleGui then
+		battleGui.Enabled = false
+	end
+end
+
+remotes.ChestOpened.OnClientEvent:Connect(function(reward: BattleTypes.ChestReward)
+	LobbyUI.playChest(reward)
+end)
+remotes.Notice.OnClientEvent:Connect(function(text: string)
+	if typeof(text) == "string" then
+		LobbyUI.toast(text)
+	end
+end)
+remotes.LeaderboardData.OnClientEvent:Connect(function(entries)
+	LobbyUI.setLeaderboard(entries)
 end)
 
 Placement.init(function(handIndex, x, y)
@@ -56,6 +107,13 @@ remotes.BattleEvent.OnClientEvent:Connect(function(event: BattleTypes.BattleEven
 		if typeof(origin) ~= "Vector3" then
 			return
 		end
+		if lobbyOk then
+			LobbyUI.hide()
+		end
+		local battleGui = BattleUI.getGui()
+		if battleGui then
+			battleGui.Enabled = true
+		end
 		BattleRenderer.start(origin)
 		BattleAudio.start()
 		Placement.start(origin)
@@ -64,6 +122,8 @@ remotes.BattleEvent.OnClientEvent:Connect(function(event: BattleTypes.BattleEven
 	elseif event.kind == "end" then
 		BattleUI.showResult(event.result or "draw", event.crowns or { 0, 0 })
 		BattleAudio.showResult(event.result or "draw")
+		lastRewards = event.rewards
+		ResultRewards.show(BattleUI.getGui(), event.rewards)
 	end
 end)
 
@@ -74,7 +134,11 @@ remotes.BattleState.OnClientEvent:Connect(function(snapshot: BattleTypes.Snapsho
 	Placement.apply(snapshot)
 end)
 
--- Vraag de server om een gevecht te starten.
-remotes.RequestBattle:FireServer()
+-- Je begint in de lobby.
+if lobbyOk then
+	LobbyUI.show(nil)
+else
+	remotes.RequestBattle:FireServer()
+end
 
 print(`[{GameConfig.GameName}] Client gestart voor {player.Name}.`)

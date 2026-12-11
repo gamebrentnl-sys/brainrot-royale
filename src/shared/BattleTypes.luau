@@ -57,6 +57,26 @@ export type BattleEvent = {
 	arenaName: string?,
 	result: string?, -- "win", "lose" of "draw"
 	crowns: { number }?,
+	rewards: BattleRewards?, -- alleen bij "end"
+}
+
+-- Wat je na een gevecht krijgt (voor het eindscherm).
+export type BattleRewards = {
+	trophyChange: number, -- +30, -20 of 0
+	trophies: number, -- nieuwe stand
+	gold: number,
+	chest: string, -- soort kist die je kreeg, "" = geen
+	chestsFull: boolean, -- gewonnen, maar alle kistplekken waren vol
+	newArena: number, -- index van de nieuwe arena, 0 = geen
+	newCards: { string }, -- kaarten die je met de nieuwe arena vrijspeelt
+}
+
+-- Inhoud van een geopende kist.
+export type ChestReward = {
+	chest: string,
+	gold: number,
+	gems: number,
+	cards: { { id: string, count: number } },
 }
 
 return {}
