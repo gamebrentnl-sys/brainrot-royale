@@ -11,6 +11,7 @@ local Cards = require(ReplicatedStorage.Shared.Cards)
 local GameConfig = require(ReplicatedStorage.Shared.GameConfig)
 local Combat = require(script.Parent.Combat)
 local ServerTypes = require(script.Parent.ServerTypes)
+local Units = require(script.Parent.Units)
 
 type Battle = ServerTypes.Battle
 type Entity = ServerTypes.Entity
@@ -29,8 +30,8 @@ local function shuffled(list: { string }): { string }
 	return copy
 end
 
-local function newSide(side: number, player: Player?): SideState
-	local deck = shuffled(GameConfig.StarterDeck)
+local function newSide(side: number, player: Player?, deckList: { string }): SideState
+	local deck = shuffled(deckList)
 	local hand = {}
 	for i = 1, Config.HandSize do
 		hand[i] = deck[i]
@@ -50,37 +51,6 @@ local function newSide(side: number, player: Player?): SideState
 	}
 end
 
-local function newEntity(battle: Battle): Entity
-	battle.NextId += 1
-	return {
-		Id = battle.NextId,
-		TowerId = "",
-		IsTower = false,
-		IsKing = false,
-		CardId = "",
-		Side = 1,
-		X = 0,
-		Y = 0,
-		Radius = 0.5,
-		Hp = 1,
-		MaxHp = 1,
-		Alive = true,
-		Damage = 0,
-		HitSpeed = 1,
-		Range = 0,
-		Sight = 0,
-		Speed = 0,
-		TargetsBuildingsOnly = false,
-		SplashRadius = 0,
-		Ranged = false,
-		Active = true,
-		DeployTimer = 0,
-		Cooldown = 0,
-		Target = nil,
-		Locked = false,
-	}
-end
-
 function Battle.new(player: Player, origin: Vector3, arenaName: string): Battle
 	local battle: Battle = {
 		Origin = origin,
@@ -90,9 +60,11 @@ function Battle.new(player: Player, origin: Vector3, arenaName: string): Battle
 		TimeLeft = Config.CountdownTime,
 		Entities = {},
 		NextId = 0,
-		Sides = { newSide(1, player), newSide(2, nil) },
+		Clock = 0,
+		Sides = { newSide(1, player, GameConfig.PlayerDeck), newSide(2, nil, GameConfig.BotDeck) },
 		Effects = {},
 		PendingSpells = {},
+		Zones = {},
 		Destroyed = {},
 		Result = nil,
 		EndAnnounced = false,
@@ -101,7 +73,7 @@ function Battle.new(player: Player, origin: Vector3, arenaName: string): Battle
 
 	for _, spot in ArenaLayout.Towers do
 		local stats = if spot.IsKing then GameConfig.Towers.King else GameConfig.Towers.Side
-		local tower = newEntity(battle)
+		local tower = Units.newEntity(battle)
 		tower.TowerId = spot.Id
 		tower.IsTower = true
 		tower.IsKing = spot.IsKing
@@ -115,6 +87,7 @@ function Battle.new(player: Player, origin: Vector3, arenaName: string): Battle
 		tower.HitSpeed = stats.HitSpeed
 		tower.Range = stats.Range
 		tower.Ranged = true
+		tower.HitsAir = true
 		tower.Active = not spot.IsKing
 		table.insert(battle.Entities, tower)
 	end
@@ -130,36 +103,6 @@ end
 function Battle.auraRate(battle: Battle): number
 	local double = battle.Phase == "overtime" or (battle.Phase == "battle" and battle.TimeLeft <= Config.DoubleAuraTime)
 	return Config.AuraPerSecond * (if double then 2 else 1)
-end
-
-local function spawnTroop(battle: Battle, side: number, cardId: string, troop: Cards.TroopStats, x: number, y: number)
-	for i = 1, troop.Count do
-		local unit = newEntity(battle)
-		unit.CardId = cardId
-		unit.Side = side
-		-- Meerdere exemplaren in een klein rondje.
-		if troop.Count > 1 then
-			local angle = (i / troop.Count) * math.pi * 2
-			unit.X = x + math.cos(angle) * 0.6
-			unit.Y = y + math.sin(angle) * 0.6
-		else
-			unit.X = x
-			unit.Y = y
-		end
-		unit.Radius = troop.Radius
-		unit.Hp = troop.Hp
-		unit.MaxHp = troop.Hp
-		unit.Damage = troop.Damage
-		unit.HitSpeed = troop.HitSpeed
-		unit.Range = troop.Range
-		unit.Sight = troop.Sight
-		unit.Speed = troop.Speed
-		unit.TargetsBuildingsOnly = troop.TargetsBuildingsOnly
-		unit.SplashRadius = troop.SplashRadius
-		unit.Ranged = troop.Ranged
-		unit.DeployTimer = Config.DeployTime
-		table.insert(battle.Entities, unit)
-	end
 end
 
 -- Probeert een kaart te spelen. Geeft true terug als het gelukt is, anders false plus de reden.
@@ -183,7 +126,7 @@ function Battle.playCard(battle: Battle, side: number, handIndex: number, x: num
 	local troop = card.Troop
 	local spell = card.Spell
 	if troop then
-		-- Troepen komen altijd midden op een tegel.
+		-- Troepen en gebouwen komen altijd midden op een tegel.
 		x, y = ArenaLayout.snapToTile(x, y)
 		if not ArenaLayout.canDeploy(side, x, y, battle.Destroyed) then
 			return false, "Hier kun je niet neerzetten"
@@ -201,20 +144,20 @@ function Battle.playCard(battle: Battle, side: number, handIndex: number, x: num
 	table.insert(state.Queue, cardId)
 
 	if troop then
-		spawnTroop(battle, side, cardId, troop, x, y)
+		Units.spawnTroop(battle, side, cardId, x, y, Config.DeployTime)
 	elseif spell then
 		table.insert(battle.PendingSpells, {
 			Side = side,
+			CardId = cardId,
 			X = x,
 			Y = y,
-			Radius = spell.Radius,
-			Damage = spell.Damage,
-			TowerDamageMultiplier = spell.TowerDamageMultiplier,
+			Spell = spell,
 			Timer = spell.Delay,
 		})
 		table.insert(battle.Effects, {
 			kind = "spell",
 			side = side,
+			card = cardId,
 			x = x,
 			y = y,
 			radius = spell.Radius,
@@ -224,31 +167,49 @@ function Battle.playCard(battle: Battle, side: number, handIndex: number, x: num
 	return true, nil
 end
 
+-- Spreuken die onderweg zijn: als de timer op is, slaan ze in.
+local function landSpell(battle: Battle, pending: ServerTypes.PendingSpell)
+	local spell = pending.Spell
+	for _, e in Units.enemiesInRadius(battle, pending.Side, pending.X, pending.Y, spell.Radius, true) do
+		local damage = spell.Damage
+		if e.IsTower then
+			damage *= spell.TowerDamageMultiplier
+		end
+		Units.dealDamage(battle, e, damage)
+		if e.Alive then
+			local freeze = spell.FreezeTime
+			if freeze then
+				-- Bevriezen werkt ook op torens.
+				Units.stun(e, freeze)
+			elseif spell.StunTime and not e.IsTower then
+				Units.stun(e, spell.StunTime)
+			end
+			if spell.Knockback then
+				Units.knockback(e, pending.X, pending.Y, spell.Knockback)
+			end
+		end
+	end
+	local spawnCard = spell.SpawnCardId
+	if spawnCard then
+		Units.spawnTroop(battle, pending.Side, spawnCard, pending.X, pending.Y, 0.3, spell.SpawnCount)
+	end
+	table.insert(battle.Effects, {
+		kind = "boom",
+		side = pending.Side,
+		card = pending.CardId,
+		x = pending.X,
+		y = pending.Y,
+		radius = spell.Radius,
+	})
+end
+
 local function updateSpells(battle: Battle, dt: number)
 	for i = #battle.PendingSpells, 1, -1 do
-		local spell = battle.PendingSpells[i]
-		spell.Timer -= dt
-		if spell.Timer <= 0 then
+		local pending = battle.PendingSpells[i]
+		pending.Timer -= dt
+		if pending.Timer <= 0 then
 			table.remove(battle.PendingSpells, i)
-			for _, e in battle.Entities do
-				if e.Alive and e.Side ~= spell.Side then
-					local dx, dy = e.X - spell.X, e.Y - spell.Y
-					if math.sqrt(dx * dx + dy * dy) - e.Radius <= spell.Radius then
-						local damage = spell.Damage
-						if e.IsTower then
-							damage *= spell.TowerDamageMultiplier
-						end
-						Combat.dealDamage(battle, e, damage)
-					end
-				end
-			end
-			table.insert(battle.Effects, {
-				kind = "boom",
-				side = spell.Side,
-				x = spell.X,
-				y = spell.Y,
-				radius = spell.Radius,
-			})
+			landSpell(battle, pending)
 		end
 	end
 end
@@ -281,6 +242,8 @@ local function handleDeaths(battle: Battle)
 					end
 				end
 			else
+				-- Eerst sterf-schade en troepen die eruit komen, dan opruimen.
+				Combat.onDeath(battle, e)
 				table.remove(battle.Entities, i)
 			end
 		end
@@ -344,6 +307,7 @@ function Battle.step(battle: Battle, dt: number)
 		return
 	end
 	battle.TimeLeft -= dt
+	battle.Clock += dt
 
 	if battle.Phase == "countdown" then
 		if battle.TimeLeft <= 0 then
@@ -395,6 +359,8 @@ function Battle.snapshot(battle: Battle, side: number): BattleTypes.Snapshot
 				y = round(e.Y),
 				hp = math.ceil(e.Hp),
 				maxHp = e.MaxHp,
+				stun = if e.StunTimer > 0 then true else nil,
+				slow = if e.SlowTimer > 0 then true else nil,
 			})
 		end
 	end
