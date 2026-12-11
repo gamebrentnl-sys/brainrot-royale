@@ -17,43 +17,45 @@ local ArenaBuilder = {}
 local TILE = ArenaLayout.TileSize
 local HALF_PI = math.pi / 2
 
+-- Rijke, iets donkerdere kleuren: in fel zonlicht worden ze vanzelf lichter.
+-- De arena is het lichtste deel van het beeld; de omgeving eromheen is donkerder zodat hij "naar achteren" valt.
 local COLORS = {
-	GrassA = Color3.fromRGB(126, 212, 94),
-	GrassB = Color3.fromRGB(112, 198, 82),
-	Path = Color3.fromRGB(238, 210, 152),
-	PathEdge = Color3.fromRGB(205, 168, 110),
-	Water = Color3.fromRGB(80, 190, 255),
-	RiverBed = Color3.fromRGB(35, 110, 190),
-	Foam = Color3.fromRGB(225, 248, 255),
-	Bank = Color3.fromRGB(190, 182, 200),
-	Wood = Color3.fromRGB(190, 128, 74),
-	WoodLight = Color3.fromRGB(212, 150, 92),
-	WoodDark = Color3.fromRGB(125, 78, 46),
-	Stone = Color3.fromRGB(218, 212, 230),
-	StoneMid = Color3.fromRGB(192, 186, 208),
-	StoneDark = Color3.fromRGB(140, 132, 162),
-	Plaza = Color3.fromRGB(160, 150, 175),
-	Outside = Color3.fromRGB(96, 176, 78),
-	Trunk = Color3.fromRGB(135, 88, 55),
-	Rock = Color3.fromRGB(150, 150, 168),
-	Gold = Color3.fromRGB(255, 205, 60),
-	Brain = Color3.fromRGB(255, 160, 190),
-	BrainDark = Color3.fromRGB(228, 112, 155),
+	GrassA = Color3.fromRGB(104, 176, 66),
+	GrassB = Color3.fromRGB(92, 162, 58),
+	Grout = Color3.fromRGB(48, 92, 38), -- de voegen tussen de tegels
+	Path = Color3.fromRGB(205, 168, 112),
+	PathEdge = Color3.fromRGB(150, 116, 72),
+	Water = Color3.fromRGB(40, 140, 210),
+	RiverBed = Color3.fromRGB(16, 58, 110),
+	Foam = Color3.fromRGB(210, 240, 255),
+	Bank = Color3.fromRGB(126, 116, 138),
+	Wood = Color3.fromRGB(156, 100, 56),
+	WoodLight = Color3.fromRGB(176, 118, 68),
+	WoodDark = Color3.fromRGB(96, 58, 34),
+	Stone = Color3.fromRGB(184, 176, 198),
+	StoneMid = Color3.fromRGB(150, 142, 168),
+	StoneDark = Color3.fromRGB(98, 90, 116),
+	Plaza = Color3.fromRGB(72, 66, 84),
+	Outside = Color3.fromRGB(44, 82, 42),
+	Trunk = Color3.fromRGB(92, 62, 42),
+	Rock = Color3.fromRGB(104, 102, 116),
+	Gold = Color3.fromRGB(255, 196, 50),
+	Brain = Color3.fromRGB(250, 140, 175),
+	BrainDark = Color3.fromRGB(210, 92, 138),
 	Ink = Color3.fromRGB(28, 20, 40),
 	White = Color3.fromRGB(255, 255, 255),
 }
 
 local LEAVES = {
-	Color3.fromRGB(70, 175, 80),
-	Color3.fromRGB(95, 195, 85),
-	Color3.fromRGB(55, 150, 85),
-	Color3.fromRGB(140, 205, 80),
+	Color3.fromRGB(46, 112, 52),
+	Color3.fromRGB(60, 128, 56),
+	Color3.fromRGB(38, 96, 58),
+	Color3.fromRGB(78, 136, 54),
 }
 local FLOWERS = {
-	Color3.fromRGB(255, 120, 170),
-	Color3.fromRGB(255, 230, 90),
-	Color3.fromRGB(255, 255, 255),
-	Color3.fromRGB(170, 120, 255),
+	Color3.fromRGB(230, 100, 150),
+	Color3.fromRGB(240, 200, 70),
+	Color3.fromRGB(235, 235, 235),
 }
 
 type PartProps = {
@@ -195,8 +197,8 @@ local function flag(parent: Instance, base: Vector3, height: number, color: Colo
 end
 
 local function buildSideTower(model: Model, base: Vector3, team: Color3, forward: number)
-	vcyl(model, "Plinth", 9.4, 1.2, base + Vector3.new(0, 0.6, 0), COLORS.StoneDark)
-	vcyl(model, "Body", 7.6, 5.2, base + Vector3.new(0, 3.8, 0), COLORS.Stone)
+	vcyl(model, "Plinth", 9.4, 1.2, base + Vector3.new(0, 0.6, 0), COLORS.StoneDark, Enum.Material.Slate)
+	vcyl(model, "Body", 7.6, 5.2, base + Vector3.new(0, 3.8, 0), COLORS.Stone, Enum.Material.Cobblestone)
 	vcyl(model, "Ring", 7.9, 0.3, base + Vector3.new(0, 2.6, 0), COLORS.StoneMid)
 	vcyl(model, "Ring", 7.9, 0.3, base + Vector3.new(0, 4.1, 0), COLORS.StoneMid)
 	vcyl(model, "Band", 8.0, 0.9, base + Vector3.new(0, 5.5, 0), team)
@@ -233,8 +235,8 @@ local function buildSideTower(model: Model, base: Vector3, team: Color3, forward
 end
 
 local function buildKingTower(model: Model, base: Vector3, team: Color3, forward: number)
-	vcyl(model, "Plinth", 12.6, 1.4, base + Vector3.new(0, 0.7, 0), COLORS.StoneDark)
-	vcyl(model, "Body", 10.6, 6.0, base + Vector3.new(0, 4.4, 0), COLORS.Stone)
+	vcyl(model, "Plinth", 12.6, 1.4, base + Vector3.new(0, 0.7, 0), COLORS.StoneDark, Enum.Material.Slate)
+	vcyl(model, "Body", 10.6, 6.0, base + Vector3.new(0, 4.4, 0), COLORS.Stone, Enum.Material.Cobblestone)
 	vcyl(model, "Ring", 10.9, 0.35, base + Vector3.new(0, 3.0, 0), COLORS.StoneMid)
 	vcyl(model, "Ring", 10.9, 0.35, base + Vector3.new(0, 4.8, 0), COLORS.StoneMid)
 	vcyl(model, "Band", 11.0, 1.0, base + Vector3.new(0, 6.6, 0), team)
@@ -414,6 +416,7 @@ local function rock(parent: Instance, position: Vector3, random: Random)
 		CFrame = CFrame.new(position + Vector3.new(0, size * 0.3, 0))
 			* CFrame.Angles(random:NextNumber(-0.3, 0.3), random:NextNumber(0, 6), random:NextNumber(-0.3, 0.3)),
 		Color = COLORS.Rock:Lerp(Color3.new(1, 1, 1), random:NextNumber(0, 0.2)),
+		Material = Enum.Material.Slate,
 		Parent = parent,
 	})
 end
@@ -457,6 +460,7 @@ local function buildSurroundings(folder: Instance, origin: Vector3)
 		Size = Vector3.new(700, 1, 700),
 		CFrame = CFrame.new(origin + Vector3.new(0, 0.2 - 0.5, 0)),
 		Color = COLORS.Outside,
+		Material = Enum.Material.Grass,
 		Parent = folder,
 		Shadow = false,
 	})
@@ -466,7 +470,7 @@ local function buildSurroundings(folder: Instance, origin: Vector3)
 		Size = Vector3.new(w + 6 * TILE, 0.4, l + 6 * TILE),
 		CFrame = CFrame.new(origin + Vector3.new(0, 0.3, 0)),
 		Color = COLORS.Plaza,
-		Material = Enum.Material.SmoothPlastic,
+		Material = Enum.Material.Slate,
 		Parent = folder,
 		Shadow = false,
 	})
@@ -506,13 +510,13 @@ local function buildSurroundings(folder: Instance, origin: Vector3)
 			rock(decor, p, random)
 		end
 	end
-	for _ = 1, 8 do
+	for _ = 1, 4 do
 		local p = spot(3, 90, 80)
 		if p then
 			mushroom(decor, p, random)
 		end
 	end
-	for _ = 1, 90 do
+	for _ = 1, 25 do
 		local p = spot(0.5, 100, 85)
 		if p then
 			ball(decor, "Flower", 0.7, p + Vector3.new(0, 0.3, 0), FLOWERS[random:NextInteger(1, #FLOWERS)])
@@ -535,22 +539,23 @@ function ArenaBuilder.build(origin: Vector3, name: string): Folder
 	ground.Name = "Ground"
 	ground.Parent = folder
 
-	-- Geblokt gras: elke tegel om en om licht en donker, zodat je goed ziet waar je neerzet.
+	-- Geblokt gras in losse tegels met donkere voegen ertussen, zodat je het raster en wat diepte ziet.
+	-- Elke tegel krijgt een heel klein beetje een andere tint, alsof hij met de hand geschilderd is.
+	local tint = Random.new(42)
+	for _, half in { { 0, riverMin }, { riverMax, l } } do
+		rect(ground, "Grout", origin, 0, w, half[1], half[2], -0.25, 2, COLORS.Grout)
+	end
 	for row = 0, l - 1 do
 		if row < riverMin or row >= riverMax then
 			for col = 0, w - 1 do
-				rect(
-					ground,
-					"Grass",
-					origin,
-					col,
-					col + 1,
-					row,
-					row + 1,
-					0,
-					2,
-					if (row + col) % 2 == 0 then COLORS.GrassA else COLORS.GrassB
-				)
+				local base = if (row + col) % 2 == 0 then COLORS.GrassA else COLORS.GrassB
+				local shift = tint:NextNumber(-0.06, 0.06)
+				local color = if shift > 0
+					then base:Lerp(Color3.new(1, 1, 0.8), shift)
+					else base:Lerp(Color3.new(0, 0.1, 0), -shift)
+				local tile =
+					rect(ground, "Grass", origin, col + 0.05, col + 0.95, row + 0.05, row + 0.95, 0, 0.6, color)
+				tile.Material = Enum.Material.Grass
 			end
 		end
 	end
@@ -561,7 +566,7 @@ function ArenaBuilder.build(origin: Vector3, name: string): Folder
 	paths.Parent = folder
 	local function path(minX: number, maxX: number, minY: number, maxY: number)
 		rect(paths, "PathEdge", origin, minX - 0.12, maxX + 0.12, minY - 0.12, maxY + 0.12, 0.06, 0.2, COLORS.PathEdge)
-		rect(paths, "Path", origin, minX, maxX, minY, maxY, 0.08, 0.2, COLORS.Path)
+		rect(paths, "Path", origin, minX, maxX, minY, maxY, 0.1, 0.2, COLORS.Path, Enum.Material.Pavement)
 	end
 	for _, bx in ArenaLayout.BridgeXs do
 		path(bx - 0.9, bx + 0.9, 2.2, riverMin)
@@ -572,13 +577,25 @@ function ArenaBuilder.build(origin: Vector3, name: string): Folder
 
 	-- Rivier: doorzichtig water boven een donkere bodem, met schuimranden en stenen oevers.
 	rect(folder, "RiverBed", origin, 0, w, riverMin, riverMax, -1.0, 1, COLORS.RiverBed)
-	local water = rect(folder, "River", origin, 0, w, riverMin, riverMax, -0.35, 0.3, COLORS.Water)
-	water.Transparency = 0.3
+	local water = rect(folder, "River", origin, 0, w, riverMin, riverMax, -0.35, 0.3, COLORS.Water, Enum.Material.Glass)
+	water.Transparency = 0.2
 	water.CastShadow = false
 	for _, edgeY in { riverMin, riverMax } do
 		local foam = rect(folder, "Foam", origin, 0, w, edgeY - 0.18, edgeY + 0.18, -0.3, 0.1, COLORS.Foam)
 		foam.Transparency = 0.25
-		rect(folder, "Bank", origin, 0, w, edgeY - 0.12, edgeY + 0.12, 0.25, 1.2, COLORS.Bank)
+		rect(
+			folder,
+			"Bank",
+			origin,
+			0,
+			w,
+			edgeY - 0.12,
+			edgeY + 0.12,
+			0.25,
+			1.2,
+			COLORS.Bank,
+			Enum.Material.Cobblestone
+		)
 	end
 	-- Waterlelies.
 	for _, lily in { { 1.5, 15.7 }, { 8.2, 16.4 }, { 10.4, 15.6 }, { 16.8, 16.3 } } do
@@ -634,7 +651,7 @@ function ArenaBuilder.build(origin: Vector3, name: string): Folder
 	walls.Parent = folder
 	local wallTop = 2.2
 	local function wall(minX: number, maxX: number, minY: number, maxY: number)
-		rect(walls, "Wall", origin, minX, maxX, minY, maxY, wallTop, 3.2, COLORS.StoneMid)
+		rect(walls, "Wall", origin, minX, maxX, minY, maxY, wallTop, 3.2, COLORS.StoneMid, Enum.Material.Cobblestone)
 		rect(
 			walls,
 			"WallCap",

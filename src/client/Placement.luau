@@ -72,7 +72,7 @@ local function plainPart(parent: Instance, size: Vector3, cframe: CFrame, color:
 	part.CanQuery = false
 	part.CanTouch = false
 	part.CastShadow = false
-	part.Material = Enum.Material.Neon
+	part.Material = Enum.Material.SmoothPlastic
 	part.Color = color
 	part.Transparency = transparency
 	part.Size = size
@@ -98,7 +98,7 @@ local function showZone(cardId: string)
 	local troop = card.Troop
 	if troop then
 		local white = Color3.fromRGB(255, 255, 255)
-		local red = Color3.fromRGB(255, 60, 60)
+		local red = Color3.fromRGB(220, 40, 50)
 		for row = 0, ArenaLayout.Length - 1 do
 			local y = row + 0.5
 			-- Rode stroken: aaneengesloten tegels waar het niet mag, per rij samengevoegd tot één vlak.
@@ -111,12 +111,12 @@ local function showZone(cardId: string)
 				elseif not forbidden and runStart ~= nil then
 					local startCol: number = runStart
 					local center = ArenaLayout.toWorld(o, (startCol + col) / 2, y, 0.12)
-					plainPart(folder, Vector3.new((col - startCol) * TILE, 0.1, TILE), CFrame.new(center), red, 0.78)
+					plainPart(folder, Vector3.new((col - startCol) * TILE, 0.1, TILE), CFrame.new(center), red, 0.6)
 					runStart = nil
 				end
 				if allowed then
 					local center = ArenaLayout.toWorld(o, col + 0.5, y, 0.12)
-					plainPart(folder, Vector3.new(TILE * 0.88, 0.1, TILE * 0.88), CFrame.new(center), white, 0.82)
+					plainPart(folder, Vector3.new(TILE * 0.88, 0.1, TILE * 0.88), CFrame.new(center), white, 0.72)
 				end
 			end
 		end

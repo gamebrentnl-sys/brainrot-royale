@@ -564,6 +564,21 @@ function BattleUI.init(playerGui: PlayerGui, onRematch: () -> ())
 	root.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	gui = root
 
+	-- Vignet: de randen van het beeld worden donkerder, zodat je oog naar de arena gaat.
+	local vignette = UIKit.frame(root, "Vignette", UDim2.fromScale(1, 1), UDim2.fromScale(0, 0))
+	vignette.Active = false
+	for _, rotation in { 0, 90, 180, 270 } do
+		local edge = UIKit.frame(vignette, "Edge", UDim2.fromScale(1, 1), UDim2.fromScale(0, 0), Color3.new(0, 0, 0))
+		local fade = Instance.new("UIGradient")
+		fade.Rotation = rotation
+		fade.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.35),
+			NumberSequenceKeypoint.new(0.22, 1),
+			NumberSequenceKeypoint.new(1, 1),
+		})
+		fade.Parent = edge
+	end
+
 	-- Staande "kolom" in het midden: op een telefoon het hele scherm, op pc een staand vlak
 	-- zo breed als de arena, zodat kaarten en scorebord netjes boven/onder de arena staan.
 	local column = UIKit.frame(root, "Column", UDim2.fromScale(1, 1), UDim2.fromScale(0.5, 0))
