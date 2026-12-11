@@ -128,7 +128,7 @@ Druk in Studio op **Play** (met Rojo verbonden). Je ziet van bovenaf een arena m
 - **Winnen:** sloop de torens van de bot. Elke toren is een kroon. Val je de koningstoren (in het midden, met het gouden kroontje), dan win je meteen. Na 3 minuten wint wie de meeste kronen heeft; is het gelijk, dan volgt 1 minuut overtime.
 - **Opnieuw:** na afloop klik je op **Opnieuw spelen**.
 
-Alles is nog blokkig: dat zijn placeholders. Echte karakters en art komen in fase 4.
+De poppetjes, torens en de arena zijn gebouwd uit simpele Roblox-vormen (bollen, cilinders, blokken) in een vrolijke cartoon-stijl. Later kunnen we ze vervangen door echte 3D-modellen.
 
 ### Zelf dingen aanpassen
 
@@ -136,6 +136,12 @@ Alles is nog blokkig: dat zijn placeholders. Echte karakters en art komen in fas
 | --- | --- |
 | Levens, schade, snelheid en kosten van kaarten | `src/shared/Cards.luau` |
 | Speeltijd, Aura-snelheid, torens en je deck | `src/shared/GameConfig.luau` |
+| Hoe de poppetjes eruitzien | `src/client/CharacterModels.luau` |
+| Kleuren, lettertypes en knoppen van het scherm | `src/client/UIKit.luau` |
+| Het scherm tijdens het gevecht (kaarten, Aura, klok, eindscherm) | `src/client/BattleUI.luau` |
+| Effecten (projectielen, explosies, schadegetallen) | `src/client/Effects.luau` |
+| Licht en kleurfilter | `src/client/SceneLighting.luau` |
+| Arena, torens en decoratie | `src/server/ArenaBuilder.luau` |
 
 Sla het bestand op in VS Code terwijl `rojo serve` draait, stop het testen in Studio en druk weer op **Play**.
 

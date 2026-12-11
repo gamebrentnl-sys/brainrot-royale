@@ -1,16 +1,21 @@
 --!strict
--- Het scherm tijdens een gevecht: timer en kronen bovenin, kaarten en Aura-balk onderin,
--- aftellen, meldingen en het eindscherm. Gemaakt voor een staand telefoonscherm,
--- werkt ook op pc (toetsen 1 tot 4 kiezen een kaart).
+-- Het scherm tijdens een gevecht:
+--  * bovenin een scorebord met kronen voor jou en de tegenstander en de klok in het midden,
+--  * onderin je hand met 4 kaarten (met een 3D-plaatje van het poppetje), de volgende kaart en de Aura-balk,
+--  * aftellen, meldingen en het eindscherm.
+-- Gemaakt voor een staand telefoonscherm, werkt ook op pc (toetsen 1 tot 4 kiezen een kaart).
+-- Alle stijl-bouwstenen (randen, verlopen, knoppen) staan in UIKit.
 
+local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
-local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
 local BattleTypes = require(ReplicatedStorage.Shared.BattleTypes)
 local Cards = require(ReplicatedStorage.Shared.Cards)
 local GameConfig = require(ReplicatedStorage.Shared.GameConfig)
+local CharacterModels = require(script.Parent.CharacterModels)
+local UIKit = require(script.Parent.UIKit)
 
 local BattleUI = {}
 
@@ -18,34 +23,50 @@ local BattleUI = {}
 BattleUI.TopFraction = 0.1
 BattleUI.BottomFraction = 0.27
 
-local FONT = Enum.Font.FredokaOne
-local AURA_COLOR = Color3.fromRGB(170, 70, 255)
-local PANEL_COLOR = Color3.fromRGB(45, 30, 70)
+local C = UIKit.Colors
+local F = UIKit.Fonts
 local MAX_AURA = GameConfig.Battle.MaxAura
 
-type CardButton = {
+type CardView = {
 	Button: TextButton,
-	Portrait: Frame,
-	NameLabel: TextLabel,
+	Holder: Frame,
+	Glow: Frame,
+	FaceGradient: UIGradient,
+	FaceStroke: UIStroke,
+	Viewport: ViewportFrame,
+	NameLabel: TextLabel?,
 	CostLabel: TextLabel,
 	Dim: Frame,
-	Stroke: UIStroke,
+	Charge: Frame,
 	CardId: string,
+	Affordable: boolean,
 }
 
 local gui: ScreenGui? = nil
-local cardButtons: { CardButton } = {}
-local nextCardPortrait: Frame? = nil
+local hand: { CardView } = {}
+local nextCard: CardView? = nil
 local auraFill: Frame? = nil
+local auraPartial: Frame? = nil
 local auraLabel: TextLabel? = nil
+local auraOrb: Frame? = nil
 local timerLabel: TextLabel? = nil
-local doubleLabel: TextLabel? = nil
-local crownLabels: { TextLabel } = {}
+local doubleBadge: Frame? = nil
+local crownSlots: { { TextLabel } } = { {}, {} }
+local shownCrowns = { 0, 0 }
 local bigLabel: TextLabel? = nil
+local toastFrame: Frame? = nil
 local toastLabel: TextLabel? = nil
-local resultFrame: Frame? = nil
-local resultTitle: TextLabel? = nil
-local resultCrowns: TextLabel? = nil
+local result: {
+	Frame: Frame,
+	Rays: Frame,
+	Title: TextLabel,
+	TitleGradient: UIGradient,
+	Crowns: { TextLabel },
+	Score: TextLabel,
+	Button: TextButton,
+}? =
+	nil
+local blur: BlurEffect? = nil
 
 local selectedIndex: number? = nil
 local selectionChanged = Instance.new("BindableEvent")
@@ -54,67 +75,136 @@ BattleUI.SelectionChanged = selectionChanged.Event
 local lastAura = 0
 local lastAuraRate = 0
 local lastAuraTime = 0
+local lastWholeAura = 0
 local lastPhase = ""
+local lastDouble = false
+local lastSecond = -1
 
-local function corner(parent: Instance, radius: number)
-	local c = Instance.new("UICorner")
-	c.CornerRadius = UDim.new(0, radius)
-	c.Parent = parent
+local function shade(color: Color3, amount: number): Color3
+	return color:Lerp(Color3.new(0, 0, 0), amount)
 end
 
-local function stroke(parent: Instance, thickness: number, color: Color3): UIStroke
-	local s = Instance.new("UIStroke")
-	s.Thickness = thickness
-	s.Color = color
-	s.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-	s.Parent = parent
-	return s
+local function tint(color: Color3, amount: number): Color3
+	return color:Lerp(Color3.new(1, 1, 1), amount)
 end
 
-local function label(parent: Instance, text: string, size: UDim2, position: UDim2): TextLabel
-	local l = Instance.new("TextLabel")
-	l.BackgroundTransparency = 1
-	l.Font = FONT
-	l.TextScaled = true
-	l.TextColor3 = Color3.new(1, 1, 1)
-	l.Text = text
-	l.Size = size
-	l.Position = position
-	local s = Instance.new("UIStroke")
-	s.Thickness = 2
-	s.Color = Color3.fromRGB(20, 10, 30)
-	s.Parent = l
-	l.Parent = parent
-	return l
-end
+---------------------------------------------------------------------------
+-- Kaarten
+---------------------------------------------------------------------------
 
--- Een simpel kaartplaatje: gekleurd vlak met twee oogjes. Echte plaatjes komen in fase 4.
-local function makePortrait(parent: Instance): Frame
-	local portrait = Instance.new("Frame")
-	portrait.Name = "Portrait"
-	portrait.BorderSizePixel = 0
-	corner(portrait, 10)
-	for _, x in { 0.32, 0.68 } do
-		local eye = Instance.new("Frame")
-		eye.AnchorPoint = Vector2.new(0.5, 0.5)
-		eye.Position = UDim2.fromScale(x, 0.42)
-		eye.Size = UDim2.fromScale(0.26, 0.26)
-		eye.SizeConstraint = Enum.SizeConstraint.RelativeXX
-		eye.BackgroundColor3 = Color3.new(1, 1, 1)
-		eye.BorderSizePixel = 0
-		corner(eye, 100)
-		local pupil = Instance.new("Frame")
-		pupil.AnchorPoint = Vector2.new(0.5, 0.5)
-		pupil.Position = UDim2.fromScale(0.55, 0.55)
-		pupil.Size = UDim2.fromScale(0.5, 0.5)
-		pupil.BackgroundColor3 = Color3.new(0.05, 0.05, 0.08)
-		pupil.BorderSizePixel = 0
-		corner(pupil, 100)
-		pupil.Parent = eye
-		eye.Parent = portrait
+local function makeCard(parent: Instance, compact: boolean): CardView
+	local button = Instance.new("TextButton")
+	button.Name = "Card"
+	button.Text = ""
+	button.AutoButtonColor = false
+	button.BackgroundTransparency = 1
+	button.Size = UDim2.fromScale(1, 1)
+	button.Parent = parent
+
+	local holder = UIKit.frame(button, "Holder", UDim2.fromScale(1, 1), UDim2.fromScale(0, 0))
+
+	-- Gouden gloed achter de kaart als hij gekozen is.
+	local glow = UIKit.frame(holder, "Glow", UDim2.new(1, 12, 1, 12), UDim2.fromOffset(-6, -6), C.Gold)
+	glow.BackgroundTransparency = 1
+	UIKit.corner(glow, 16)
+
+	local shadow = UIKit.frame(holder, "Shadow", UDim2.fromScale(1, 1), UDim2.fromOffset(0, 5), C.Ink)
+	shadow.BackgroundTransparency = 0.25
+	UIKit.corner(shadow, 12)
+
+	local face = UIKit.frame(holder, "Face", UDim2.fromScale(1, 1), UDim2.fromScale(0, 0), C.White)
+	face.ZIndex = 2
+	UIKit.corner(face, 12)
+	local faceStroke = UIKit.stroke(face, 3)
+	local faceGradient = UIKit.gradient(face, C.White, C.White)
+
+	-- Binnenrandje voor een "ingelijst" gevoel.
+	local rim = UIKit.frame(face, "Rim", UDim2.new(1, -6, 1, -6), UDim2.fromOffset(3, 3))
+	UIKit.corner(rim, 10)
+	UIKit.stroke(rim, 1.5, C.White, 0.55)
+
+	local viewport = Instance.new("ViewportFrame")
+	viewport.Name = "Portrait"
+	viewport.BorderSizePixel = 0
+	viewport.Position = UDim2.fromScale(0.08, 0.06)
+	viewport.Size = if compact then UDim2.fromScale(0.84, 0.88) else UDim2.fromScale(0.84, 0.64)
+	viewport.ZIndex = 3
+	UIKit.corner(viewport, 9)
+	UIKit.stroke(viewport, 2, C.Ink, 0.35)
+	viewport.Parent = face
+
+	local nameLabel: TextLabel? = nil
+	if not compact then
+		local plate = UIKit.frame(face, "NamePlate", UDim2.new(1, -8, 0.22, 0), UDim2.new(0, 4, 0.74, 0), C.Ink)
+		plate.BackgroundTransparency = 0.3
+		plate.ZIndex = 3
+		UIKit.corner(plate, 8)
+		local l = UIKit.text(plate, "", UDim2.fromScale(0.92, 0.78), UDim2.fromScale(0.04, 0.11), F.Body, 1.5)
+		l.ZIndex = 4
+		nameLabel = l
 	end
-	portrait.Parent = parent
-	return portrait
+
+	-- Paarse Aura-diamant met de kosten.
+	local gemSize = if compact then 0.36 else 0.34
+	local gem = UIKit.frame(holder, "Gem", UDim2.fromScale(gemSize, gemSize), UDim2.fromScale(0.12, 0.09), C.Aura)
+	gem.AnchorPoint = Vector2.new(0.5, 0.5)
+	gem.SizeConstraint = Enum.SizeConstraint.RelativeXX
+	gem.Rotation = 45
+	gem.ZIndex = 6
+	UIKit.corner(gem, 6)
+	UIKit.stroke(gem, 2.5)
+	UIKit.gradient(gem, C.AuraLight, C.Aura, 45)
+	local costLabel = UIKit.text(holder, "", UDim2.fromScale(gemSize, gemSize), UDim2.fromScale(0.12, 0.09), F.Title, 2)
+	costLabel.AnchorPoint = Vector2.new(0.5, 0.5)
+	costLabel.SizeConstraint = Enum.SizeConstraint.RelativeXX
+	costLabel.ZIndex = 7
+
+	-- Donker vlak als je te weinig Aura hebt, met een paarse "laadbalk" die omhoog loopt.
+	local dim = UIKit.frame(holder, "Dim", UDim2.fromScale(1, 1), UDim2.fromScale(0, 0), Color3.new(0, 0, 0))
+	dim.BackgroundTransparency = 0.5
+	dim.ZIndex = 5
+	UIKit.corner(dim, 12)
+	local charge = UIKit.frame(dim, "Charge", UDim2.fromScale(1, 0), UDim2.fromScale(0, 1), C.Aura)
+	charge.AnchorPoint = Vector2.new(0, 1)
+	charge.BackgroundTransparency = 0.6
+	UIKit.corner(charge, 12)
+
+	return {
+		Button = button,
+		Holder = holder,
+		Glow = glow,
+		FaceGradient = faceGradient,
+		FaceStroke = faceStroke,
+		Viewport = viewport,
+		NameLabel = nameLabel,
+		CostLabel = costLabel,
+		Dim = dim,
+		Charge = charge,
+		CardId = "",
+		Affordable = true,
+	}
+end
+
+local function setCard(view: CardView, cardId: string)
+	view.CardId = cardId
+	local data = Cards.get(cardId)
+	if not data then
+		view.Viewport:ClearAllChildren()
+		view.CostLabel.Text = ""
+		local nameLabel = view.NameLabel
+		if nameLabel then
+			nameLabel.Text = ""
+		end
+		return
+	end
+	view.FaceGradient.Color = ColorSequence.new(tint(data.Color, 0.35), shade(data.Color, 0.3))
+	view.Viewport.BackgroundColor3 = tint(data.Color, 0.6)
+	CharacterModels.showInViewport(view.Viewport, cardId)
+	view.CostLabel.Text = tostring(data.Cost)
+	local nameLabel = view.NameLabel
+	if nameLabel then
+		nameLabel.Text = data.Name
+	end
 end
 
 local function setSelected(index: number?)
@@ -122,13 +212,15 @@ local function setSelected(index: number?)
 		return
 	end
 	selectedIndex = index
-	for i, card in cardButtons do
+	for i, card in hand do
 		local isSelected = i == index
-		card.Stroke.Color = if isSelected then Color3.fromRGB(255, 230, 80) else Color3.fromRGB(20, 10, 30)
-		card.Stroke.Thickness = if isSelected then 4 else 2
-		TweenService:Create(card.Button, TweenInfo.new(0.12), {
-			Position = if isSelected then UDim2.new(0, 0, -0.12, 0) else UDim2.fromScale(0, 0),
-		}):Play()
+		card.FaceStroke.Color = if isSelected then C.Gold else C.Ink
+		card.FaceStroke.Thickness = if isSelected then 4 else 3
+		UIKit.tween(card.Holder, 0.15, {
+			Position = if isSelected then UDim2.fromScale(0, -0.12) else UDim2.fromScale(0, 0),
+		}, Enum.EasingStyle.Back)
+		UIKit.tween(UIKit.scale(card.Holder), 0.15, { Scale = if isSelected then 1.07 else 1 }, Enum.EasingStyle.Back)
+		UIKit.tween(card.Glow, 0.15, { BackgroundTransparency = if isSelected then 0.3 else 1 })
 	end
 	selectionChanged:Fire(index)
 end
@@ -139,8 +231,8 @@ end
 
 function BattleUI.getSelectedCardId(): string?
 	local index = selectedIndex
-	if index and cardButtons[index] then
-		return cardButtons[index].CardId
+	if index and hand[index] then
+		return hand[index].CardId
 	end
 	return nil
 end
@@ -153,262 +245,309 @@ function BattleUI.currentAura(): number
 	return math.min(MAX_AURA, lastAura + (os.clock() - lastAuraTime) * lastAuraRate)
 end
 
+---------------------------------------------------------------------------
+-- Meldingen
+---------------------------------------------------------------------------
+
 function BattleUI.toast(text: string)
-	local t = toastLabel
-	if not t then
+	local frame, l = toastFrame, toastLabel
+	if not (frame and l) then
 		return
 	end
-	t.Text = text
-	t.Visible = true
-	t.TextTransparency = 0
+	l.Text = text
+	frame.Visible = true
+	UIKit.pop(frame, 0.7, 0.25)
 	local token = os.clock()
-	t:SetAttribute("Token", token)
+	frame:SetAttribute("Token", token)
 	task.delay(1.4, function()
-		if t:GetAttribute("Token") == token then
-			t.Visible = false
+		if frame:GetAttribute("Token") == token then
+			frame.Visible = false
 		end
 	end)
 end
 
-local function buildTopBar(root: ScreenGui)
-	local bar = Instance.new("Frame")
-	bar.Name = "TopBar"
-	bar.BackgroundTransparency = 1
-	bar.Size = UDim2.fromScale(1, BattleUI.TopFraction)
-	bar.Parent = root
-
-	local timerBox = Instance.new("Frame")
-	timerBox.AnchorPoint = Vector2.new(0.5, 0)
-	timerBox.Position = UDim2.new(0.5, 0, 0, 8)
-	timerBox.Size = UDim2.new(0.28, 0, 0.75, -8)
-	timerBox.BackgroundColor3 = PANEL_COLOR
-	timerBox.BackgroundTransparency = 0.15
-	corner(timerBox, 12)
-	stroke(timerBox, 2, Color3.fromRGB(20, 10, 30))
-	local ratio = Instance.new("UIAspectRatioConstraint")
-	ratio.AspectRatio = 2.6
-	ratio.Parent = timerBox
-	timerBox.Parent = bar
-	timerLabel = label(timerBox, "3:00", UDim2.fromScale(0.9, 0.8), UDim2.fromScale(0.05, 0.1))
-
-	doubleLabel = label(bar, "2x Aura!", UDim2.fromScale(0.3, 0.3), UDim2.fromScale(0.35, 0.82))
-	local d = doubleLabel :: TextLabel
-	d.TextColor3 = Color3.fromRGB(230, 170, 255)
-	d.Visible = false
-
-	for side = 1, 2 do
-		local box = Instance.new("Frame")
-		box.AnchorPoint = Vector2.new(if side == 1 then 0 else 1, 0)
-		box.Position = UDim2.new(if side == 1 then 0 else 1, if side == 1 then 10 else -10, 0, 8)
-		box.Size = UDim2.new(0.22, 0, 0.6, -8)
-		box.BackgroundColor3 = GameConfig.TeamColors[side]
-		corner(box, 12)
-		stroke(box, 2, Color3.fromRGB(20, 10, 30))
-		local r = Instance.new("UIAspectRatioConstraint")
-		r.AspectRatio = 2.2
-		r.Parent = box
-		box.Parent = bar
-		crownLabels[side] = label(box, "👑 0", UDim2.fromScale(0.9, 0.8), UDim2.fromScale(0.05, 0.1))
+-- Grote tekst midden in beeld die even opploft (aftellen, "VECHT!", "2x AURA!").
+local function banner(text: string, color: Color3, duration: number?)
+	local big = bigLabel
+	if not big then
+		return
+	end
+	big.Text = text
+	big.TextColor3 = color
+	big.TextTransparency = 0
+	big.Visible = true
+	UIKit.pop(big, 2.2, 0.35)
+	local token = os.clock()
+	big:SetAttribute("Token", token)
+	if duration then
+		task.delay(duration, function()
+			if big:GetAttribute("Token") == token then
+				UIKit.tween(big, 0.2, { TextTransparency = 1 }).Completed:Once(function()
+					if big:GetAttribute("Token") == token then
+						big.Visible = false
+					end
+				end)
+			end
+		end)
 	end
 end
 
-local function buildBottomPanel(root: ScreenGui, onCardPressed: (number) -> ())
-	local panel = Instance.new("Frame")
-	panel.Name = "Hand"
-	panel.AnchorPoint = Vector2.new(0, 1)
-	panel.Position = UDim2.fromScale(0, 1)
-	panel.Size = UDim2.fromScale(1, BattleUI.BottomFraction)
-	panel.BackgroundColor3 = PANEL_COLOR
-	panel.BorderSizePixel = 0
-	panel.Parent = root
-	local gradient = Instance.new("UIGradient")
-	gradient.Rotation = 90
-	gradient.Color = ColorSequence.new(Color3.fromRGB(70, 50, 110), Color3.fromRGB(35, 22, 55))
-	gradient.Parent = panel
+---------------------------------------------------------------------------
+-- Opbouw van het scherm
+---------------------------------------------------------------------------
 
-	-- Rij met: volgende kaart (klein) + 4 kaarten.
-	local row = Instance.new("Frame")
-	row.BackgroundTransparency = 1
-	row.Position = UDim2.fromScale(0.02, 0.08)
-	row.Size = UDim2.fromScale(0.96, 0.66)
-	row.Parent = panel
+local function buildScoreboard(root: ScreenGui)
+	local bar = UIKit.frame(root, "TopBar", UDim2.fromScale(1, BattleUI.TopFraction), UDim2.fromScale(0, 0))
+
+	local board = UIKit.frame(bar, "Scoreboard", UDim2.new(0.92, 0, 1, -16), UDim2.new(0.5, 0, 0, 10), C.Ink)
+	board.AnchorPoint = Vector2.new(0.5, 0)
+	UIKit.aspect(board, 4.2)
+	UIKit.corner(board, UDim.new(0.3, 0))
+	UIKit.stroke(board, 3)
+
+	local names = { "JIJ", "BOT" }
+	for side = 1, 2 do
+		local team = GameConfig.TeamColors[side]
+		local section = UIKit.frame(
+			board,
+			if side == 1 then "You" else "Opponent",
+			UDim2.new(0.34, -6, 1, -8),
+			if side == 1 then UDim2.fromOffset(4, 4) else UDim2.new(0.66, 2, 0, 4),
+			team
+		)
+		UIKit.corner(section, UDim.new(0.3, 0))
+		UIKit.gradient(section, tint(team, 0.3), shade(team, 0.2))
+		UIKit.shine(section, 0.4, 0.8)
+		UIKit.text(section, names[side], UDim2.fromScale(0.9, 0.36), UDim2.fromScale(0.05, 0.06), F.Title, 2)
+
+		local row = UIKit.frame(section, "Crowns", UDim2.fromScale(0.9, 0.5), UDim2.fromScale(0.05, 0.45))
+		local layout = Instance.new("UIListLayout")
+		layout.FillDirection = Enum.FillDirection.Horizontal
+		layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+		layout.VerticalAlignment = Enum.VerticalAlignment.Center
+		layout.Padding = UDim.new(0.04, 0)
+		layout.Parent = row
+		for i = 1, 3 do
+			local slot = UIKit.text(row, "👑", UDim2.fromScale(0.28, 1), UDim2.fromScale(0, 0), F.Title, 0)
+			slot.LayoutOrder = i
+			slot.TextTransparency = 0.7
+			UIKit.aspect(slot, 1)
+			crownSlots[side][i] = slot
+		end
+	end
+
+	local clock = UIKit.frame(board, "Clock", UDim2.new(0.32, -4, 1, -8), UDim2.new(0.34, 2, 0, 4), C.PanelDark)
+	UIKit.corner(clock, UDim.new(0.3, 0))
+	UIKit.gradient(clock, C.Panel, C.PanelDark)
+	local small = UIKit.text(clock, "TIJD", UDim2.fromScale(0.8, 0.28), UDim2.fromScale(0.1, 0.06), F.Body, 1.5)
+	small.TextColor3 = Color3.fromRGB(205, 185, 255)
+	timerLabel = UIKit.text(clock, "3:00", UDim2.fromScale(0.9, 0.6), UDim2.fromScale(0.05, 0.34), F.Title, 2.5)
+
+	local badge = UIKit.frame(board, "DoubleAura", UDim2.fromScale(0.26, 0.42), UDim2.new(0.5, 0, 1, 6), C.Aura)
+	badge.AnchorPoint = Vector2.new(0.5, 0)
+	badge.Visible = false
+	UIKit.round(badge)
+	UIKit.stroke(badge, 2.5)
+	UIKit.gradient(badge, C.AuraLight, C.Aura)
+	UIKit.text(badge, "2x AURA", UDim2.fromScale(0.86, 0.76), UDim2.fromScale(0.07, 0.12), F.Title, 2)
+	doubleBadge = badge
+end
+
+local function buildBottomPanel(root: ScreenGui, onCardPressed: (number) -> ())
+	local panel = UIKit.frame(root, "Hand", UDim2.fromScale(1, BattleUI.BottomFraction), UDim2.fromScale(0, 1), C.Panel)
+	panel.AnchorPoint = Vector2.new(0, 1)
+	UIKit.gradient(panel, Color3.fromRGB(78, 54, 140), Color3.fromRGB(28, 18, 52))
+
+	-- Zachte schaduw boven het paneel, zodat de arena er "achter" lijkt te liggen.
+	local shade = UIKit.frame(panel, "Shade", UDim2.new(1, 0, 0, 28), UDim2.new(0, 0, 0, -28), C.Ink)
+	local fade = Instance.new("UIGradient")
+	fade.Rotation = 90
+	fade.Transparency = NumberSequence.new(1, 0.45)
+	fade.Parent = shade
+	local edge = UIKit.frame(panel, "Edge", UDim2.new(1, 0, 0, 4), UDim2.fromScale(0, 0), Color3.fromRGB(160, 120, 255))
+	edge.ZIndex = 2
+
+	local content = UIKit.frame(panel, "Content", UDim2.fromScale(0.97, 0.9), UDim2.fromScale(0.5, 0.52))
+	content.AnchorPoint = Vector2.new(0.5, 0.5)
+	UIKit.aspect(content, 2.5)
+
+	-- Volgende kaart (klein, links).
+	local nextSlot = UIKit.frame(content, "Next", UDim2.fromScale(0.11, 0.62), UDim2.fromScale(0, 0.1))
+	local nextTitle =
+		UIKit.text(nextSlot, "VOLGENDE", UDim2.fromScale(1.1, 0.2), UDim2.fromScale(-0.05, -0.04), F.Body, 1.5)
+	nextTitle.TextColor3 = Color3.fromRGB(210, 195, 255)
+	local nextHolder = UIKit.frame(nextSlot, "Holder", UDim2.fromScale(1, 0.78), UDim2.fromScale(0, 0.22))
+	UIKit.aspect(nextHolder, 0.8)
+	local preview = makeCard(nextHolder, true)
+	preview.Button.Active = false
+	preview.Dim.Visible = false
+	nextCard = preview
+
+	-- De 4 kaarten in je hand.
+	local row = UIKit.frame(content, "Row", UDim2.fromScale(0.86, 0.74), UDim2.fromScale(0.135, 0.02))
 	local layout = Instance.new("UIListLayout")
 	layout.FillDirection = Enum.FillDirection.Horizontal
 	layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
 	layout.VerticalAlignment = Enum.VerticalAlignment.Bottom
-	layout.Padding = UDim.new(0.015, 0)
+	layout.Padding = UDim.new(0.02, 0)
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
 	layout.Parent = row
 
-	-- "Volgende" kaart.
-	local nextSlot = Instance.new("Frame")
-	nextSlot.BackgroundTransparency = 1
-	nextSlot.Size = UDim2.fromScale(0.13, 0.7)
-	nextSlot.LayoutOrder = 0
-	nextSlot.Parent = row
-	local nextRatio = Instance.new("UIAspectRatioConstraint")
-	nextRatio.AspectRatio = 0.8
-	nextRatio.Parent = nextSlot
-	local portrait = makePortrait(nextSlot)
-	portrait.Size = UDim2.fromScale(1, 0.75)
-	portrait.Position = UDim2.fromScale(0, 0.25)
-	stroke(portrait, 2, Color3.fromRGB(20, 10, 30))
-	nextCardPortrait = portrait
-	label(nextSlot, "Volgende", UDim2.fromScale(1, 0.22), UDim2.fromScale(0, 0))
-
 	for i = 1, GameConfig.Battle.HandSize do
-		local slot = Instance.new("Frame")
-		slot.BackgroundTransparency = 1
-		slot.Size = UDim2.fromScale(0.2, 1)
+		local slot = UIKit.frame(row, `Slot{i}`, UDim2.fromScale(0.235, 1), UDim2.fromScale(0, 0))
 		slot.LayoutOrder = i
-		slot.Parent = row
-		local ratio = Instance.new("UIAspectRatioConstraint")
-		ratio.AspectRatio = 0.78
-		ratio.Parent = slot
-
-		local button = Instance.new("TextButton")
-		button.Text = ""
-		button.AutoButtonColor = false
-		button.Size = UDim2.fromScale(1, 1)
-		button.BackgroundColor3 = Color3.fromRGB(240, 230, 255)
-		corner(button, 12)
-		local cardStroke = stroke(button, 2, Color3.fromRGB(20, 10, 30))
-		button.Parent = slot
-
-		local cardPortrait = makePortrait(button)
-		cardPortrait.Position = UDim2.fromScale(0.08, 0.06)
-		cardPortrait.Size = UDim2.fromScale(0.84, 0.62)
-
-		local nameLabel = label(button, "", UDim2.fromScale(0.92, 0.24), UDim2.fromScale(0.04, 0.72))
-
-		local cost = Instance.new("Frame")
-		cost.AnchorPoint = Vector2.new(0.5, 0.5)
-		cost.Position = UDim2.fromScale(0.12, 0.08)
-		cost.Size = UDim2.fromScale(0.36, 0.36)
-		cost.SizeConstraint = Enum.SizeConstraint.RelativeXX
-		cost.BackgroundColor3 = AURA_COLOR
-		cost.ZIndex = 3
-		corner(cost, 100)
-		stroke(cost, 2, Color3.fromRGB(20, 10, 30))
-		cost.Parent = button
-		local costLabel = label(cost, "", UDim2.fromScale(0.8, 0.8), UDim2.fromScale(0.1, 0.1))
-		costLabel.ZIndex = 4
-
-		-- Grijs vlak als je te weinig Aura hebt.
-		local dim = Instance.new("Frame")
-		dim.Size = UDim2.fromScale(1, 1)
-		dim.BackgroundColor3 = Color3.new(0, 0, 0)
-		dim.BackgroundTransparency = 0.45
-		dim.ZIndex = 2
-		corner(dim, 12)
-		dim.Parent = button
-
-		button.Activated:Connect(function()
+		UIKit.aspect(slot, 0.8)
+		local view = makeCard(slot, false)
+		view.Button.Activated:Connect(function()
+			UIKit.pop(view.Button, 0.9, 0.2)
 			onCardPressed(i)
 		end)
-
-		cardButtons[i] = {
-			Button = button,
-			Portrait = cardPortrait,
-			NameLabel = nameLabel,
-			CostLabel = costLabel,
-			Dim = dim,
-			Stroke = cardStroke,
-			CardId = "",
-		}
+		hand[i] = view
 	end
 
-	-- Aura-balk.
-	local barBack = Instance.new("Frame")
-	barBack.AnchorPoint = Vector2.new(0.5, 0)
-	barBack.Position = UDim2.fromScale(0.5, 0.79)
-	barBack.Size = UDim2.fromScale(0.9, 0.14)
-	barBack.BackgroundColor3 = Color3.fromRGB(25, 15, 40)
-	corner(barBack, 10)
-	stroke(barBack, 2, Color3.fromRGB(20, 10, 30))
-	barBack.Parent = panel
+	-- Aura-balk met bol en 10 vakjes.
+	local auraRow = UIKit.frame(content, "AuraRow", UDim2.fromScale(1, 0.17), UDim2.fromScale(0, 0.81))
 
-	local fill = Instance.new("Frame")
-	fill.Size = UDim2.fromScale(0.5, 1)
-	fill.BackgroundColor3 = AURA_COLOR
-	fill.BorderSizePixel = 0
-	corner(fill, 10)
-	fill.Parent = barBack
-	local shine = Instance.new("UIGradient")
-	shine.Rotation = 90
-	shine.Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(180, 160, 200))
-	shine.Parent = fill
+	local track = UIKit.frame(
+		auraRow,
+		"Track",
+		UDim2.new(0.86, 0, 0.8, 0),
+		UDim2.fromScale(0.135, 0.1),
+		Color3.fromRGB(24, 12, 44)
+	)
+	UIKit.round(track)
+	UIKit.stroke(track, 3)
+
+	local partial = UIKit.frame(track, "Partial", UDim2.fromScale(0.5, 1), UDim2.fromScale(0, 0), C.AuraLight)
+	partial.BackgroundTransparency = 0.6
+	UIKit.round(partial)
+	auraPartial = partial
+
+	local fill = UIKit.frame(track, "Fill", UDim2.fromScale(0.5, 1), UDim2.fromScale(0, 0), C.Aura)
+	fill.ZIndex = 2
+	UIKit.round(fill)
+	UIKit.gradient(fill, C.AuraLight, C.Aura)
+	UIKit.shine(fill, 0.38, 0.6)
 	auraFill = fill
 
-	-- Streepjes per Aura-punt.
 	for i = 1, MAX_AURA - 1 do
-		local tick = Instance.new("Frame")
-		tick.Position = UDim2.fromScale(i / MAX_AURA, 0.15)
-		tick.Size = UDim2.new(0, 2, 0.7, 0)
-		tick.BackgroundColor3 = Color3.fromRGB(20, 10, 30)
-		tick.BackgroundTransparency = 0.4
-		tick.BorderSizePixel = 0
-		tick.ZIndex = 2
-		tick.Parent = barBack
+		local divider =
+			UIKit.frame(track, "Divider", UDim2.new(0, 3, 0.7, 0), UDim2.new(i / MAX_AURA, -1, 0.15, 0), C.Ink)
+		divider.BackgroundTransparency = 0.25
+		divider.ZIndex = 4
 	end
 
-	local l = label(barBack, "5", UDim2.fromScale(0.2, 1.3), UDim2.fromScale(0.02, -0.15))
-	l.TextXAlignment = Enum.TextXAlignment.Left
-	l.ZIndex = 3
+	local orb = UIKit.frame(auraRow, "Orb", UDim2.fromScale(1.7, 1.7), UDim2.fromScale(0.06, 0.5), C.Aura)
+	orb.AnchorPoint = Vector2.new(0.5, 0.5)
+	orb.SizeConstraint = Enum.SizeConstraint.RelativeYY
+	orb.ZIndex = 5
+	UIKit.round(orb)
+	UIKit.stroke(orb, 3)
+	UIKit.gradient(orb, C.AuraLight, Color3.fromRGB(120, 30, 200))
+	local orbShine = UIKit.frame(orb, "Shine", UDim2.fromScale(0.5, 0.28), UDim2.fromScale(0.25, 0.1), C.White)
+	orbShine.BackgroundTransparency = 0.6
+	orbShine.ZIndex = 6
+	UIKit.round(orbShine)
+	local l = UIKit.text(orb, "5", UDim2.fromScale(0.7, 0.7), UDim2.fromScale(0.15, 0.16), F.Title, 2.5)
+	l.ZIndex = 7
 	auraLabel = l
+	auraOrb = orb
 end
 
 local function buildOverlays(root: ScreenGui, onRematch: () -> ())
-	local big = label(root, "", UDim2.fromScale(0.8, 0.14), UDim2.fromScale(0.1, 0.33))
+	local big = UIKit.text(root, "", UDim2.fromScale(0.9, 0.14), UDim2.fromScale(0.5, 0.4), F.Title, 5)
+	big.AnchorPoint = Vector2.new(0.5, 0.5)
 	big.Visible = false
+	big.ZIndex = 15
 	bigLabel = big
 
-	local toast = label(root, "", UDim2.fromScale(0.8, 0.045), UDim2.fromScale(0.1, 1 - BattleUI.BottomFraction - 0.07))
-	toast.TextColor3 = Color3.fromRGB(255, 220, 120)
+	local toast = UIKit.frame(
+		root,
+		"Toast",
+		UDim2.fromScale(0.62, 0.05),
+		UDim2.fromScale(0.5, 1 - BattleUI.BottomFraction - 0.035),
+		C.Ink
+	)
+	toast.AnchorPoint = Vector2.new(0.5, 1)
+	toast.BackgroundTransparency = 0.15
 	toast.Visible = false
-	toastLabel = toast
+	toast.ZIndex = 15
+	UIKit.round(toast)
+	UIKit.stroke(toast, 2, C.Gold, 0.3)
+	local toastSize = Instance.new("UISizeConstraint")
+	toastSize.MaxSize = Vector2.new(460, 52)
+	toastSize.Parent = toast
+	local toastText = UIKit.text(toast, "", UDim2.fromScale(0.9, 0.7), UDim2.fromScale(0.05, 0.15), F.Body, 1.5)
+	toastText.TextColor3 = C.Gold
+	toastFrame = toast
+	toastLabel = toastText
 
-	local frame = Instance.new("Frame")
-	frame.Name = "Result"
-	frame.Size = UDim2.fromScale(1, 1)
-	frame.BackgroundColor3 = Color3.fromRGB(10, 5, 20)
-	frame.BackgroundTransparency = 0.35
+	-- Eindscherm.
+	local frame = UIKit.frame(root, "Result", UDim2.fromScale(1, 1), UDim2.fromScale(0, 0), Color3.new(0, 0, 0))
+	frame.BackgroundTransparency = 1
 	frame.Visible = false
-	frame.ZIndex = 10
-	frame.Parent = root
-	resultFrame = frame
+	frame.ZIndex = 20
+	frame.Active = true
 
-	local title = label(frame, "", UDim2.fromScale(0.8, 0.12), UDim2.fromScale(0.1, 0.25))
-	title.ZIndex = 11
-	resultTitle = title
-	local crowns = label(frame, "", UDim2.fromScale(0.6, 0.07), UDim2.fromScale(0.2, 0.4))
-	crowns.ZIndex = 11
-	resultCrowns = crowns
+	local rays = UIKit.frame(frame, "Rays", UDim2.fromScale(1.2, 1.2), UDim2.fromScale(0.5, 0.3))
+	rays.AnchorPoint = Vector2.new(0.5, 0.5)
+	rays.SizeConstraint = Enum.SizeConstraint.RelativeXX
+	for i = 0, 11 do
+		local holder = UIKit.frame(rays, "Ray", UDim2.fromScale(1, 1), UDim2.fromScale(0, 0))
+		holder.Rotation = i * 30
+		local beam = UIKit.frame(holder, "Beam", UDim2.fromScale(0.08, 0.5), UDim2.fromScale(0.46, 0), C.White)
+		local beamFade = Instance.new("UIGradient")
+		beamFade.Rotation = 90
+		beamFade.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 1),
+			NumberSequenceKeypoint.new(0.6, 0.7),
+			NumberSequenceKeypoint.new(1, 0.85),
+		})
+		beamFade.Parent = beam
+	end
 
-	local button = Instance.new("TextButton")
-	button.AnchorPoint = Vector2.new(0.5, 0)
-	button.Position = UDim2.fromScale(0.5, 0.55)
+	local title = UIKit.text(frame, "", UDim2.fromScale(0.92, 0.13), UDim2.fromScale(0.5, 0.24), F.Title, 6)
+	title.AnchorPoint = Vector2.new(0.5, 0.5)
+	local titleGradient = UIKit.gradient(title, C.Gold, C.GoldDark)
+
+	local crownRow = UIKit.frame(frame, "Crowns", UDim2.fromScale(0.6, 0.1), UDim2.fromScale(0.5, 0.37))
+	crownRow.AnchorPoint = Vector2.new(0.5, 0.5)
+	local layout = Instance.new("UIListLayout")
+	layout.FillDirection = Enum.FillDirection.Horizontal
+	layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	layout.VerticalAlignment = Enum.VerticalAlignment.Center
+	layout.Padding = UDim.new(0.03, 0)
+	layout.Parent = crownRow
+	local crowns: { TextLabel } = {}
+	for i = 1, 3 do
+		local crown = UIKit.text(crownRow, "👑", UDim2.fromScale(0.3, 1), UDim2.fromScale(0, 0), F.Title, 0)
+		crown.LayoutOrder = i
+		UIKit.aspect(crown, 1)
+		crowns[i] = crown
+	end
+
+	local score = UIKit.text(frame, "", UDim2.fromScale(0.8, 0.055), UDim2.fromScale(0.5, 0.47), F.Body, 2.5)
+	score.AnchorPoint = Vector2.new(0.5, 0.5)
+
+	local button = UIKit.button(frame, "OPNIEUW", C.Green, C.GreenDark)
+	button.AnchorPoint = Vector2.new(0.5, 0.5)
+	button.Position = UDim2.fromScale(0.5, 0.6)
 	button.Size = UDim2.fromScale(0.5, 0.09)
-	button.BackgroundColor3 = Color3.fromRGB(80, 200, 90)
-	button.Font = FONT
-	button.TextScaled = true
-	button.TextColor3 = Color3.new(1, 1, 1)
-	button.Text = "Opnieuw spelen"
-	button.ZIndex = 11
-	corner(button, 14)
-	stroke(button, 3, Color3.fromRGB(20, 60, 20))
-	local ratio = Instance.new("UIAspectRatioConstraint")
-	ratio.AspectRatio = 4
-	ratio.Parent = button
-	local padding = Instance.new("UIPadding")
-	padding.PaddingTop = UDim.new(0.15, 0)
-	padding.PaddingBottom = UDim.new(0.15, 0)
-	padding.Parent = button
-	button.Parent = frame
+	UIKit.aspect(button, 3.4)
 	button.Activated:Connect(function()
 		frame.Visible = false
 		onRematch()
 	end)
+
+	result = {
+		Frame = frame,
+		Rays = rays,
+		Title = title,
+		TitleGradient = titleGradient,
+		Crowns = crowns,
+		Score = score,
+		Button = button,
+	}
 end
 
 function BattleUI.init(playerGui: PlayerGui, onRematch: () -> ())
@@ -419,7 +558,7 @@ function BattleUI.init(playerGui: PlayerGui, onRematch: () -> ())
 	root.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	gui = root
 
-	buildTopBar(root)
+	buildScoreboard(root)
 	buildBottomPanel(root, function(index)
 		if selectedIndex == index then
 			setSelected(nil)
@@ -429,6 +568,16 @@ function BattleUI.init(playerGui: PlayerGui, onRematch: () -> ())
 	end)
 	buildOverlays(root, onRematch)
 	root.Parent = playerGui
+
+	local b = Lighting:FindFirstChild("BattleBlur")
+	if not (b and b:IsA("BlurEffect")) then
+		local created = Instance.new("BlurEffect")
+		created.Name = "BattleBlur"
+		created.Size = 0
+		created.Parent = Lighting
+		b = created
+	end
+	blur = b :: BlurEffect
 
 	-- Op pc: toetsen 1 t/m 4 kiezen een kaart, Escape annuleert.
 	local keys = { Enum.KeyCode.One, Enum.KeyCode.Two, Enum.KeyCode.Three, Enum.KeyCode.Four }
@@ -446,20 +595,44 @@ function BattleUI.init(playerGui: PlayerGui, onRematch: () -> ())
 		end
 	end)
 
-	-- Aura-balk loopt vloeiend door tussen de server-updates.
-	RunService.RenderStepped:Connect(function()
+	-- Elke frame: Aura-balk vloeiend bijwerken, kaarten grijs/kleur, stralen op het eindscherm laten draaien.
+	RunService.RenderStepped:Connect(function(dt: number)
 		local aura = BattleUI.currentAura()
-		local fill = auraFill
-		if fill then
-			fill.Size = UDim2.fromScale(math.clamp(aura / MAX_AURA, 0, 1), 1)
+		local whole = math.floor(aura)
+		local fill, partial = auraFill, auraPartial
+		if fill and partial then
+			fill.Size = UDim2.fromScale(whole / MAX_AURA, 1)
+			partial.Size = UDim2.fromScale(math.clamp(aura / MAX_AURA, 0, 1), 1)
 		end
-		local l = auraLabel
-		if l then
-			l.Text = tostring(math.floor(aura))
+		local l, orb = auraLabel, auraOrb
+		if l and orb then
+			l.Text = tostring(whole)
+			if whole > lastWholeAura then
+				UIKit.pop(orb, 1.25, 0.25)
+			end
+			-- Volle Aura: de bol pulseert om je eraan te herinneren een kaart te spelen.
+			if whole >= MAX_AURA then
+				UIKit.scale(orb).Scale = 1 + math.sin(os.clock() * 8) * 0.06
+			end
 		end
-		for _, card in cardButtons do
+		lastWholeAura = whole
+
+		for _, card in hand do
 			local data = Cards.get(card.CardId)
-			card.Dim.Visible = data ~= nil and data.Cost > aura
+			local affordable = data == nil or data.Cost <= aura
+			card.Dim.Visible = not affordable
+			if data and not affordable then
+				card.Charge.Size = UDim2.fromScale(1, math.clamp(aura / data.Cost, 0, 1))
+			end
+			if affordable and not card.Affordable then
+				UIKit.pop(card.Button, 1.1, 0.25)
+			end
+			card.Affordable = affordable
+		end
+
+		local r = result
+		if r and r.Frame.Visible then
+			r.Rays.Rotation += dt * 10
 		end
 	end)
 end
@@ -469,76 +642,82 @@ local function formatTime(seconds: number): string
 	return string.format("%d:%02d", s // 60, s % 60)
 end
 
+local function setCrowns(side: number, count: number)
+	for i, slot in crownSlots[side] do
+		local earned = i <= count
+		slot.TextTransparency = if earned then 0 else 0.7
+		if earned and i > shownCrowns[side] then
+			UIKit.pop(slot, 2.5, 0.45)
+		end
+	end
+	shownCrowns[side] = count
+end
+
 function BattleUI.update(snapshot: BattleTypes.Snapshot)
 	lastAura = snapshot.aura
 	lastAuraRate = snapshot.auraRate
 	lastAuraTime = os.clock()
 
-	for i, card in cardButtons do
+	for i, card in hand do
 		local id = snapshot.hand[i] or ""
 		if card.CardId ~= id then
-			card.CardId = id
-			local data = Cards.get(id)
-			if data then
-				card.Portrait.BackgroundColor3 = data.Color
-				card.NameLabel.Text = data.Name
-				card.CostLabel.Text = tostring(data.Cost)
-			end
-			-- Nieuwe kaart op deze plek: selectie vervalt.
+			local wasEmpty = card.CardId == ""
+			setCard(card, id)
+			-- Nieuwe kaart op deze plek: selectie vervalt en de kaart ploft erin.
 			if selectedIndex == i then
 				setSelected(nil)
 			end
+			if not wasEmpty then
+				UIKit.pop(card.Button, 0.3, 0.35)
+			end
 		end
 	end
-	local nextData = Cards.get(snapshot.nextCard)
-	local portrait = nextCardPortrait
-	if nextData and portrait then
-		portrait.BackgroundColor3 = nextData.Color
+	local preview = nextCard
+	if preview and preview.CardId ~= snapshot.nextCard then
+		setCard(preview, snapshot.nextCard)
+		UIKit.pop(preview.Button, 0.5, 0.3)
 	end
 
 	local timer = timerLabel
 	if timer then
-		if snapshot.phase == "overtime" then
-			timer.Text = formatTime(snapshot.timeLeft)
-			timer.TextColor3 = Color3.fromRGB(255, 120, 120)
-		elseif snapshot.phase == "countdown" then
-			timer.Text = formatTime(GameConfig.Battle.MatchTime)
-			timer.TextColor3 = Color3.new(1, 1, 1)
-		else
-			timer.Text = formatTime(snapshot.timeLeft)
-			timer.TextColor3 = if snapshot.timeLeft <= 10 then Color3.fromRGB(255, 120, 120) else Color3.new(1, 1, 1)
+		local seconds = if snapshot.phase == "countdown" then GameConfig.Battle.MatchTime else snapshot.timeLeft
+		timer.Text = formatTime(seconds)
+		local urgent = snapshot.phase == "overtime" or (snapshot.phase == "battle" and snapshot.timeLeft <= 10)
+		timer.TextColor3 = if urgent then Color3.fromRGB(255, 110, 110) else C.White
+		local second = math.ceil(snapshot.timeLeft)
+		if urgent and second ~= lastSecond and snapshot.timeLeft <= 10 then
+			UIKit.pop(timer, 1.35, 0.3)
 		end
-	end
-	local double = doubleLabel
-	if double then
-		double.Visible = snapshot.doubleAura
-	end
-	for side, crownLabel in crownLabels do
-		crownLabel.Text = `👑 {snapshot.crowns[side] or 0}`
+		lastSecond = second
 	end
 
-	local big = bigLabel
-	if big then
-		if snapshot.phase == "countdown" then
-			big.Visible = true
-			big.Text = tostring(math.max(1, math.ceil(snapshot.timeLeft)))
-		elseif snapshot.phase == "battle" and lastPhase == "countdown" then
-			big.Text = "Vechten!"
-			big.Visible = true
-			task.delay(1, function()
-				if big.Text == "Vechten!" then
-					big.Visible = false
-				end
-			end)
-		elseif snapshot.phase == "overtime" and lastPhase == "battle" then
-			big.Text = "Overtime!"
-			big.Visible = true
-			task.delay(1.5, function()
-				if big.Text == "Overtime!" then
-					big.Visible = false
-				end
-			end)
+	local badge = doubleBadge
+	if badge then
+		badge.Visible = snapshot.doubleAura
+		if snapshot.doubleAura and not lastDouble and snapshot.phase == "battle" then
+			banner("2x AURA!", C.AuraLight, 1.4)
+			UIKit.pop(badge, 2, 0.4)
 		end
+	end
+	lastDouble = snapshot.doubleAura
+
+	for side = 1, 2 do
+		local count = snapshot.crowns[side] or 0
+		if count ~= shownCrowns[side] then
+			setCrowns(side, count)
+		end
+	end
+
+	if snapshot.phase == "countdown" then
+		local n = math.max(1, math.ceil(snapshot.timeLeft))
+		local big = bigLabel
+		if big and (big.Text ~= tostring(n) or not big.Visible) then
+			banner(tostring(n), C.White)
+		end
+	elseif snapshot.phase == "battle" and lastPhase == "countdown" then
+		banner("VECHT!", C.Gold, 0.9)
+	elseif snapshot.phase == "overtime" and lastPhase == "battle" then
+		banner("OVERTIME!", Color3.fromRGB(255, 120, 90), 1.5)
 	end
 	if snapshot.phase == "ended" then
 		setSelected(nil)
@@ -547,35 +726,78 @@ function BattleUI.update(snapshot: BattleTypes.Snapshot)
 end
 
 function BattleUI.showStart()
-	local frame = resultFrame
-	if frame then
-		frame.Visible = false
+	local r = result
+	if r then
+		r.Frame.Visible = false
+	end
+	local b = blur
+	if b then
+		UIKit.tween(b, 0.3, { Size = 0 })
 	end
 	lastPhase = ""
+	lastDouble = false
+	shownCrowns = { 0, 0 }
+	setCrowns(1, 0)
+	setCrowns(2, 0)
 	setSelected(nil)
 end
 
-function BattleUI.showResult(result: string, crowns: { number })
-	local frame, title, crownText = resultFrame, resultTitle, resultCrowns
-	if not (frame and title and crownText) then
+function BattleUI.showResult(outcome: string, crowns: { number })
+	local r = result
+	if not r then
 		return
 	end
-	if result == "win" then
-		title.Text = "Gewonnen!"
-		title.TextColor3 = Color3.fromRGB(255, 220, 80)
-	elseif result == "lose" then
-		title.Text = "Verloren..."
-		title.TextColor3 = Color3.fromRGB(255, 120, 120)
-	else
-		title.Text = "Gelijkspel"
-		title.TextColor3 = Color3.new(1, 1, 1)
-	end
-	crownText.Text = `Jij 👑 {crowns[1] or 0}  -  {crowns[2] or 0} 👑 Bot`
 	local big = bigLabel
 	if big then
 		big.Visible = false
 	end
-	frame.Visible = true
+
+	local mine, theirs = crowns[1] or 0, crowns[2] or 0
+	if outcome == "win" then
+		r.Title.Text = "GEWONNEN!"
+		r.TitleGradient.Color = ColorSequence.new(Color3.fromRGB(255, 240, 120), C.GoldDark)
+	elseif outcome == "lose" then
+		r.Title.Text = "VERLOREN"
+		r.TitleGradient.Color = ColorSequence.new(Color3.fromRGB(255, 150, 150), Color3.fromRGB(200, 50, 70))
+	else
+		r.Title.Text = "GELIJKSPEL"
+		r.TitleGradient.Color = ColorSequence.new(Color3.fromRGB(220, 235, 255), Color3.fromRGB(120, 160, 230))
+	end
+	r.Score.Text = `Jij {mine}  -  {theirs} Bot`
+
+	-- Opbouw: donker scherm, titel ploft erin, kronen één voor één, dan de knop.
+	r.Frame.Visible = true
+	r.Frame.BackgroundTransparency = 1
+	UIKit.tween(r.Frame, 0.4, { BackgroundTransparency = 0.4 })
+	local b = blur
+	if b then
+		UIKit.tween(b, 0.4, { Size = 14 })
+	end
+	for _, ray in r.Rays:GetChildren() do
+		local beam = ray:FindFirstChild("Beam")
+		if beam and beam:IsA("Frame") then
+			beam.BackgroundColor3 = if outcome == "win" then C.Gold else Color3.fromRGB(160, 170, 210)
+		end
+	end
+	UIKit.pop(r.Title, 2.6, 0.5)
+	for i, crown in r.Crowns do
+		crown.TextTransparency = 0.75
+		if i <= mine then
+			task.delay(0.35 + i * 0.3, function()
+				crown.TextTransparency = 0
+				UIKit.pop(crown, 2.4, 0.4)
+			end)
+		end
+	end
+	r.Score.TextTransparency = 1
+	task.delay(0.4, function()
+		UIKit.tween(r.Score, 0.3, { TextTransparency = 0 })
+	end)
+	r.Button.Visible = false
+	task.delay(0.6 + mine * 0.3, function()
+		r.Button.Visible = true
+		UIKit.pop(r.Button, 0.4, 0.4)
+	end)
 end
 
 function BattleUI.getGui(): ScreenGui?
