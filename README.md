@@ -178,6 +178,30 @@ en de donkere vlakjes voor de klok en de namen. Upload dit plaatje op dezelfde m
 
 Plaatjes aanpassen: verander `tools/make_ui_atlas.py`, draai `python3 tools/make_ui_atlas.py` en upload het nieuwe bestand opnieuw (nieuw ID).
 
+## Geluid en muziek aanzetten (eenmalig)
+
+Alle geluidseffecten en de muziek zijn **zelf gemaakt** met `tools/audio/generate.py` (pure wiskunde: geen samples of
+muziek van anderen, dus geen rechtenproblemen). De bestanden staan in `assets/audio/` (42 stuks, `.ogg`).
+De code staat al klaar: zolang een geluid geen ID heeft, blijft het gewoon stil.
+
+1. Open je place in Studio en kies **Window > Asset Manager**.
+2. Klik op **Bulk Import** en selecteer alle `.ogg`-bestanden in `assets/audio/` (Ctrl+A in die map). Gratis, maar Roblox
+   keurt audio eerst even goed; dat duurt meestal een paar minuten.
+3. Open de map **Audio** in de Asset Manager, selecteer alle nieuwe geluiden, klik met rechts en kies **Insert**.
+   Er komen nu Sound-objecten in Workspace met dezelfde namen als de bestanden.
+4. Plak deze regel in de **Command Bar** (View > Command Bar) en druk op Enter:
+
+   ```lua
+   local t={} for _,s in workspace:GetDescendants() do if s:IsA("Sound") then table.insert(t, s.Name.." = "..s.SoundId) end end table.sort(t) print(table.concat(t,"\n"))
+   ```
+
+5. Kopieer wat in de **Output** staat en stuur het naar Claude (of zet elk ID zelf bij `Id = ""` in
+   `src/client/Sounds.luau`). Daarna mag je de Sounds in Workspace weer verwijderen.
+
+Volume aanpassen: in `src/client/Sounds.luau` heeft elk geluid een `Volume`. Welk geluid een kaart maakt staat in
+`src/client/BattleAudio.luau` (`CARD_SOUNDS`). Geluiden aanpassen: verander `tools/audio/sfx.py` of `tools/audio/music.py`,
+draai `python tools/audio/generate.py` (nodig: Python met numpy en scipy, en ffmpeg) en upload het nieuwe bestand opnieuw.
+
 ## Problemen oplossen
 
 | Probleem | Oplossing |
