@@ -520,7 +520,8 @@ local function createTowerBars()
 	for _, spot in ArenaLayout.Towers do
 		-- Kleine, compacte balk zoals in het genre: bij de tegenstander boven de toren, bij jou eronder
 		-- (aan de kant van de camera), zodat de balken de torens niet bedekken.
-		local mine = spot.Side == 1
+		-- De koningstoren van jezelf krijgt de balk ook erboven: eronder valt hij achter het kaartpaneel.
+		local mine = spot.Side == 1 and not spot.IsKing
 		local barY = if mine then spot.Y - (if spot.IsKing then 2.9 else 2.3) else spot.Y
 		local barHeight = if mine then 0.5 elseif spot.IsKing then KING_TOWER_TOP + 5 else SIDE_TOWER_TOP + 4.5
 		local anchor = Effects.newPart(

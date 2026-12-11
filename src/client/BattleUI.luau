@@ -338,27 +338,26 @@ end
 
 -- Naambordje zoals in het genre: donker doorschijnend plaatje met een streep in de teamkleur,
 -- de naam in de teamkleur en daaronder de drie kronen.
-local function playerCard(parent: Instance, side: number, size: UDim2, position: UDim2)
+local function playerCard(parent: Instance, side: number, size: UDim2, position: UDim2, alignRight: boolean?)
 	local team = GameConfig.TeamColors[side]
-	local plate = UIKit.plate(parent, if side == 1 then "You" else "Opponent", size, position, C.Ink, 0.3)
-	local accent = UIKit.frame(plate, "Accent", UDim2.new(0, 4, 1, -8), UDim2.fromOffset(4, 4), team)
-	accent.ZIndex = plate.ZIndex + 2
-	UIKit.corner(accent, 2)
+	-- Geen paneel erachter (zoals in het genre): alleen een dikke naam in de teamkleur met een donkere rand,
+	-- en de kronen eronder.
+	local plate = UIKit.frame(parent, if side == 1 then "You" else "Opponent", size, position)
 	local name = UIKit.text(
 		plate,
 		if side == 1 then "JIJ" else "BOT",
-		UDim2.new(1, -18, 0.46, 0),
-		UDim2.new(0, 13, 0.07, 0),
+		UDim2.new(1, 0, 0.5, 0),
+		UDim2.fromScale(0, 0),
 		F.Title,
-		2
+		2.5
 	)
-	name.TextXAlignment = Enum.TextXAlignment.Left
-	name.TextColor3 = tint(team, 0.35)
-	maxText(name, 24)
-	local row = UIKit.frame(plate, "Crowns", UDim2.new(1, -18, 0.4, 0), UDim2.new(0, 12, 0.54, 0))
+	name.TextXAlignment = if alignRight then Enum.TextXAlignment.Right else Enum.TextXAlignment.Left
+	name.TextColor3 = tint(team, 0.3)
+	maxText(name, 30)
+	local row = UIKit.frame(plate, "Crowns", UDim2.new(1, 0, 0.46, 0), UDim2.fromScale(0, 0.52))
 	local layout = Instance.new("UIListLayout")
 	layout.FillDirection = Enum.FillDirection.Horizontal
-	layout.HorizontalAlignment = Enum.HorizontalAlignment.Left
+	layout.HorizontalAlignment = if alignRight then Enum.HorizontalAlignment.Right else Enum.HorizontalAlignment.Left
 	layout.VerticalAlignment = Enum.VerticalAlignment.Center
 	layout.Padding = UDim.new(0, 3)
 	layout.Parent = row
@@ -372,7 +371,7 @@ end
 
 -- Klok: klein donker plaatje met "TIJD" en de resterende tijd, rechts uitgelijnd.
 local function timerCard(parent: Instance, size: UDim2, position: UDim2)
-	local plate = UIKit.plate(parent, "Clock", size, position, C.Ink, 0.3)
+	local plate = UIKit.plate(parent, "Clock", size, position, Color3.fromRGB(20, 16, 34), 0.12)
 	local small = UIKit.text(plate, "TIJD", UDim2.new(1, -14, 0.34, 0), UDim2.new(0, 7, 0.06, 0), F.Body, 1.5)
 	small.TextXAlignment = Enum.TextXAlignment.Right
 	small.TextColor3 = Color3.fromRGB(255, 214, 90)
@@ -424,17 +423,18 @@ local function buildSidePanels(root: ScreenGui): (Frame, Frame)
 		size.MaxSize = Vector2.new(260, math.huge)
 		size.Parent = side
 	end
-	playerCard(left, 2, UDim2.new(1, 0, 0.11, 0), UDim2.fromScale(0, 0.04))
-	playerCard(left, 1, UDim2.new(1, 0, 0.11, 0), UDim2.fromScale(0, 0.68))
+	-- Rechts uitgelijnd, zodat naam en kronen tegen het speelveld aan staan.
+	playerCard(left, 2, UDim2.new(1, 0, 0.13, 0), UDim2.fromScale(0, 0.03), true)
+	playerCard(left, 1, UDim2.new(1, 0, 0.13, 0), UDim2.fromScale(0, 0.84), true)
 	timerCard(right, UDim2.new(1, 0, 0.12, 0), UDim2.fromScale(0, 0.04))
 	doubleBadge(right, UDim2.fromScale(0.7, 0.055), UDim2.fromScale(1, 0.18))
 	return left, right
 end
 
 local function buildBottomPanel(root: Frame, onCardPressed: (number) -> ())
-	local panel = UIKit.frame(root, "Hand", UDim2.fromScale(1, BattleUI.BottomFraction), UDim2.fromScale(0, 1), C.Panel)
+	local panel = UIKit.frame(root, "Hand", UDim2.fromScale(1, BattleUI.BottomFraction), UDim2.fromScale(0, 1), C.White)
 	panel.AnchorPoint = Vector2.new(0, 1)
-	UIKit.gradient(panel, Color3.fromRGB(52, 46, 112), Color3.fromRGB(24, 20, 58))
+	UIKit.gradient(panel, Color3.fromRGB(78, 70, 176), Color3.fromRGB(38, 32, 96))
 
 	-- Zachte schaduw boven het paneel, zodat de arena er "achter" lijkt te liggen.
 	local shadeFrame = UIKit.frame(panel, "Shade", UDim2.new(1, 0, 0, 28), UDim2.new(0, 0, 0, -28), C.Ink)
@@ -456,7 +456,7 @@ local function buildBottomPanel(root: Frame, onCardPressed: (number) -> ())
 	-- Volgende kaart (klein, links).
 	local nextSlot = UIKit.frame(content, "Next", UDim2.fromScale(0.11, 0.62), UDim2.fromScale(0, 0.1))
 	local nextTitle =
-		UIKit.text(nextSlot, "VOLGENDE", UDim2.fromScale(1.1, 0.2), UDim2.fromScale(-0.05, -0.04), F.Body, 1.5)
+		UIKit.text(nextSlot, "VOLGENDE", UDim2.fromScale(1.4, 0.22), UDim2.fromScale(-0.2, -0.06), F.Body, 1.5)
 	nextTitle.TextColor3 = Color3.fromRGB(255, 214, 90)
 	local nextHolder = UIKit.frame(nextSlot, "Holder", UDim2.fromScale(1, 0.78), UDim2.fromScale(0, 0.22))
 	UIKit.aspect(nextHolder, 0.8)
