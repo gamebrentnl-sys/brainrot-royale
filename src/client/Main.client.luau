@@ -41,6 +41,7 @@ local remotes = Net.setup()
 ProfileClient.init(remotes)
 
 local lastRewards: BattleTypes.BattleRewards? = nil
+local lobbyOk = false
 
 -- Terug naar de lobby: gevecht opruimen, camera los, lobby aan.
 local function backToLobby()
@@ -52,14 +53,23 @@ local function backToLobby()
 		battleGui.Enabled = false
 	end
 	remotes.LobbyAction:FireServer("Home")
-	LobbyUI.show(lastRewards)
+	if lobbyOk then
+		LobbyUI.show(lastRewards)
+	else
+		remotes.RequestBattle:FireServer()
+	end
 	lastRewards = nil
 end
 
 BattleUI.init(playerGui, backToLobby)
-LobbyUI.init(playerGui, function()
+-- Gaat er iets mis met de lobby, dan kun je in elk geval nog gevechten spelen (zie de Output).
+local lobbyError
+lobbyOk, lobbyError = pcall(LobbyUI.init, playerGui, function()
 	remotes.RequestBattle:FireServer()
 end)
+if not lobbyOk then
+	warn("[Lobby] Kon de lobby niet bouwen, je gaat meteen naar een gevecht:", lobbyError)
+end
 BattleAudio.init(playerGui)
 BattleUI.SelectionChanged:Connect(BattleAudio.cardSelected)
 
@@ -97,7 +107,9 @@ remotes.BattleEvent.OnClientEvent:Connect(function(event: BattleTypes.BattleEven
 		if typeof(origin) ~= "Vector3" then
 			return
 		end
-		LobbyUI.hide()
+		if lobbyOk then
+			LobbyUI.hide()
+		end
 		local battleGui = BattleUI.getGui()
 		if battleGui then
 			battleGui.Enabled = true
@@ -123,6 +135,10 @@ remotes.BattleState.OnClientEvent:Connect(function(snapshot: BattleTypes.Snapsho
 end)
 
 -- Je begint in de lobby.
-LobbyUI.show(nil)
+if lobbyOk then
+	LobbyUI.show(nil)
+else
+	remotes.RequestBattle:FireServer()
+end
 
 print(`[{GameConfig.GameName}] Client gestart voor {player.Name}.`)
