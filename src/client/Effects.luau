@@ -61,6 +61,32 @@ local function newPart(
 end
 Effects.newPart = newPart
 
+-- Zachte ronde schaduw op de grond: drie platte schijven over elkaar, naar buiten steeds doorzichtiger.
+-- Geen echte schaduw van Roblox, dus hij ziet er op elke grafische kwaliteit hetzelfde uit.
+function Effects.blobShadow(parent: Instance, position: Vector3, diameter: number): Model
+	local model = Instance.new("Model")
+	model.Name = "BlobShadow"
+	for i, layer in { { 1.25, 0.86 }, { 1.0, 0.78 }, { 0.72, 0.7 } } do
+		local part = Instance.new("Part")
+		part.Name = `Layer{i}`
+		part.Anchored = true
+		part.CanCollide = false
+		part.CanQuery = false
+		part.CanTouch = false
+		part.CastShadow = false
+		part.Shape = Enum.PartType.Cylinder
+		part.Material = Enum.Material.SmoothPlastic
+		part.Color = Color3.fromRGB(20, 30, 20)
+		part.Transparency = layer[2]
+		part.Size = Vector3.new(0.05, diameter * layer[1], diameter * layer[1])
+		part.CFrame = CFrame.new(position + Vector3.new(0, 0.01 * i, 0)) * CFrame.Angles(0, 0, math.pi / 2)
+		part.Parent = model
+	end
+	model.PrimaryPart = model:FindFirstChild("Layer1") :: BasePart
+	model.Parent = parent
+	return model
+end
+
 local function fadeOut(part: Instance, time: number, goal: { [string]: any })
 	local tween = TweenService:Create(part, TweenInfo.new(time, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), goal)
 	tween.Completed:Once(function()

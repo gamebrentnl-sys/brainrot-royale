@@ -41,6 +41,7 @@ local overlay: Frame
 local pageHolder: Frame
 local pages: { Frame } = {}
 local overlayCanvas: Frame
+local columnFrame: Frame
 local onBattle: () -> () = function() end
 
 -- Ranglijst
@@ -516,6 +517,7 @@ function LobbyUI.init(playerGui: PlayerGui, battleCallback: () -> ())
 	end
 
 	local column = UIKit.frame(root, "Column", UDim2.fromScale(1, 1), UDim2.fromScale(0.5, 0))
+	columnFrame = column
 	column.AnchorPoint = Vector2.new(0.5, 0)
 	column.ClipsDescendants = true
 
@@ -716,7 +718,7 @@ end
 
 -- Een kist gaat open (bericht van de server).
 function LobbyUI.playChest(reward: BattleTypes.ChestReward)
-	ChestReveal.play(overlayCanvas, reward, nil)
+	ChestReveal.play(columnFrame, reward, nil)
 end
 
 return LobbyUI

@@ -48,6 +48,7 @@ type UnitView = {
 	Side: number,
 	Model: Model,
 	Ring: Part,
+	Shadow: Model,
 	Highlight: Highlight?,
 	HpBar: BillboardGui,
 	HpFill: ImageLabel,
@@ -243,8 +244,9 @@ local function newHighlight(adornee: Instance, parent: Instance, side: number): 
 	local h = Instance.new("Highlight")
 	h.Adornee = adornee
 	h.DepthMode = Enum.HighlightDepthMode.Occluded
+	-- Geen omlijning (zachte look zoals in het genre); de Highlight is er alleen voor de witte flits.
 	h.OutlineColor = TEAM_INK[side] or TEAM_INK[1]
-	h.OutlineTransparency = 0
+	h.OutlineTransparency = 1
 	h.FillColor = Color3.new(1, 1, 1)
 	h.FillTransparency = 1
 	h.Parent = parent
@@ -287,6 +289,7 @@ local function createUnit(snap: BattleTypes.UnitSnapshot): UnitView?
 	local ringPart: Part = ring or Instance.new("Part")
 	ringPart.Transparency = 0.25
 	ringPart.Parent = folder
+	local shadow = Effects.blobShadow(folder, start, diameter + 1.6)
 
 	local root = model.PrimaryPart :: BasePart
 	local hpBar, hpFill = makeBar(folder, root, math.clamp(diameter * 16, 70, 110), height + 1.6, snap.side)
@@ -298,6 +301,7 @@ local function createUnit(snap: BattleTypes.UnitSnapshot): UnitView?
 		Side = snap.side,
 		Model = model,
 		Ring = ringPart,
+		Shadow = shadow,
 		Highlight = newHighlight(model, model, snap.side),
 		HpBar = hpBar,
 		HpFill = hpFill,
@@ -333,6 +337,7 @@ end
 -- (0,06 s op, 0,12 s weg). Pas dan het wolkje en de snippers.
 local function destroyUnit(view: UnitView)
 	view.HpBar:Destroy()
+	view.Shadow:Destroy()
 	local ring = view.Ring
 	local tween = TweenService:Create(ring, TweenInfo.new(0.15, Enum.EasingStyle.Quad), { Transparency = 1 })
 	tween.Completed:Once(function()
@@ -1050,6 +1055,7 @@ local function updateUnit(view: UnitView, dt: number, ground: number)
 		Juice.volume(height, stretch)
 	)
 	view.Ring.CFrame = CFrame.new(Vector3.new(nextPos.X, ground + 0.3, nextPos.Z)) * CFrame.Angles(0, 0, math.pi / 2)
+	view.Shadow:PivotTo(CFrame.new(Vector3.new(nextPos.X, ground + 0.22, nextPos.Z)) * CFrame.Angles(0, 0, math.pi / 2))
 
 	view.Flash, view.FlashHold = stepFlash(view.Flash, view.FlashHold, dt)
 	local h = view.Highlight
