@@ -17,21 +17,21 @@ local AnimeAtlas = require(script.Parent.AnimeAtlas)
 local Hud = {}
 
 -- Asset-ID van ui_atlas3.png na het uploaden (Image-ID, niet het Decal-ID).
-Hud.Atlas = "rbxassetid://102740545374262"
+Hud.Atlas = "rbxassetid://94951476219847"
 -- Asset-ID van ui_atlas4.png (homescherm en eindscherm: kisten, munten, knoppen, linten). Image-ID.
-Hud.LobbyAtlas = "rbxassetid://109950093105998"
+Hud.LobbyAtlas = "rbxassetid://74675805686457"
 -- Asset-ID van ui_home_arena.png (de 3D-arena midden op het homescherm). Image-ID.
-Hud.HomeArena = "rbxassetid://108165797289345"
+Hud.HomeArena = "rbxassetid://123765536403133"
 -- Asset-ID van ui_atlas_rewards.png (dagelijkse beloning en speeltijd-cadeaus). Image-ID.
-Hud.RewardAtlas = "rbxassetid://79462775822580"
+Hud.RewardAtlas = "rbxassetid://90305872960054"
 -- Asset-ID van ui_atlas5.png (instellingen en profiel: tandwiel, schuifjes, schakelaars, pop-up). Image-ID.
-Hud.MenuAtlas = "rbxassetid://127466555309922"
+Hud.MenuAtlas = "rbxassetid://120208439887706"
 -- Asset-ID van ui_atlas_emotes.png (anime-emotes, emote-knop, ballon, mute-knop). Image-ID.
 -- Leeg = de emotes tonen een emoji als reserve tot het plaatje geüpload is.
-Hud.EmoteAtlas = ""
+Hud.EmoteAtlas = "rbxassetid://82462211136954"
 -- Asset-ID van ui_atlas_anime.png (anime-extra's: kaartranden per zeldzaamheid, sakura-blaadjes,
 -- snelheidslijnen, golfjestegel). Image-ID. Leeg = die extra's worden gewoon overgeslagen.
-Hud.AnimeAtlas = ""
+Hud.AnimeAtlas = "rbxassetid://92985458905034"
 
 Hud.DesignWidth = 1080
 
