@@ -56,8 +56,10 @@ local GameConfig = {
 		Enabled = true,
 		-- Kijkt een model na het importeren de verkeerde kant op? Zet dit dan op 180 (graden).
 		Yaw = 0,
-		-- Extra draai voor helden (alles behalve torens): de Blender-helden kijken na import naar achteren.
-		CharacterYaw = 180,
+		-- Extra draai voor helden (alles behalve torens). 0 = zoals op het veld goed staat.
+		CharacterYaw = 0,
+		-- Extra draai van geimporteerde helden in kaartplaatjes (de kaartcamera kijkt van de andere kant).
+		CardYaw = 180,
 		-- Asset-ID's van geüploade modellen (naam -> ID). De server laadt ze bij het starten in ArtModels.
 		-- Leeg = alleen modellen die je zelf in ArtModels hebt gezet.
 		AssetIds = {
