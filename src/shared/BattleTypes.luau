@@ -123,4 +123,13 @@ export type RewardResult = {
 	chest: ChestReward?, -- als het een kist of kaarten waren: wat erin zat (al gegeven)
 }
 
+-- Beloning uit de Aura Pass die net gepakt is (een kist komt via ChestOpened).
+export type PassClaim = {
+	track: string, -- "Free" of "Premium"
+	tier: number,
+	kind: string, -- "Gold", "Gems", "Chest", "Cards", "Card", "Skin" of "Emote"
+	amount: number,
+	id: string, -- kaart-, skin- of emote-id (of soort kist)
+}
+
 return {}

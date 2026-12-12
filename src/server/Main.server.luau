@@ -10,8 +10,10 @@ local RunService = game:GetService("RunService")
 local GameConfig = require(ReplicatedStorage.Shared.GameConfig)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Progression = require(ReplicatedStorage.Shared.Progression)
+local Season = require(ReplicatedStorage.Shared.Season)
 local ArtLoader = require(script.Parent.ArtLoader)
 local Battle = require(script.Parent.Battle)
+local BattlePass = require(script.Parent.BattlePass)
 local Bot = require(script.Parent.Bot)
 local BattleTypes = require(ReplicatedStorage.Shared.BattleTypes)
 local Leaderboard = require(script.Parent.Leaderboard)
@@ -305,8 +307,8 @@ local function finishSide(match: Match, side: number, player: Player, result: st
 		Deck = table.clone(sides[side].Deck),
 		OppDeck = table.clone(sides[3 - side].Deck),
 	}, sides[side].Plays)
-	-- VIP-goud en Aura Pass XP (past `rewards` aan voor het eindscherm).
-	ShopServer.onBattle(player, data, result, sides[side].Crowns, rewards)
+	-- VIP-goud (past `rewards` aan voor het eindscherm).
+	ShopServer.onBattle(player, data, rewards)
 	-- Challenges: wat er in dit gevecht gebeurde telt mee.
 	Progress.challengeBattle(data, {
 		Result = result,
@@ -317,6 +319,8 @@ local function finishSide(match: Match, side: number, player: Player, result: st
 		Duration = math.max(0, match.Battle.Clock - GameConfig.Battle.CountdownTime),
 		Plays = sides[side].Plays,
 	})
+	-- Aura Pass XP (VIP krijgt een bonus).
+	rewards.passXp = BattlePass.onBattle(data, result, sides[side].Crowns, ShopServer.isVip(player), os.time())
 	Leaderboard.submit(player, data.Trophies)
 	PlayerData.push(player)
 	return rewards
@@ -494,6 +498,7 @@ local function onPlayerAdded(player: Player)
 	PlayerData.load(player, function(_, data)
 		Progress.refresh(data, os.time())
 		ShopServer.refresh(player, data, os.time())
+		BattlePass.refresh(data, os.time())
 		PlayerData.push(player)
 		task.spawn(function()
 			-- Winkelregels voor deze speler (NL/BE, VIP). Yields, dus los van de rest.
@@ -599,6 +604,7 @@ remotes.LobbyAction.OnServerEvent:Connect(function(player: Player, action: unkno
 	local time = os.time()
 	Progress.refresh(data, time)
 	ShopServer.refresh(player, data, time)
+	BattlePass.refresh(data, time)
 
 	local ok, err = true, nil :: string?
 	local reward: BattleTypes.ChestReward? = nil
@@ -647,12 +653,29 @@ remotes.LobbyAction.OnServerEvent:Connect(function(player: Player, action: unkno
 			result, err = Progress.claimGift(data, time, rng)
 		elseif typeof(a) == "string" and typeof(b) == "number" and b == b then
 			result, err = Progress.claimChallenge(data, a, math.floor(b), time, rng)
+			if result then
+				-- Missies geven ook Aura Pass XP.
+				BattlePass.addXp(data, if a == "Weekly" then Season.Xp.WeeklyMission else Season.Xp.DailyMission)
+			end
 		else
 			return
 		end
 		if result then
 			remotes.RewardClaimed:FireClient(player, result)
 		end
+	elseif action == "PassClaim" then
+		if typeof(a) == "string" and typeof(b) == "number" and b == b then
+			local claim
+			claim, reward, err = BattlePass.claim(data, a, b, time, rng)
+			if claim then
+				remotes.PassClaimed:FireClient(player, claim)
+			end
+		end
+	elseif action == "PassBuy" then
+		ok, err = BattlePass.buyPremium(data, time)
+	elseif action == "PassTier" then
+		-- Niet waar betaalde willekeurige items verboden zijn (NL/BE): de gratis rij heeft kisten.
+		ok, err = BattlePass.buyTier(data, time, ShopServer.isRestricted(player))
 	elseif action == "Shop" then
 		local shopResult
 		ok, err, shopResult = ShopServer.action(player, data, a, b, c, time)
@@ -735,6 +758,7 @@ task.spawn(function()
 					Progress.addPlaytime(data, dt, time)
 					or Progress.rollChallenges(data, time)
 					or ShopServer.refresh(p, data, time)
+					or BattlePass.refresh(data, time)
 				)
 			then
 				PlayerData.push(p)

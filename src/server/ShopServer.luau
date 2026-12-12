@@ -3,7 +3,7 @@
 --  * Robux: Developer Products via MarketplaceService.ProcessReceipt (gems, starterspakket, Aura Pass)
 --    en de VIP Game Pass. Een aankoop telt pas als hij is opgeslagen (geen dubbele of verloren aankopen).
 --  * Gems/goud: dagelijkse deals, goud, kisten en (later) skins, via LobbyAction "Shop".
---  * Aura Pass: XP na elk gevecht, beloningen pakken.
+--  * Aura Pass Premium kopen met Robux (de pas zelf: BattlePass.luau).
 -- Nederland/België (PolicyService ArePaidRandomItemsRestricted): kisten voor gems zijn daar "open kisten",
 -- de inhoud ligt vast en is zichtbaar vóór je koopt.
 
@@ -17,6 +17,7 @@ local BattleTypes = require(ReplicatedStorage.Shared.BattleTypes)
 local Cards = require(ReplicatedStorage.Shared.Cards)
 local Progression = require(ReplicatedStorage.Shared.Progression)
 local Shop = require(ReplicatedStorage.Shared.Shop)
+local BattlePass = require(script.Parent.BattlePass)
 local PlayerData = require(script.Parent.PlayerData)
 local Progress = require(script.Parent.Progress)
 
@@ -101,69 +102,6 @@ local function fixData(data: ProfileData)
 	end
 end
 
-local function givePassReward(data: ProfileData, reward: Shop.PassReward, r: ShopResult)
-	local amount = reward.Amount or 0
-	if reward.Kind == "Gold" then
-		data.Gold += amount
-		r.gold += amount
-	elseif reward.Kind == "Gems" then
-		data.Gems += amount
-		r.gems += amount
-	elseif reward.Kind == "Chest" then
-		local chest = Progress.rollChest(reward.Chest or "Snack", arenaOf(data), rng)
-		Progress.giveChest(data, chest)
-		r.chest = chest
-	elseif reward.Kind == "Cards" then
-		local rarity = reward.Rarity or "Common"
-		local id = Shop.passCard(data, rarity)
-		if id then
-			Progress.grantCards(data, id, amount)
-			table.insert(r.cards, { id = id, count = amount })
-		else
-			local gold = (Shop.CardGoldFallback[rarity] or 20) * amount
-			data.Gold += gold
-			r.gold += gold
-		end
-	end
-end
-
--- Pakt één trede (free = gratis rij, anders premium). Geeft een fout als het niet mag.
-local function claimTier(data: ProfileData, tier: number, free: boolean, r: ShopResult): string?
-	local reached = Shop.passTier(data.PassXp)
-	if tier < 1 or tier > Shop.Pass.Tiers or tier ~= math.floor(tier) then
-		return "Die trede bestaat niet"
-	end
-	if tier > reached then
-		return "Speel meer gevechten voor deze trede"
-	end
-	if not free and not data.PassPremium then
-		return "Koop Aura Pass Premium voor deze beloning"
-	end
-	local claimed = if free then data.PassFree else data.PassPaid
-	local key = tostring(tier)
-	if claimed[key] then
-		return "Al gepakt"
-	end
-	claimed[key] = true
-	givePassReward(data, Shop.passReward(tier, not free), r)
-	return nil
-end
-
--- Pakt alles wat klaarligt. Geeft het aantal gepakte beloningen.
-local function claimAll(data: ProfileData, r: ShopResult): number
-	local count = 0
-	local reached = Shop.passTier(data.PassXp)
-	for tier = 1, reached do
-		if not data.PassFree[tostring(tier)] and claimTier(data, tier, true, r) == nil then
-			count += 1
-		end
-		if data.PassPremium and not data.PassPaid[tostring(tier)] and claimTier(data, tier, false, r) == nil then
-			count += 1
-		end
-	end
-	return count
-end
-
 -- Geeft true als er iets veranderde (dan moet het profiel opnieuw naar de speler).
 function ShopServer.refresh(player: Player, data: ProfileData, now: number): boolean
 	fixData(data)
@@ -173,22 +111,7 @@ function ShopServer.refresh(player: Player, data: ProfileData, now: number): boo
 		data.Deals = Shop.makeDeals(data.Cards, arenaOf(data), day, player.UserId % 1000003)
 		changed = true
 	end
-	local season = Shop.season(now)
-	if data.PassSeason ~= season then
-		-- Nieuw seizoen. Wat je in het oude seizoen verdiende maar niet pakte krijg je alsnog.
-		if data.PassSeason > 0 then
-			local leftovers = result("Beloningen van vorig seizoen")
-			if claimAll(data, leftovers) > 0 and player.Parent then
-				task.defer(sendResult, player, leftovers)
-			end
-		end
-		data.PassSeason = season
-		data.PassXp = 0
-		data.PassPremium = false
-		data.PassFree = {}
-		data.PassPaid = {}
-		changed = true
-	end
+	-- Het seizoen van de Aura Pass wisselt in BattlePass.refresh.
 	-- Open kisten (NL/BE): de inhoud ligt al vast, zodat je ziet wat je koopt.
 	if ShopServer.isRestricted(player) then
 		for _, offer in Shop.ChestOffers do
@@ -222,6 +145,8 @@ local function grantProduct(data: ProfileData, id: string): ShopResult?
 		return r
 	elseif id == Shop.PassProduct.Id then
 		local r = result(Shop.PassProduct.Name)
+		-- Eerst het seizoen bijwerken, anders zou een seizoenswissel de net gekochte premium wissen.
+		BattlePass.refresh(data, os.time())
 		data.PassPremium = true
 		return r
 	end
@@ -403,19 +328,6 @@ function ShopServer.action(
 		local r = result(Progression.Chests[offer.Chest].Name)
 		r.chest = chest
 		return true, nil, r
-	elseif kind == "Pass" and typeof(arg) == "number" then
-		local r = result("Aura Pass")
-		local err = claimTier(data, arg, arg2 ~= "premium", r)
-		if err then
-			return false, err, nil
-		end
-		return true, nil, r
-	elseif kind == "PassAll" then
-		local r = result("Aura Pass")
-		if claimAll(data, r) == 0 then
-			return false, "Er ligt niets klaar", nil
-		end
-		return true, nil, r
 	elseif kind == "BuySkin" and typeof(arg) == "string" then
 		local skin = Shop.skin(arg)
 		if not skin or not skin.ForSale then
@@ -467,14 +379,8 @@ end
 -- Haakjes voor de rest van de server
 ----------------------------------------------------------------------------------------------------
 
--- Na een gevecht: VIP-goud en Aura Pass XP. Pas `rewards` aan voor het eindscherm.
-function ShopServer.onBattle(
-	player: Player,
-	data: ProfileData,
-	resultName: string,
-	crowns: number,
-	rewards: BattleTypes.BattleRewards
-)
+-- Na een gevecht: VIP-goud. Pas `rewards` aan voor het eindscherm. (Aura Pass XP: BattlePass.onBattle.)
+function ShopServer.onBattle(player: Player, data: ProfileData, rewards: BattleTypes.BattleRewards)
 	local now = os.time()
 	ShopServer.refresh(player, data, now)
 	local isVip = ShopServer.isVip(player)
@@ -484,10 +390,6 @@ function ShopServer.onBattle(
 		rewards.gold += extra
 		rewards.vipGold = extra
 	end
-	local xp = Shop.battleXp(resultName, crowns, isVip)
-	local cap = Shop.Pass.Tiers * Shop.Pass.XpPerTier
-	data.PassXp = math.min(cap, data.PassXp + xp)
-	rewards.passXp = xp
 end
 
 -- Na "UnlockChest": VIP-kisten gaan sneller open.

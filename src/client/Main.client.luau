@@ -140,6 +140,11 @@ remotes.ShopResult.OnClientEvent:Connect(function(result)
 		ShopUI.result(result)
 	end
 end)
+remotes.PassClaimed.OnClientEvent:Connect(function(claim: BattleTypes.PassClaim)
+	if lobbyOk and type(claim) == "table" then
+		LobbyUI.passClaimed(claim)
+	end
+end)
 remotes.Notice.OnClientEvent:Connect(function(text: string)
 	if typeof(text) == "string" then
 		LobbyUI.toast(text)

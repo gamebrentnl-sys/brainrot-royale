@@ -16,8 +16,8 @@
 -- ArePaidRandomItemsRestricted). Voor die spelers zijn kisten in de winkel een "open kist": je ziet
 -- precies wat erin zit vóór je koopt. Voor anderen staan de kansen erbij.
 
-local Cards = require(script.Parent.Cards)
 local Progression = require(script.Parent.Progression)
+local Season = require(script.Parent.Season)
 
 local Shop = {}
 
@@ -69,7 +69,7 @@ Shop.VIP = {
 	PassId = 0,
 	GoldMultiplier = 2, -- goud na een gewonnen gevecht
 	ChestSpeed = 0.75, -- kisten gaan in 75% van de tijd open
-	PassXpBonus = 0.25, -- +25% Aura Pass XP
+	PassXpBonus = 0.25, -- +25% Aura Pass XP (de echte waarde staat in Season.Xp.VipBonus)
 	Perks = { "2x goud na winst", "Kisten 25% sneller open", "+25% Aura Pass XP" },
 }
 
@@ -196,131 +196,6 @@ function Shop.makeDeals(
 end
 
 ----------------------------------------------------------------------------------------------------
--- Aura Pass: seizoenspas met een gratis en een premium rij beloningen. XP uit elk gevecht.
-----------------------------------------------------------------------------------------------------
-
-Shop.Pass = {
-	Name = "Aura Pass",
-	Tiers = 30,
-	XpPerTier = 100,
-	SeasonLength = 28 * 24 * 3600, -- 4 weken (in Studio 60x sneller, net als kisten)
-	Epoch = 1796083200, -- 1 december 2026 00:00 UTC: begin van seizoen 1
-	WinXp = 30,
-	DrawXp = 15,
-	LoseXp = 10,
-	CrownXp = 5, -- per kroon die je pakt
-	SeasonNames = { "Sakura Storm", "Neon Nights", "Lantern Market", "Volcano Fury", "Frost Shrine", "Golden Aura" },
-}
-
--- Welk seizoen het nu is (1, 2, 3...) en wanneer het afloopt.
-function Shop.season(now: number): (number, number)
-	local length = Progression.scaled(Shop.Pass.SeasonLength)
-	local index = math.max(0, math.floor((now - Shop.Pass.Epoch) / length))
-	return index + 1, Shop.Pass.Epoch + (index + 1) * length
-end
-
-function Shop.seasonName(season: number): string
-	local names = Shop.Pass.SeasonNames
-	return names[(season - 1) % #names + 1]
-end
-
--- XP voor een gevecht (VIP krijgt een bonus).
-function Shop.battleXp(result: string, crowns: number, vip: boolean): number
-	local base = if result == "win"
-		then Shop.Pass.WinXp
-		elseif result == "draw" then Shop.Pass.DrawXp
-		else Shop.Pass.LoseXp
-	local xp = base + Shop.Pass.CrownXp * crowns
-	if vip then
-		xp = math.floor(xp * (1 + Shop.VIP.PassXpBonus) + 0.5)
-	end
-	return xp
-end
-
--- Een beloning in de pas. "Cards" = vaste kaarten (geen kans): de kaart van die zeldzaamheid uit je
--- deck die de meeste kaarten nodig heeft. Premium heeft geen kisten, zodat de betaalde rij nergens
--- willekeurig is (ook toegestaan in Nederland en België).
-export type PassReward = {
-	Kind: string, -- "Gold", "Gems", "Chest" of "Cards"
-	Amount: number?, -- goud, gems of aantal kaarten
-	Chest: string?,
-	Rarity: string?,
-}
-
-function Shop.passReward(tier: number, premium: boolean): PassReward
-	if premium then
-		if tier == Shop.Pass.Tiers then
-			return { Kind = "Cards", Rarity = "Legendary", Amount = 1 }
-		elseif tier % 10 == 0 then
-			return { Kind = "Cards", Rarity = "Epic", Amount = 3 }
-		elseif tier % 5 == 0 then
-			return { Kind = "Cards", Rarity = "Rare", Amount = 10 }
-		elseif tier % 3 == 0 then
-			return { Kind = "Gems", Amount = 20 }
-		end
-		return { Kind = "Gold", Amount = 100 + 20 * tier }
-	end
-	if tier == Shop.Pass.Tiers then
-		return { Kind = "Chest", Chest = "Giant" }
-	elseif tier % 10 == 0 then
-		return { Kind = "Chest", Chest = "Magic" }
-	elseif tier % 5 == 0 then
-		return { Kind = "Chest", Chest = "Golden" }
-	elseif tier % 4 == 0 then
-		return { Kind = "Gems", Amount = 10 }
-	end
-	return { Kind = "Gold", Amount = 40 + 10 * tier }
-end
-
--- Op welke trede je zit met deze XP (0 = nog niets) en hoeveel XP je in de volgende trede hebt.
-function Shop.passTier(xp: number): (number, number)
-	local tier = math.min(Shop.Pass.Tiers, math.floor(xp / Shop.Pass.XpPerTier))
-	local into = if tier >= Shop.Pass.Tiers then Shop.Pass.XpPerTier else xp - tier * Shop.Pass.XpPerTier
-	return tier, into
-end
-
--- Welke kaart een "Cards"-beloning geeft (vast, geen kans). nil = geen kaart van die zeldzaamheid
--- te vinden; dan krijg je goud.
-function Shop.passCard(data: Progression.ProfileData, rarity: string): string?
-	local best: string? = nil
-	local bestNeed = -math.huge
-	local function consider(id: string, inDeck: boolean)
-		local card = Cards.get(id)
-		if not card or card.Rarity ~= rarity then
-			return
-		end
-		local entry = data.Cards[id]
-		local need = 0
-		if entry then
-			need = (Progression.copiesNeeded(card.Rarity, entry.Level) or 0) - entry.Count
-		end
-		local score = need + (if inDeck then 100000 else 0)
-		if score > bestNeed or (score == bestNeed and best ~= nil and id < best) then
-			best, bestNeed = id, score
-		end
-	end
-	for _, id in data.Deck do
-		consider(id, true)
-	end
-	if best then
-		return best
-	end
-	for id in data.Cards do
-		consider(id, false)
-	end
-	if best then
-		return best
-	end
-	for _, card in Progression.cardPool(Progression.arenaFor(data.Trophies).Index) do
-		consider(card.Id, false)
-	end
-	return best
-end
-
--- Goud dat je krijgt als er geen kaart van die zeldzaamheid is.
-Shop.CardGoldFallback = { Common = 10, Rare = 100, Epic = 1000, Legendary = 5000 } :: { [string]: number }
-
-----------------------------------------------------------------------------------------------------
 -- Skins (cosmetisch): de structuur staat klaar, ze zijn nog niet te koop tot ze in het gevecht te zien zijn.
 ----------------------------------------------------------------------------------------------------
 
@@ -365,6 +240,18 @@ function Shop.skin(id: string): Skin?
 		if skin.Id == id then
 			return skin
 		end
+	end
+	-- Skins uit de Aura Pass (alleen te verdienen, niet te koop).
+	local passSkin = Season.SkinById[id]
+	if passSkin then
+		return {
+			Id = passSkin.Id,
+			Card = passSkin.Card,
+			Name = passSkin.Name,
+			Gems = 0,
+			Tint = passSkin.Tint,
+			ForSale = false,
+		}
 	end
 	return nil
 end

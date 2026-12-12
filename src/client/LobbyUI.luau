@@ -17,7 +17,7 @@ local RunService = game:GetService("RunService")
 local BattleTypes = require(ReplicatedStorage.Shared.BattleTypes)
 local Challenges = require(ReplicatedStorage.Shared.Challenges)
 local Progression = require(ReplicatedStorage.Shared.Progression)
-local Shop = require(ReplicatedStorage.Shared.Shop)
+local Season = require(ReplicatedStorage.Shared.Season)
 local ChestReveal = require(script.Parent.ChestReveal)
 local DeckPage = require(script.Parent.DeckPage)
 local HomeScreen = require(script.Parent.HomeScreen)
@@ -29,6 +29,7 @@ local ProfileClient = require(script.Parent.ProfileClient)
 local RewardsUI = require(script.Parent.RewardsUI)
 local ShopUI = require(script.Parent.ShopUI)
 local TrophyRoad = require(script.Parent.TrophyRoad)
+local BattlePassUI = require(script.Parent.BattlePassUI)
 local UIKit = require(script.Parent.UIKit)
 
 local C = UIKit.Colors
@@ -325,9 +326,10 @@ local function updateShopButtons(data: Progression.ProfileData)
 	if type(data.Deals) ~= "table" then
 		return
 	end
-	local free, passReady = ShopUI.badges(data)
-	local tier = Shop.passTier(data.PassXp or 0)
-	HomeScreen.setShopState(free, "Deals", passReady, `Trede {tier}`)
+	local free = ShopUI.badges(data)
+	local passReady = BattlePassUI.readyCount()
+	local tier = Season.tierFor(BattlePassUI.passXp())
+	HomeScreen.setShopState(free, "Deals", passReady, `Tier {tier}`)
 end
 
 local function refresh(data: Progression.ProfileData)
@@ -503,7 +505,8 @@ function LobbyUI.init(playerGui: PlayerGui, battleCallback: () -> ())
 		onPass = function()
 			MenuScreens.close()
 			RewardsUI.close()
-			ShopUI.open("pass")
+			ShopUI.close()
+			BattlePassUI.open()
 		end,
 		onDaily = RewardsUI.openDaily,
 		onGift = RewardsUI.openGift,
@@ -515,6 +518,11 @@ function LobbyUI.init(playerGui: PlayerGui, battleCallback: () -> ())
 	RewardsUI.init(column)
 	TrophyRoad.init(column)
 	ShopUI.build(column, function(text)
+		LobbyUI.toast(text)
+	end, function()
+		BattlePassUI.open()
+	end)
+	BattlePassUI.init(column, function(text)
 		LobbyUI.toast(text)
 	end)
 
@@ -612,6 +620,7 @@ function LobbyUI.init(playerGui: PlayerGui, battleCallback: () -> ())
 			if data then
 				HomeScreen.updateTimers(data)
 				RewardsUI.update()
+				BattlePassUI.update()
 				updateShopButtons(data)
 			end
 		end
@@ -682,6 +691,7 @@ function LobbyUI.hide()
 	gui.Enabled = false
 	LobbyScene.hide()
 	RewardsUI.close()
+	BattlePassUI.close()
 	MenuScreens.close()
 	ShopUI.close()
 	for _, child in overlay:GetChildren() do
@@ -700,6 +710,11 @@ function LobbyUI.rewardClaimed(result: BattleTypes.RewardResult)
 		return
 	end
 	RewardsUI.claimed(result)
+end
+
+-- Beloning uit de seizoenspas gepakt (bericht van de server).
+function LobbyUI.passClaimed(claim: BattleTypes.PassClaim)
+	BattlePassUI.claimed(claim)
 end
 
 -- Profiel van een andere speler (antwoord van de server).

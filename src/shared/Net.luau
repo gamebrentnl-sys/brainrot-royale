@@ -33,6 +33,8 @@ local names: { [string]: string } = {
 	ChestOpened = "ChestOpened",
 	-- server -> client: (RewardResult) dagelijkse beloning of speeltijd-cadeau gepakt
 	RewardClaimed = "RewardClaimed",
+	-- server -> client: (PassClaim) beloning uit de seizoenspas gepakt
+	PassClaimed = "PassClaimed",
 	-- server -> client: (tekst) korte melding, bijv. "Te weinig goud"
 	Notice = "Notice",
 	-- server -> client: ({ { Name, Trophies, UserId } }) de ranglijst

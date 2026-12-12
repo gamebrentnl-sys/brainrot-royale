@@ -60,6 +60,7 @@ local root: Frame? = nil
 local modalRoot: Frame? = nil
 local scroller: ScrollingFrame? = nil
 local currentTab = "shop"
+local openPass: () -> () = function() end
 local lastState = ""
 local toast: (string) -> () = function() end
 
@@ -752,165 +753,6 @@ local function shopSections(data: Progression.ProfileData): { Section }
 end
 
 ---------------------------------------------------------------------------
--- Tabblad Aura Pass
----------------------------------------------------------------------------
-
-local function passRewardArt(
-	face: Frame,
-	reward: Shop.PassReward,
-	data: Progression.ProfileData,
-	w: number,
-	h: number,
-	z: number
-)
-	if reward.Kind == "Chest" then
-		fit(face, HomeScreen.ChestArt[reward.Chest or "Snack"] or "chest_snack", 20, 10, w - 40, h - 70, z)
-		local kind = Progression.Chests[reward.Chest or "Snack"]
-		text(face, if kind then kind.Name else "", w / 2, h - 58, 30, { Align = 0.5 }, z + 6)
-	elseif reward.Kind == "Cards" then
-		local id = Shop.passCard(data, reward.Rarity or "Common")
-		if id then
-			miniCard(face, id, (w - 100) / 2 - 50, 14, 100, z)
-			text(face, `x{reward.Amount or 1}`, w / 2 + 70, 54, 44, { Align = 0.5 }, z + 6)
-			local rarity = RARITY_NAME[reward.Rarity or "Common"] or ""
-			text(face, rarity, w / 2, h - 58, 30, { Align = 0.5, Color = CREAM }, z + 6)
-		else
-			-- Nog geen kaart van die zeldzaamheid: je krijgt goud.
-			local gold = (Shop.CardGoldFallback[reward.Rarity or "Common"] or 10) * (reward.Amount or 1)
-			fit(face, "gold_pile", 30, 14, w - 60, h - 80, z)
-			text(face, thousands(gold), w / 2, h - 60, 40, { Align = 0.5, Color = GOLD_TEXT }, z + 6)
-		end
-	else
-		local piece = if reward.Kind == "Gems" then "gem_pile" else "gold_pile"
-		fit(face, piece, 30, 14, w - 60, h - 80, z)
-		local color = if reward.Kind == "Gems" then EPIC_TEXT else GOLD_TEXT
-		text(face, thousands(reward.Amount or 0), w / 2, h - 60, 40, { Align = 0.5, Color = color }, z + 6)
-	end
-end
-
-local function passCounts(data: Progression.ProfileData): number
-	local reached = Shop.passTier(data.PassXp)
-	local count = 0
-	for tier = 1, reached do
-		if not data.PassFree[tostring(tier)] then
-			count += 1
-		end
-		if data.PassPremium and not data.PassPaid[tostring(tier)] then
-			count += 1
-		end
-	end
-	return count
-end
-
-local function passHeader(data: Progression.ProfileData): Section
-	return {
-		h = 470,
-		build = function(f)
-			local now = ProfileClient.now()
-			local season, endsAt = Shop.season(now)
-			image(f, "panelBlue", 0, 0, CONTENT_W, 440, 1, 1.2)
-			text(f, `Seizoen {season}: {Shop.seasonName(season)}`, 40, 30, 48, { Align = 0 }, 5)
-			text(
-				f,
-				`Nog {ProfileClient.formatLeft(endsAt - now)}`,
-				CONTENT_W - 40,
-				40,
-				34,
-				{ Align = 1, Color = CREAM },
-				5
-			)
-			local tier, into = Shop.passTier(data.PassXp)
-			fit(f, "shieldBig", 30, 100, 150, 170, 3)
-			text(f, tostring(tier), 105, 152, 60, { Align = 0.5, Ink = BLUE_INK }, 6)
-			image(f, "barTrack", 200, 150, 700, 60, 2, 1.2)
-			local frac = if tier >= Shop.Pass.Tiers then 1 else into / Shop.Pass.XpPerTier
-			if frac > 0.04 then
-				image(f, "barGreen", 205, 155, math.max(40, 690 * frac), 50, 3, 1.2)
-			end
-			local barLabel = if tier >= Shop.Pass.Tiers then "Max!" else `{into}/{Shop.Pass.XpPerTier} XP`
-			text(f, barLabel, 550, 160, 34, { Align = 0.5 }, 6)
-			text(f, "Win gevechten voor XP. Kronen geven extra!", 200, 226, 30, { Align = 0, Color = CREAM }, 5)
-
-			if data.PassPremium then
-				image(f, "pill", 40, 300, 400, 100, 2, 1)
-				text(f, "Premium actief", 240, 324, 44, { Align = 0.5, Color = GOLD_TEXT, Ink = INK_GOLD }, 6)
-			else
-				local buy = pressable(f, "BuyPremium", 30, 280, 440, 140, function()
-					buyRobux(Shop.PassProduct.Id)
-				end)
-				image(buy, "buttonBigGold", 0, 0, 440, 140, 3, 1.1)
-				text(buy, "Premium", 220, 18, 50, { Align = 0.5, Ink = INK_GOLD }, 6)
-				price(buy, "Robux", robuxPrice(Shop.PassProduct.Id), 220, 78, 40, 6)
-			end
-			local ready = passCounts(data)
-			if ready > 0 then
-				local all = pressable(f, "ClaimAll", 490, 280, 420, 140, function()
-					ProfileClient.send("Shop", "PassAll")
-				end)
-				image(all, "buttonBigGreen", 0, 0, 420, 140, 3, 1.1)
-				text(all, `Pak alles ({ready})`, 210, 40, 50, { Align = 0.5, Ink = INK_GREEN }, 6)
-			end
-		end,
-	}
-end
-
-local function passRows(data: Progression.ProfileData): Section
-	local rowH = 250
-	return {
-		h = 80 + Shop.Pass.Tiers * rowH,
-		build = function(f)
-			text(f, "Gratis", 200, 10, 44, { Align = 0.5 }, 5)
-			text(f, "Premium", 740, 10, 44, { Align = 0.5, Color = GOLD_TEXT, Ink = INK_GOLD }, 5)
-			local reached = Shop.passTier(data.PassXp)
-			for tier = 1, Shop.Pass.Tiers do
-				local y = 80 + (tier - 1) * rowH
-				local unlocked = tier <= reached
-				-- Middenstreep met het nummer van de trede.
-				fit(f, "shieldBig", 410, y + 50, 120, 136, 3)
-				text(f, tostring(tier), 470, y + 92, 46, { Align = 0.5, Ink = BLUE_INK }, 6)
-				for track = 1, 2 do
-					local free = track == 1
-					local claimed = if free then data.PassFree[tostring(tier)] else data.PassPaid[tostring(tier)]
-					local canClaim = unlocked and not claimed and (free or data.PassPremium)
-					local tw, th = 380, 230
-					local x = if free then 10 else 550
-					local face = pressable(f, `Tier{tier}{track}`, x, y, tw, th, function()
-						if canClaim then
-							ProfileClient.send("Shop", "Pass", tier, if free then "free" else "premium")
-						elseif claimed then
-							toast("Al gepakt")
-						elseif not free and not data.PassPremium then
-							buyRobux(Shop.PassProduct.Id)
-						else
-							toast(`Nog {(tier * Shop.Pass.XpPerTier) - data.PassXp} XP nodig`)
-						end
-					end)
-					local piece = if claimed
-						then "panelDark"
-						elseif canClaim then "panelGold"
-						elseif free then "panelBlue"
-						else "panelEpic"
-					image(face, piece, 0, 0, tw, th, 2, 1)
-					passRewardArt(face, Shop.passReward(tier, not free), data, tw, th, 4)
-					if claimed then
-						fit(face, "check", tw - 90, 10, 80, 80, 14)
-					elseif not free and not data.PassPremium then
-						fit(face, "lock", tw - 80, 10, 64, 64, 14)
-					elseif canClaim then
-						image(face, "badge", tw - 70, -14, 64, 64, 14)
-						text(face, "!", tw - 38, -6, 40, { Align = 0.5 }, 16)
-					end
-				end
-			end
-		end,
-	}
-end
-
-local function passSections(data: Progression.ProfileData): { Section }
-	return { passHeader(data), passRows(data) }
-end
-
----------------------------------------------------------------------------
 -- Opbouw van het venster
 ---------------------------------------------------------------------------
 
@@ -924,7 +766,7 @@ local function buildContent(data: Progression.ProfileData)
 	if old then
 		old:Destroy()
 	end
-	local sections: { Section } = if currentTab == "pass" then passSections(data) else shopSections(data)
+	local sections: { Section } = shopSections(data)
 	local total = 20
 	for _, section in sections do
 		total += section.h
@@ -1022,15 +864,7 @@ local function selectTab(tab: string)
 		end
 		local holder = Hud.frame(frame, "TitleHolder", 0, 0, W, 300)
 		holder.ZIndex = 6
-		text(
-			holder,
-			if tab == "pass" then Shop.Pass.Name else "Winkel",
-			540,
-			142,
-			68,
-			{ Align = 0.5, Ink = BLUE_INK },
-			6
-		)
+		text(holder, "Winkel", 540, 142, 68, { Align = 0.5, Ink = BLUE_INK }, 6)
 	end
 	local old = scroller
 	if old then
@@ -1062,9 +896,13 @@ function ShopUI.isOpen(): boolean
 	return root ~= nil
 end
 
--- Opent de winkel (`tab` = "shop") of de Aura Pass ("pass").
+-- Opent de winkel (`tab` = "shop") of de Aura Pass ("pass", eigen scherm: BattlePassUI).
 function ShopUI.open(tab: string?)
 	ShopUI.close()
+	if tab == "pass" then
+		openPass()
+		return
+	end
 	layer.Visible = true
 	local r = Instance.new("Frame")
 	r.Name = "Shop"
@@ -1092,7 +930,12 @@ function ShopUI.open(tab: string?)
 
 	for i, name in { "shop", "pass" } do
 		local face = pressable(r, "Tab" .. name, 90 + (i - 1) * 460, 270, 440, 110, function()
-			if currentTab ~= name then
+			if name == "pass" then
+				-- De Aura Pass heeft een eigen scherm (horizontaal pad).
+				sound("UiClick")
+				ShopUI.close()
+				openPass()
+			elseif currentTab ~= name then
 				sound("UiClick")
 				selectTab(name)
 			end
@@ -1101,7 +944,7 @@ function ShopUI.open(tab: string?)
 		text(face, if name == "pass" then "Aura Pass" else "Winkel", 220, 28, 50, { Align = 0.5 }, 6)
 		tabFaces[name] = face
 	end
-	selectTab(tab or "shop")
+	selectTab("shop")
 end
 
 ---------------------------------------------------------------------------
@@ -1129,15 +972,15 @@ function ShopUI.result(r: Shop.ShopResult)
 	showResult(r)
 end
 
--- Voor de zijknoppen op het homescherm: ligt er een gratis deal klaar, en hoeveel pas-beloningen?
-function ShopUI.badges(data: Progression.ProfileData): (boolean, number)
+-- Voor de zijknop op het homescherm: ligt er een gratis deal klaar?
+function ShopUI.badges(data: Progression.ProfileData): boolean
 	local free = false
 	for _, item in data.Deals.Items do
 		if item.Price == 0 and not item.Bought then
 			free = true
 		end
 	end
-	return free, passCounts(data)
+	return free
 end
 
 ---------------------------------------------------------------------------
@@ -1145,9 +988,10 @@ end
 ---------------------------------------------------------------------------
 
 -- `column` = de 9:16-kolom van de lobby. Het venster ligt boven alles in de lobby.
-function ShopUI.build(column: Frame, toastFn: (string) -> ())
+function ShopUI.build(column: Frame, toastFn: (string) -> (), openPassFn: () -> ())
 	columnFrame = column
 	toast = toastFn
+	openPass = openPassFn
 	local l = Instance.new("Frame")
 	l.Name = "ShopLayer"
 	l.BackgroundTransparency = 1
@@ -1202,5 +1046,10 @@ function ShopUI.step(dt: number)
 		render(true)
 	end
 end
+
+-- Voor de Aura Pass: Robux-prijs van een product en het koopvenster openen.
+ShopUI.robuxPrice = robuxPrice
+ShopUI.buyRobux = buyRobux
+ShopUI.price = price
 
 return ShopUI

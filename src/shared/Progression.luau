@@ -550,9 +550,11 @@ export type ProfileData = {
 	PassPremium: boolean, -- premium gekocht voor dit seizoen
 	PassFree: { [string]: boolean }, -- gepakte gratis treden ("1", "2", ...)
 	PassPaid: { [string]: boolean }, -- gepakte premium treden
+	PassBattleDay: number, -- dag (dayIndex) van je laatste "eerste gevecht van de dag"-bonus
 	-- Skins (cosmetisch)
 	Skins: { [string]: boolean },
 	EquippedSkins: { [string]: string }, -- kaart-Id -> skin-Id
+	Emotes: { [string]: boolean }, -- emotes uit de Aura Pass (blijven na het seizoen)
 	Challenges: Challenges.State, -- dagelijkse en wekelijkse challenges (Shared/Challenges)
 	RoadClaimed: { [string]: boolean }, -- gepakte mijlpalen van de trofeeënweg (sleutel = trofeeën)
 	TutorialDone: boolean, -- speluitleg gespeeld (of overgeslagen)
@@ -608,8 +610,10 @@ function Progression.template(starterDeck: { string }): ProfileData
 		PassPremium = false,
 		PassFree = {},
 		PassPaid = {},
+		PassBattleDay = -1,
 		Skins = {},
 		EquippedSkins = {},
+		Emotes = {},
 		Challenges = Challenges.empty(),
 		RoadClaimed = {},
 	}
