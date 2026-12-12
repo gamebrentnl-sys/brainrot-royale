@@ -15,9 +15,14 @@ local PITCH = math.rad(72) -- hoe steil de camera naar beneden kijkt (90 = recht
 local FOV = 30 -- smalle lens: minder vertekening, de achterkant wordt niet veel kleiner dan de voorkant
 
 local currentCFrame: CFrame? = nil
-local shakeStrength = 0
-local shakeTime = 0
-local random = Random.new()
+-- Schudden volgens Squirrel Eiserloh (GDC 2016): grote momenten tellen "trauma" op (0 tot 1),
+-- de camera schudt met trauma² en vloeiende ruis, en het trauma zakt vanzelf weer.
+local trauma = 0
+local shakeClock = 0
+local TRAUMA_DECAY = 1.5 -- per seconde
+local MAX_OFFSET = 3 -- studs bij trauma 1 (de camera hangt ver weg, dus dit is op je scherm klein)
+local MAX_ROLL = math.rad(1.5)
+local NOISE_SPEED = 16
 local viewportConnection: RBXScriptConnection? = nil
 local layoutConnection: RBXScriptConnection? = nil
 local renderConnection: RBXScriptConnection? = nil
@@ -103,18 +108,22 @@ function CameraController.focus(origin: Vector3, layout: Layout, layoutChanged: 
 
 	if not renderConnection then
 		-- Houd de camera vast, ook als een standaard-script hem probeert te verplaatsen.
-		renderConnection = RunService.RenderStepped:Connect(function(dt)
+		renderConnection = RunService.RenderStepped:Connect(function(dt: number)
 			local cf = currentCFrame
 			local cam = Workspace.CurrentCamera
 			if cf and cam then
 				cam.CameraType = Enum.CameraType.Scriptable
-				-- Schudden bij explosies: kleine willekeurige verschuiving die snel uitdooft.
-				if shakeTime > 0 then
-					shakeTime = math.max(0, shakeTime - dt)
-					local amount = shakeStrength * shakeTime
+				-- Schudden bij grote knallen: vloeiende ruis, sterkte = trauma².
+				if trauma > 0 then
+					shakeClock += dt * NOISE_SPEED
+					local amount = trauma * trauma
+					local x = math.noise(shakeClock, 1.7) * 2
+					local y = math.noise(shakeClock, 9.3) * 2
+					local roll = math.noise(shakeClock, 23.1) * 2
 					cf = cf
-						* CFrame.new(random:NextNumber(-1, 1) * amount, random:NextNumber(-1, 1) * amount, 0)
-						* CFrame.Angles(0, 0, random:NextNumber(-1, 1) * amount * 0.01)
+						* CFrame.new(x * amount * MAX_OFFSET, y * amount * MAX_OFFSET, 0)
+						* CFrame.Angles(0, 0, roll * amount * MAX_ROLL)
+					trauma = math.max(0, trauma - TRAUMA_DECAY * dt)
 				end
 				cam.CFrame = cf
 			end
@@ -133,14 +142,17 @@ function CameraController.release()
 	layoutConnection = nil
 	renderConnection = nil
 	currentCFrame = nil
-	shakeTime = 0
+	trauma = 0
 end
 
--- Laat de camera even schudden. `strength` in studs (1 = licht, 4 = flinke knal).
-function CameraController.shake(strength: number, duration: number?)
-	local time = duration or 0.35
-	shakeStrength = math.max(shakeStrength * shakeTime, strength) / time
-	shakeTime = time
+-- Telt trauma op (0 tot 1). Richtwaarden: ontploffende troep 0,2, spreuk 0,45, toren 0,7, koning 1.
+function CameraController.addTrauma(amount: number)
+	trauma = math.clamp(trauma + amount, 0, 1)
+end
+
+-- Oude manier (sterkte in studs, 1 = licht, 3,5 = koningstoren); rekent om naar trauma.
+function CameraController.shake(strength: number, _duration: number?)
+	CameraController.addTrauma(strength / 3.5)
 end
 
 return CameraController
