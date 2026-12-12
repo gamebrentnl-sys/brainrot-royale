@@ -16,6 +16,11 @@ def tower(x, y, team, king=False):
     for dx in (-1, 1):
         for dy in (-1, 1):
             box((0.42 * s, 0.42 * s, 0.4 * s), (x + dx * 0.68 * s, y + dy * 0.68 * s, 1.95 * s + 0.3), stone, 0.06, ol=0.035)
+    flag_y = y
+    pole = mat((120, 80, 50), 0.7)
+    cyl(0.04, 1.0 * s, (x + 0.62 * s, y + 0.62 * s, 2.55 * s + 0.3), pole, ol=0.02, bevel=0)
+    flag = box((0.5 * s, 0.05, 0.32 * s), (x + 0.62 * s + 0.26 * s, y + 0.62 * s, 2.88 * s + 0.3), roof, 0.03, ol=0.02)
+    box((0.5 * s, 0.1, 0.62 * s), (x, y - 0.76 * s, 0.31 * s + 0.3), mat((110, 70, 40), 0.7), 0.05, ol=0.025)
     if king:
         icons.crown_model((x, y, 2.05 * s + 0.3), 0.45, mat((255, 205, 60), 0.3, 0.35))
 
@@ -31,10 +36,33 @@ def build():
         box((W, half, 0.5), (0, sy * (0.7 + half / 2), 0.05), grass, 0.22)
         box((W - 0.3, half - 0.2, 1.3), (0, sy * (0.7 + half / 2), -0.75), dirt, 0.3)
     light_grass = mat((140, 222, 96), 0.8)
+    tile = 0.9
     for sy in (-1, 1):
-        for i in range(0, 6, 2):
-            y = sy * (1.2 + i * 0.85 + 0.42)
-            box((W - 0.5, 0.85, 0.02), (0, y, 0.31), light_grass, 0, ol=0)
+        for j in range(6):
+            for i in range(9):
+                if (i + j) % 2:
+                    continue
+                x = -W / 2 + 0.45 + tile * (i + 0.5); y = sy * (0.95 + tile * (j + 0.5))
+                if abs(x) > W / 2 - 0.5 or abs(y) > L / 2 - 0.4:
+                    continue
+                box((tile, tile, 0.02), (x, y, 0.31), light_grass, 0, ol=0)
+    # stenen rand rond het speelveld
+    curb = mat((214, 206, 196), 0.75)
+    for sy in (-1, 1):
+        yc = sy * (0.7 + half / 2)
+        box((W + 0.1, 0.3, 0.28), (0, sy * (L / 2 - 0.05), 0.38), curb, 0.08, ol=0.03)
+        for sx in (-1, 1):
+            box((0.3, half, 0.28), (sx * (W / 2 - 0.02), yc, 0.38), curb, 0.08, ol=0.03)
+    # bomen in de hoeken
+    leaf = mat((70, 185, 70), 0.6, coat=0.2); trunk = mat((130, 80, 45), 0.8)
+    for tx, ty in ((-4.1, -6.0), (4.1, -5.9), (-4.1, 5.9), (4.15, 6.0), (-4.2, 2.6), (4.2, -2.7)):
+        cyl(0.13, 0.7, (tx, ty, 0.6), trunk, ol=0.025, bevel=0)
+        ball(0.6, (tx, ty, 1.2), leaf, (1, 1, 0.9), ol=0.04)
+        ball(0.42, (tx + 0.25, ty - 0.2, 1.55), leaf, ol=0.035)
+    # bloemetjes
+    for _ in range(26):
+        fx = random.choice((-1, 1)) * random.uniform(0.6, 1.8); fy = random.choice((-1, 1)) * random.uniform(1.6, 5.6)
+        ball(0.07, (fx, fy, 0.36), mat(random.choice(((255, 240, 120), (255, 140, 180), (255, 255, 255))), 0.5), (1, 1, 0.6), ol=0.012)
     rock = mat((150, 140, 160), 0.8)
     for _ in range(10):
         x = random.uniform(-W / 2 + 0.6, W / 2 - 0.6)
@@ -49,7 +77,7 @@ def build():
             box((1.0, 0.9, 0.14), (x + random.uniform(-0.05, 0.05), y, 0.33), path, 0.08, ol=0.025)
     # rivier met Aura-water
     box((W - 0.3, 1.6, 0.9), (0, 0, -0.4), mat((70, 50, 120), 0.8), 0.1, ol=0)
-    box((W - 0.2, 1.45, 0.1), (0, 0, 0.08), mat((150, 70, 240), 0.1, emit=0.35, coat=1), 0.05, ol=0)
+    box((W - 0.2, 1.45, 0.1), (0, 0, 0.08), mat((160, 80, 250), 0.08, emit=0.5, coat=1), 0.05, ol=0)
     wood = mat((176, 104, 50), 0.7)
     for x in (-2.6, 2.6):
         box((1.6, 2.2, 0.22), (x, 0, 0.4), wood, 0.06)

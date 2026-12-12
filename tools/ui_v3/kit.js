@@ -510,41 +510,86 @@ function rays(w, h, color) {
 }
 
 // ======================= Lobby v3 (na "niet Supercell genoeg"): stevige verlichte vakken =======================
+// Randen zijn een donkere tint van het onderdeel zelf (zoals de 3D-iconen), niet overal hetzelfde zwart.
+function shadeHex(hex, k) {
+  const n = parseInt(hex.slice(1), 16);
+  const c = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => Math.max(0, Math.min(255, Math.round(v * k))));
+  return '#' + c.map((v) => v.toString(16).padStart(2, '0')).join('');
+}
 const PAL3 = {
-  slot: { top: '#6f9bff', mid: '#4470ea', bot: '#2d4cc4', lip: '#1a2a80', rim: '#b4ccff' },
-  slotDark: { top: '#33408f', mid: '#28327a', bot: '#1f2763', lip: '#121845', rim: '#4b58b0' },
-  slotGold: { top: '#fff1a0', mid: '#ffcb3c', bot: '#f0a21a', lip: '#9c5206', rim: '#fffbe0' },
-  slotSteel: { top: '#a7b4d8', mid: '#7f8db8', bot: '#5f6c98', lip: '#353f66', rim: '#e0e8ff' },
+  slot: { top: '#7aa6ff', mid: '#4a78f0', bot: '#2f50c8', lip: '#1d2f8c', rim: '#c4d8ff' },
+  slotDark: { top: '#3a4799', mid: '#2b3683', bot: '#212a6a', lip: '#141a4c', rim: '#5866c0' },
+  slotGold: { top: '#fff3a8', mid: '#ffcf45', bot: '#f2a31c', lip: '#a3560a', rim: '#fffbe6' },
+  slotSteel: { top: '#b6c2e4', mid: '#8a98c4', bot: '#67749f', lip: '#3a446c', rim: '#eef2ff' },
 };
 function panel3(w, h, pal, r = 22) {
-  const s = slab(w, h, r, pal, { lip: 10, outline: 5, glossA: 0.12, rimTopOnly: true });
-  return svg(w, h, s.body, s.defs);
+  const ink = shadeHex(pal.lip, 0.45);
+  const s = slab(w, h, r, pal, { lip: 10, outline: 5, glossA: 0, rimTopOnly: true, ink });
+  const g = id('g');
+  // zachte lichtval van boven + fijne binnenrand
+  return svg(w, h, s.body + `<path d="${rr(10, 10, w - 20, (h - 20) * 0.42, r - 8)}" fill="url(#${g})"/>
+  <path d="${rr(8, 8, w - 16, h - 26, r - 6)}" fill="none" stroke="${shadeHex(pal.bot, 0.75)}" stroke-width="2" opacity="0.55"/>`,
+    s.defs + `<linearGradient id="${g}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0.28"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>`);
 }
 // Leeg kistvak: ingezakt, met binnenschaduw bovenaan.
 function slotEmpty3(w, h) {
   const g = id('g');
-  return svg(w, h, `<path d="${rr(3, 3, w - 6, h - 6, 20)}" fill="url(#${g})" stroke="${INK}" stroke-width="5"/>
-  <path d="${rr(8, 8, w - 16, 18, 12)}" fill="#000" opacity="0.25"/>
-  <path d="${rr(6, h - 14, w - 12, 6, 3)}" fill="#fff" opacity="0.08"/>`, grad(g, [[0, '#18205a'], [1, '#232c74']]));
+  return svg(w, h, `<path d="${rr(3, 3, w - 6, h - 6, 20)}" fill="url(#${g})" stroke="#0a0e36" stroke-width="5"/>
+  <path d="${rr(7, 7, w - 14, 22, 14)}" fill="#000" opacity="0.28"/>
+  <path d="${rr(10, h - 16, w - 20, 5, 3)}" fill="#8fa2ff" opacity="0.14"/>`, grad(g, [[0, '#161d55'], [1, '#222b72']]));
+}
+// Lint met plooien: lichtere voorkant, donkere omslag en een stiksel.
+function ribbon3(w, h, pal) {
+  const g = id('g'), ink = shadeHex(pal.lip, 0.5), e = h * 0.42, drop = h * 0.2;
+  const tail = (dir) => {
+    const x0 = dir < 0 ? 2 : w - 2, x1 = dir < 0 ? e + 10 : w - e - 10;
+    const mid = dir < 0 ? e * 0.42 : w - e * 0.42;
+    return `<path d="M${x0},${drop + 6} H${x1} V${h + drop - 4} H${x0} L${mid},${(drop + h) / 2 + 2} Z" fill="${shadeHex(pal.bot, 0.8)}" stroke="${ink}" stroke-width="5" stroke-linejoin="round"/>
+    <path d="M${x1},${h - 6} L${x1 + (dir < 0 ? 12 : -12)},${h - 6} L${x1},${h + drop - 4}Z" fill="${shadeHex(pal.lip, 0.8)}" stroke="${ink}" stroke-width="4" stroke-linejoin="round"/>`;
+  };
+  return svg(w, h + drop, tail(-1) + tail(1) + `
+  <path d="M${e},4 H${w - e} V${h - 6} H${e} Z" fill="url(#${g})" stroke="${ink}" stroke-width="5" stroke-linejoin="round"/>
+  <rect x="${e + 5}" y="9" width="${w - 2 * e - 10}" height="${(h - 16) * 0.38}" fill="#fff" opacity="0.22"/>
+  <path d="M${e + 9},14 H${w - e - 9} M${e + 9},${h - 16} H${w - e - 9}" stroke="${pal.rim}" stroke-width="2.5" stroke-dasharray="9 7" opacity="0.6"/>`,
+    grad(g, [[0, pal.top], [0.5, pal.mid], [1, pal.bot]]));
+}
+// Pil voor getallen: donker glas met binnenschaduw en een lichte onderrand.
+function pill3(w, h) {
+  const r = (h - 4) / 2;
+  return svg(w, h, `<path d="${rr(2, 2, w - 4, h - 4, r)}" fill="#0a0f3a" fill-opacity="0.82" stroke="#060926" stroke-width="3"/>
+  <path d="${rr(5, 4, w - 10, h * 0.32, r * 0.6)}" fill="#000" opacity="0.3"/>
+  <path d="${rr(8, h - 10, w - 16, 4, 2)}" fill="#7f95ff" opacity="0.25"/>`);
+}
+function bigButton3(w, h, pal) {
+  const ink = shadeHex(pal.lip, 0.5);
+  const s = slab(w, h, 28, pal, { lip: 16, outline: 6, glossA: 0, ink });
+  const g = id('g');
+  return svg(w, h, s.body + `<path d="${rr(16, 13, w - 32, (h - 34) * 0.42, 18)}" fill="url(#${g})"/>
+  <path d="${rr(12, h - 40, w - 24, 10, 5)}" fill="${pal.bot}" opacity="0.6"/>`,
+    s.defs + `<linearGradient id="${g}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0.6"/><stop offset="1" stop-color="#fff" stop-opacity="0.1"/></linearGradient>`);
 }
 function navBar3(w, h) {
   const g = id('g');
-  return svg(w, h, `<rect width="${w}" height="${h}" fill="url(#${g})"/><rect width="${w}" height="6" fill="#0b0f3a"/><rect y="6" width="${w}" height="4" fill="#6b7dff" opacity="0.8"/>`,
-    grad(g, [[0, '#2c3a9e'], [1, '#141a5c']]));
+  return svg(w, h, `<rect width="${w}" height="${h}" fill="url(#${g})"/><rect width="${w}" height="6" fill="#090c33"/><rect y="6" width="${w}" height="3" fill="#7d8cff" opacity="0.7"/>`,
+    grad(g, [[0, '#2a379a'], [1, '#121858']]));
 }
 function navActive3(w, h) {
   const g = id('g');
-  return svg(w, h, `<path d="${rr(3, 3, w - 6, h + 30, 26)}" fill="url(#${g})" stroke="${INK}" stroke-width="5"/>
-  <path d="${rr(10, 9, w - 20, 12, 6)}" fill="#fff" opacity="0.35"/>`,
-    grad(g, [[0, '#8fb4ff'], [0.35, '#5a86ff'], [1, '#2f55d6']]));
+  return svg(w, h, `<path d="${rr(3, 3, w - 6, h + 30, 26)}" fill="url(#${g})" stroke="#0d1a5c" stroke-width="5"/>
+  <path d="${rr(12, 10, w - 24, 14, 7)}" fill="#fff" opacity="0.4"/>`,
+    grad(g, [[0, '#9cc0ff'], [0.35, '#5f8cff'], [1, '#2f55d6']]));
 }
+// Achtergrond: diep blauw met een lichtgloed in het midden en zachte lichtvlekjes (geen harde strepen).
 function homeBg(w, h) {
-  const g = id('g'), pt = id('p');
+  const g = id('g'), r = id('r');
+  let dots = '';
+  const pts = [[120, 420, 60], [960, 520, 80], [880, 1000, 50], [160, 940, 70], [540, 260, 40], [1000, 260, 36], [70, 640, 30], [760, 1240, 44], [300, 1260, 34]];
+  for (const [x, y, s] of pts) dots += `<circle cx="${x}" cy="${y}" r="${s}" fill="#bfe0ff" opacity="0.07"/>`;
   return svg(w, h, `<rect width="${w}" height="${h}" fill="url(#${g})"/>
-  <rect width="${w}" height="${h}" fill="url(#${pt})" opacity="0.07"/>`,
-    grad(g, [[0, '#1d3fae'], [0.45, '#3a74ea'], [1, '#1c2f8c']]) +
-    `<pattern id="${pt}" width="90" height="90" patternUnits="userSpaceOnUse" patternTransform="rotate(30)"><rect width="45" height="90" fill="#fff"/></pattern>`);
+  <ellipse cx="${w / 2}" cy="${h * 0.34}" rx="${w * 0.62}" ry="${h * 0.3}" fill="url(#${r})"/>${dots}`,
+    grad(g, [[0, '#14307e'], [0.4, '#2c62d6'], [0.75, '#1f3fa6'], [1, '#101a5a']]) +
+    `<radialGradient id="${r}"><stop offset="0" stop-color="#a8dcff" stop-opacity="0.55"/><stop offset="1" stop-color="#a8dcff" stop-opacity="0"/></radialGradient>`);
 }
 if (typeof module !== 'undefined') {
-  module.exports = { PAL, INK, svg, rr, cardFrame, cardBack, auraDrop, shield, barTrack, barFill, hudBox, tray, auraTrack, auraFill, crown, orb, button, trophy, auraTrackPlain, softShadow, INK_RED, INK_BLUE, INK_CARD, cardFrame2, cardVignette, cardHalo, rarityStrip, tray2, well, drop2, PAL_GREY, barTrack2, barFill2, shield2, timerBox, auraTrack2, auraFill2, slab, coin, gem, plusButton, pill, badge, ribbon, bigButton, chest, navIcon, navBar, navActive, slot, rays, PAL3, panel3, slotEmpty3, navBar3, navActive3, homeBg };
+  module.exports = { PAL, INK, svg, rr, cardFrame, cardBack, auraDrop, shield, barTrack, barFill, hudBox, tray, auraTrack, auraFill, crown, orb, button, trophy, auraTrackPlain, softShadow, INK_RED, INK_BLUE, INK_CARD, cardFrame2, cardVignette, cardHalo, rarityStrip, tray2, well, drop2, PAL_GREY, barTrack2, barFill2, shield2, timerBox, auraTrack2, auraFill2, slab, coin, gem, plusButton, pill, badge, ribbon, bigButton, chest, navIcon, navBar, navActive, slot, rays, PAL3, panel3, slotEmpty3, navBar3, navActive3, homeBg, ribbon3, pill3, bigButton3, shadeHex };
 }

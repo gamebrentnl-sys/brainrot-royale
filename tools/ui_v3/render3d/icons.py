@@ -34,11 +34,11 @@ def mat(rgb, rough=0.45, metal=0.0, emit=0.0, coat=0.0):
     MATS[key] = m
     return m
 
-def ink_material():
+def ink_material(color=None):
     m = bpy.data.materials.new('ink'); m.use_nodes = True
     nt = m.node_tree; nt.nodes.clear()
     out = nt.nodes.new('ShaderNodeOutputMaterial'); em = nt.nodes.new('ShaderNodeEmission')
-    em.inputs[0].default_value = (*srgb((24, 14, 40)), 1)
+    em.inputs[0].default_value = color or (*srgb((24, 14, 40)), 1)
     tr = nt.nodes.new('ShaderNodeBsdfTransparent'); mix = nt.nodes.new('ShaderNodeMixShader')
     geo = nt.nodes.new('ShaderNodeNewGeometry'); lp = nt.nodes.new('ShaderNodeLightPath')
     mx = nt.nodes.new('ShaderNodeMath'); mx.operation = 'MAXIMUM'
@@ -49,7 +49,7 @@ def ink_material():
 
 def reset():
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    MATS.clear()
+    MATS.clear(); INKS.clear()
     global INK
     INK = ink_material()
 
@@ -66,8 +66,22 @@ def finalize(o, m, bevel=0.0, segs=4, sub=0, ol=0.05, smooth=True):
         for p in o.data.polygons: p.use_smooth = True
     if ol:
         s = o.modifiers.new('ol', 'SOLIDIFY'); s.thickness = ol; s.offset = 1; s.use_flip_normals = True; s.material_offset = 1
-        o.data.materials.append(INK)
+        o.data.materials.append(tinted_ink(m))
     return o
+
+INKS = {}
+def tinted_ink(m):
+    """Rand in een donkere tint van het materiaal zelf (zoals in geschilderde mobiele games), niet overal zwart."""
+    if m.name in INKS:
+        return INKS[m.name]
+    b = m.node_tree.nodes.get('Principled BSDF')
+    if not b:
+        return INK
+    r, g, bl, _ = b.inputs['Base Color'].default_value
+    k = 0.07
+    ink = ink_material((r * k + 0.004, g * k + 0.002, bl * k + 0.012, 1))
+    INKS[m.name] = ink
+    return ink
 
 def xf(o, loc=(0, 0, 0), rot=(0, 0, 0), scale=(1, 1, 1)):
     o.location = loc; o.rotation_euler = rot; o.scale = scale
@@ -133,8 +147,9 @@ def stage(target=(0, 0, 0.6), elev=22, azim=-26, dist=8.0, lens=50):
         L = bpy.data.lights.new(name, 'AREA'); L.energy = energy; L.size = size; L.color = color
         o = bpy.data.objects.new(name, L); sc.collection.objects.link(o); o.location = loc
         o.rotation_euler = (t - Vector(loc)).to_track_quat('-Z', 'Y').to_euler()
-    light('key', (-4, -5, 5), 900, 5, (1, 0.95, 0.86))
-    light('rim', (3, 5, 4), 1300, 3, (0.75, 0.85, 1))
+    light('key', (-4, -5, 4), 700, 7, (1, 0.95, 0.86))
+    light('rim', (3, 5, 4), 1500, 3, (0.75, 0.85, 1))
+    light('top', (0, 0, 7), 120, 6, (1, 1, 1))
     light('fill', (5, -4, 0.5), 300, 5, (0.95, 0.9, 1))
     cam = bpy.data.cameras.new('cam'); co = bpy.data.objects.new('cam', cam); sc.collection.objects.link(co); sc.camera = co
     e = math.radians(elev); a = math.radians(azim)
@@ -232,9 +247,9 @@ def crown(on):
     crown_model((0, 0, 0), 1.0, g, gemm=gem)
 
 def coin():
-    g = mat((255, 196, 40), 0.28, 0.45)
+    g = mat((255, 206, 48), 0.25, 0.25, coat=0.6)
     cyl(1.0, 0.32, (0, 0, 0), g, rot=(math.pi / 2, 0, 0), bevel=0.1, verts=64)
-    cyl(0.74, 0.36, (0, 0, 0), mat((240, 160, 20), 0.3, 0.45), rot=(math.pi / 2, 0, 0), bevel=0.05, verts=64, ol=0.02)
+    cyl(0.74, 0.36, (0, 0, 0), mat((250, 172, 26), 0.3, 0.2), rot=(math.pi / 2, 0, 0), bevel=0.05, verts=64, ol=0.02)
     prism(star(0.5, 0.22), 0.4, (0, 0, 0), mat((255, 230, 120), 0.25, 0.3), bevel=0.05, ol=0.025)
 
 def gem():
