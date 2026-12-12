@@ -28,7 +28,7 @@ in plaatjes wordt "gebakken". Alles draait met Blender als Python-pakket, zonder
 ```
 python3.13 -m venv /tmp/bpyenv
 /tmp/bpyenv/bin/pip install bpy==5.3.1 scikit-image scipy pillow
-bash tools/hero3d/build.sh solar_striker          # ~10 minuten op 4 cores
+bash tools/hero3d/build.sh solar_striker          # ~30 minuten op 4 cores
 ```
 
 Snel proberen tijdens het sculpten: `sculpt.py 0.006 /tmp/hero/s6` en `preview.py /tmp/hero/s6 /tmp/hero/p.png`
