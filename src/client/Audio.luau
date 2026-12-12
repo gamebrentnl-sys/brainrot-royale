@@ -3,7 +3,9 @@
 --
 --   Audio.play("HitLight")                       -- speel een effect af
 --   Audio.play("Deploy", { volume = 0.5, pitch = 0.9 })
---   Audio.playMusic("MusicBattle")               -- wissel (met fade) naar een muziekstuk
+--   Audio.playMusicSet("battle", { "MusicBase", "MusicHarmony" }) -- muziek in lagen (zie onder)
+--   Audio.playOnBeat("CrownGet")                 -- wacht op de volgende tel van de muziek
+--   Audio.ladderNote("NoteBell", 3)              -- noot uit de toonladder (C-majeur)
 --   Audio.stopMusic()
 --   Audio.setVolume("Music", 0.5)                -- volumeknoppen: "Master", "Music", "SFX", "UI"
 --
@@ -29,8 +31,6 @@ type Entry = { def: Sounds.SoundDef, voices: { Sound }, nextVoice: number, lastP
 local root: Folder? = nil
 local groups: { [string]: SoundGroup } = {}
 local entries: { [string]: Entry } = {}
-local musicName: string? = nil
-local musicSound: Sound? = nil
 local warned: { [string]: boolean } = {}
 
 local function makeGroup(name: string, volume: number, parent: Instance): SoundGroup
@@ -135,76 +135,209 @@ function Audio.play(name: string, options: PlayOptions?)
 	sound:Play()
 end
 
+---------------------------------------------------------------------------
+-- Muziek in lagen
+--
+-- Een "set" is een groep muziekstukken die precies even lang zijn en tegelijk starten
+-- (bijv. MusicBase + MusicHarmony + MusicMelody). Met setLayer zet je een laag harder
+-- of zachter, zodat de muziek meegaat met wat er in het gevecht gebeurt.
+---------------------------------------------------------------------------
+
+-- Alle muziek staat op 128,57 BPM: 1 Aura (2,8 s) = 6 tellen.
+Audio.Beat = 2.8 / 6
+
+type MusicSet = { key: string, sounds: { [string]: Sound }, levels: { [string]: number }, master: Sound? }
+
+local current: MusicSet? = nil
+local userMusicVolume = 1
+local duckLevel = 1
+local duckToken = 0
+
 local function fadeTo(sound: Sound, volume: number, time: number): Tween
 	local tween = TweenService:Create(sound, TweenInfo.new(time, Enum.EasingStyle.Sine), { Volume = volume })
 	tween:Play()
 	return tween
 end
 
--- Start een muziekstuk. Het vorige stuk faadt weg.
-function Audio.playMusic(name: string, fadeTime: number?)
+local function applyMusicGroup(time: number)
+	local group = groups.Music
+	if group then
+		local target = 0.8 * userMusicVolume * duckLevel
+		TweenService:Create(group, TweenInfo.new(time, Enum.EasingStyle.Sine), { Volume = target }):Play()
+	end
+end
+
+local function fadeOutSet(set: MusicSet, time: number)
+	for _, sound in set.sounds do
+		local tween = fadeTo(sound, 0, time)
+		tween.Completed:Once(function()
+			local now = current
+			if not (now and now.sounds[sound.Name] == sound) then
+				sound:Stop()
+			end
+		end)
+	end
+end
+
+-- Start een set muziekstukken tegelijk. levels = beginvolume per stuk (0 tot 1), standaard 1.
+-- Dezelfde key nog een keer = niets (de muziek loopt gewoon door).
+function Audio.playMusicSet(key: string, names: { string }, levels: { [string]: number }?, fadeTime: number?)
 	ensureInit()
-	if musicName == name then
+	if current and current.key == key then
 		return
 	end
 	local time = fadeTime or 1.5
-	local old = musicSound
+	local old = current
 	if old then
-		local tween = fadeTo(old, 0, time)
-		tween.Completed:Once(function()
-			if musicSound ~= old then
-				old:Stop()
-			end
-		end)
+		fadeOutSet(old, time)
 	end
-	musicName = name
-	musicSound = nil
-	local entry = entries[name]
-	local sound = entry and entry.voices[1]
-	if not entry or not sound then
+	local set: MusicSet = { key = key, sounds = {}, levels = {}, master = nil }
+	current = set
+	-- Alle lagen in hetzelfde frame starten, zodat ze gelijk lopen.
+	for _, name in names do
+		local entry = entries[name]
+		local sound = entry and entry.voices[1]
+		if entry and sound then
+			local level = if levels and levels[name] ~= nil then levels[name] else 1
+			set.sounds[name] = sound
+			set.levels[name] = level
+			set.master = set.master or sound
+			sound.Volume = 0
+			sound.PlaybackSpeed = 1
+			sound.TimePosition = 0
+			sound:Play()
+		end
+	end
+	for name, sound in set.sounds do
+		local entry = entries[name]
+		fadeTo(sound, entry.def.Volume * set.levels[name], time)
+	end
+end
+
+-- Eén muziekstuk (oude manier).
+function Audio.playMusic(name: string, fadeTime: number?)
+	Audio.playMusicSet(name, { name }, nil, fadeTime)
+end
+
+-- Zet één laag van de huidige set harder of zachter (0 = uit, 1 = vol).
+function Audio.setLayer(name: string, level: number, fadeTime: number?)
+	local set = current
+	if not set then
 		return
 	end
-	sound.Volume = 0
-	sound.TimePosition = 0
-	sound:Play()
-	fadeTo(sound, entry.def.Volume, time)
-	musicSound = sound
+	local sound = set.sounds[name]
+	if not sound or set.levels[name] == level then
+		return
+	end
+	set.levels[name] = level
+	fadeTo(sound, entries[name].def.Volume * level, fadeTime or 1.5)
+end
+
+-- Snelheid (en dus toonhoogte) van de huidige muziek. 2^(1/12) = een halve toon hoger.
+function Audio.setMusicSpeed(speed: number)
+	local set = current
+	if set then
+		for _, sound in set.sounds do
+			sound.PlaybackSpeed = speed
+		end
+	end
 end
 
 function Audio.stopMusic(fadeTime: number?)
-	local old = musicSound
-	musicName = nil
-	musicSound = nil
+	local old = current
+	current = nil
 	if old then
-		local tween = fadeTo(old, 0, fadeTime or 1)
-		tween.Completed:Once(function()
-			if musicSound ~= old then
-				old:Stop()
-			end
-		end)
+		fadeOutSet(old, fadeTime or 1)
 	end
 end
 
 function Audio.currentMusic(): string?
-	return musicName
+	local set = current
+	return if set then set.key else nil
 end
+
+-- Muziek even zachter bij een groot moment (toren valt, kroon), daarna vanzelf terug.
+function Audio.duck(level: number, holdTime: number)
+	duckToken += 1
+	local token = duckToken
+	duckLevel = level
+	applyMusicGroup(0.12)
+	task.delay(holdTime, function()
+		if duckToken == token then
+			duckLevel = 1
+			applyMusicGroup(0.8)
+		end
+	end)
+end
+
+---------------------------------------------------------------------------
+-- Op de maat spelen en noten
+---------------------------------------------------------------------------
+
+-- Seconden tot de volgende tel van de muziek (0 als er geen muziek speelt).
+function Audio.timeToNextBeat(): number
+	local set = current
+	local master = set and set.master
+	if not (master and master.IsPlaying) then
+		return 0
+	end
+	local beat = Audio.Beat / math.max(master.PlaybackSpeed, 0.01)
+	local position = master.TimePosition / math.max(master.PlaybackSpeed, 0.01)
+	local wait = beat - (position % beat)
+	-- Heel dicht bij een tel? Dan meteen, dat voelt nog steeds op de maat.
+	return if wait > beat - 0.05 then 0 else wait
+end
+
+-- Speelt een geluid op de volgende tel van de muziek (zoals Nintendo doet bij beloningen).
+function Audio.playOnBeat(name: string, options: PlayOptions?)
+	local opts: PlayOptions = table.clone(options or {})
+	opts.delay = (opts.delay or 0) + Audio.timeToNextBeat()
+	Audio.play(name, opts)
+end
+
+-- Noten in C-majeur pentatonisch (C D E G A): elke combinatie klinkt mooi met de muziek.
+Audio.Pentatonic = { 0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24 }
+
+-- Speelt een noot-geluid (gestemd op C) zoveel halve tonen hoger.
+function Audio.playNote(name: string, semitones: number, options: PlayOptions?)
+	local opts: PlayOptions = table.clone(options or {})
+	opts.pitch = 2 ^ (semitones / 12)
+	opts.vary = 0
+	Audio.play(name, opts)
+end
+
+-- Stap op de pentatonische ladder (1 = laagste). Hoger dan de ladder = bovenste noot.
+function Audio.ladderNote(name: string, step: number, options: PlayOptions?)
+	local scale = Audio.Pentatonic
+	Audio.playNote(name, scale[math.clamp(step, 1, #scale)], options)
+end
+
+---------------------------------------------------------------------------
+-- Volume
+---------------------------------------------------------------------------
 
 -- Volumeknoppen: "Master", "Music", "SFX" of "UI", waarde 0 tot 1.
 function Audio.setVolume(groupName: string, volume: number)
 	ensureInit()
+	local v = math.clamp(volume, 0, 1)
+	if groupName == "Music" then
+		userMusicVolume = v
+		applyMusicGroup(0.1)
+		return
+	end
 	local group = groups[groupName]
 	if group then
-		group.Volume = math.clamp(volume, 0, 1) * (if groupName == "Music" then 0.8 else 1)
+		group.Volume = v
 	end
 end
 
 function Audio.getVolume(groupName: string): number
 	ensureInit()
-	local group = groups[groupName]
-	if not group then
-		return 0
+	if groupName == "Music" then
+		return userMusicVolume
 	end
-	return group.Volume / (if groupName == "Music" then 0.8 else 1)
+	local group = groups[groupName]
+	return if group then group.Volume else 0
 end
 
 -- Handig om te testen: hoeveel geluiden hebben al een asset-ID?

@@ -1,7 +1,16 @@
-"""Gevechtsmuziek: een vrolijke Italiaanse 'tarantella' in 6/8 en een snellere spanningsversie.
+"""Gevechtsmuziek v2 (zie het document "Geluidsontwerp Brainrot Royale").
 
-Alle melodieën zijn zelf gecomponeerd voor Brainrot Royale.
-Noten zijn MIDI-nummers (60 = middelste C). None = rust. Elke maat = 6 achtsten.
+Regels uit het onderzoek:
+- C-majeur, zodat alle effecten (noot-ladders, jingles) altijd mooi meeklinken.
+- 4/4 op 128,57 BPM: 1 Aura (2,8 s) = precies 6 tellen, bij x2 Aura 3 tellen.
+- Drie lagen die precies even lang zijn en samen loopen: Base (drums + bas),
+  Harmony (akkoorden) en Melody (het deuntje). De code zet lagen aan als het drukker wordt.
+- Een aparte, vollere versie voor de laatste minuut (MusicFinal). In overtime speelt
+  de code die een halve toon hoger en sneller af.
+- Het deuntje is in de eerste vier noten herkenbaar (G-C-E-G omhoog, "power-up").
+
+Alle melodieën zijn zelf gecomponeerd. Noten zijn MIDI-nummers (60 = middelste C).
+Duur in achtsten. None = rust.
 """
 
 from __future__ import annotations
@@ -9,187 +18,225 @@ from __future__ import annotations
 import numpy as np
 
 from synth import (
-    SR, accordion, bell, clap, cymbal, hat, highpass, karplus, kick, lowpass, midi, place, reverb, snare,
-    tambourine, tom, sine, env_exp, sweep,
+    SR, bass_note, fade, brass, clap, cymbal, glock, hat, highpass, kick, lowpass, marimba, midi, pad, pizz, place,
+    reverb, shaker, snare, tom,
 )
 
-# Akkoorden als (grondtoon, soort)
+BPM = 60 / (2.8 / 6)  # 128,57
+BEAT = 60 / BPM
+EIGHTH = BEAT / 2
+BAR = BEAT * 4
+
 CHORDS = {
-    "Am": (57, (0, 3, 7)),
-    "Dm": (50, (0, 3, 7)),
-    "E": (52, (0, 4, 7)),
-    "E7": (52, (0, 4, 7, 10)),
     "C": (48, (0, 4, 7)),
-    "F": (53, (0, 4, 7)),
-    "G": (55, (0, 4, 7)),
-    "G7": (55, (0, 4, 7, 10)),
+    "G": (43, (0, 4, 7)),
+    "Am": (45, (0, 3, 7)),
+    "F": (41, (0, 4, 7)),
+    "Em": (40, (0, 3, 7)),
+    "Dm": (38, (0, 3, 7)),
 }
 
-_ = None
-# Melodie A (A-mineur), 8 maten x 6 achtsten.  "-" = vorige noot aanhouden.
-MEL_A = [
-    [69, 72, 76, 81, 76, 72],
-    [71, 72, 74, 76, "-", "-"],
-    [68, 71, 76, 80, 76, 71],
-    [74, 72, 71, 71, "-", _],
-    [76, 77, 76, 74, 76, 77],
-    [76, 74, 72, 71, 72, 74],
-    [72, 71, 69, 76, 72, 69],
-    [69, "-", "-", _, 64, 68],
+# Elke maat: lijst van (noot, duur in achtsten); samen 8 achtsten.
+HOOK_A = [
+    [(67, 1), (72, 1), (76, 2), (79, 3), (76, 1)],
+    [(74, 2), (71, 1), (74, 1), (79, 4)],
+    [(69, 1), (72, 1), (76, 2), (81, 3), (79, 1)],
+    [(77, 2), (76, 1), (74, 1), (72, 4)],
+    [(67, 1), (72, 1), (76, 2), (79, 2), (81, 1), (79, 1)],
+    [(79, 2), (77, 1), (76, 1), (74, 4)],
+    [(72, 1), (74, 1), (76, 1), (77, 1), (79, 1), (81, 1), (83, 1), (86, 1)],
+    [(84, 6), (None, 2)],
 ]
-CH_A = ["Am", "Am", "E", "E", "E7", "E7", "Am", "Am"]
+HOOK_A2 = HOOK_A[:7] + [[(84, 2), (79, 1), (76, 1), (79, 2), (83, 2)]]
+CH_A = [["C"], ["G"], ["Am"], ["F"], ["C"], ["G"], ["F", "G"], ["C"]]
 
-# Melodie B (C-majeur), lichter en vrolijker.
 MEL_B = [
-    [76, "-", 79, 84, "-", 79],
-    [77, 76, 74, 74, "-", _],
-    [74, "-", 77, 83, "-", 77],
-    [76, 74, 72, 72, "-", _],
-    [77, 81, 84, 81, 77, 72],
-    [76, 79, 84, 79, 76, 72],
-    [74, 76, 77, 79, 77, 74],
-    [72, "-", "-", 67, 71, 74],
+    [(81, 4), (79, 2), (77, 2)],
+    [(79, 4), (74, 4)],
+    [(76, 2), (79, 2), (83, 4)],
+    [(81, 6), (76, 2)],
+    [(77, 2), (76, 2), (74, 2), (77, 2)],
+    [(79, 2), (77, 2), (74, 2), (71, 2)],
+    [(72, 2), (76, 2), (79, 2), (84, 2)],
+    [(83, 4), (86, 2), (None, 2)],
 ]
-CH_B = ["C", "C", "G7", "C", "F", "C", "G7", "C"]
+CH_B = [["F"], ["G"], ["Em"], ["Am"], ["Dm"], ["G"], ["C"], ["G"]]
 
-# Antwoord-melodie A' (variatie van A met hoger slot).
-MEL_A2 = [
-    [81, 79, 77, 76, 77, 79],
-    [81, "-", 76, 72, "-", 69],
-    [80, 81, 83, 84, 83, 80],
-    [83, "-", "-", 76, "-", _],
-    [77, 76, 74, 76, 74, 72],
-    [74, 72, 71, 72, 71, 68],
-    [69, 71, 72, 76, 74, 71],
-    [69, "-", "-", _, _, _],
+# Laatste minuut: zelfde haakje, maar over Am-F-C-G (spannender), met een opjagende ritmiek.
+MEL_FINAL = [
+    [(69, 1), (72, 1), (76, 2), (81, 3), (79, 1)],
+    [(77, 2), (76, 1), (77, 1), (81, 4)],
+    [(67, 1), (72, 1), (76, 2), (79, 3), (76, 1)],
+    [(74, 2), (71, 1), (74, 1), (79, 4)],
+    [(69, 1), (72, 1), (76, 2), (81, 2), (83, 1), (84, 1)],
+    [(84, 2), (81, 1), (77, 1), (81, 4)],
+    [(79, 1), (81, 1), (79, 1), (76, 1), (72, 1), (76, 1), (79, 1), (84, 1)],
+    [(83, 2), (79, 2), (83, 2), (86, 2)],
 ]
+CH_FINAL = [["Am"], ["F"], ["C"], ["G"], ["Am"], ["F"], ["C"], ["G"]]
 
 
-def _render(
-    sections, eighth: float, intensity: float, length_bars: int, tension: bool = False
-) -> np.ndarray:
-    bar = eighth * 6
-    total = length_bars * bar
-    tail = 2.5
-    n = int((total + tail) * SR)
-    lead = np.zeros(n)
-    mando = np.zeros(n)
-    bass = np.zeros(n)
-    drums = np.zeros(n)
-    pad = np.zeros(n)
+def _chord_at(chords: list[str], half: int) -> tuple[int, tuple[int, ...]]:
+    name = chords[min(half, len(chords) - 1)]
+    return CHORDS[name]
 
-    bar_index = 0
-    rng = np.random.default_rng(42)
-    for melody, chords, lead_on in sections:
-        for b in range(len(melody)):
-            t0 = bar_index * bar
-            root, shape = CHORDS[chords[b]]
 
-            # --- bas: oom-pah (grondtoon op tel 1, kwint op tel 4)
-            bass_notes = [root - 12, root - 12 + 7] if not tension else [root - 12, root - 12, root - 12 + 7, root - 12]
-            step = 3 if not tension else 1.5
-            for i, bn in enumerate(bass_notes):
-                note = karplus(midi(bn), eighth * step * 0.95, 0.25, 0.997)
-                note += sine(midi(bn), len(note) / SR) * env_exp(len(note) / SR, 0.25) * 0.6
-                place(bass, note, t0 + i * step * eighth, 0.9)
+class Song:
+    def __init__(self, bars: int):
+        self.bars = bars
+        self.length = bars * BAR
+        n = int((self.length + 3.0) * SR)
+        self.tracks = {k: np.zeros(n) for k in ("drums", "bass", "chords", "pad", "lead", "brass")}
 
-            # --- mandoline-akkoorden op de achterkant (tel 2-3 en 5-6)
-            for e in (1, 2, 4, 5):
-                for k, iv in enumerate(shape[:3]):
-                    f = midi(root + 12 + iv)
-                    place(mando, karplus(f, eighth * 1.2, 0.7, 0.994), t0 + e * eighth + k * 0.006, 0.22)
-            if tension:
-                # tremolo: snelle herhaalde noten bovenop
-                for s in range(12):
-                    f = midi(root + 24 + shape[s % 3])
-                    place(mando, karplus(f, eighth * 0.6, 0.8, 0.99), t0 + s * eighth / 2, 0.08)
+    def add(self, track: str, x: np.ndarray, at: float, gain: float = 1.0) -> None:
+        # Korte fade aan het eind van elke noot: geen klikjes als een noot wordt afgekapt.
+        place(self.tracks[track], fade(x, 0.0005, 0.03), at, gain)
 
-            # --- accordeon-pad (zachte akkoordbedding)
-            for iv in shape[:3]:
-                place(pad, accordion(midi(root + iv), bar * 0.98), t0, 0.07)
 
-            # --- melodie
-            if lead_on:
-                notes = melody[b]
-                i = 0
-                while i < 6:
-                    nn = notes[i]
-                    if nn is None or nn == "-":
-                        i += 1
-                        continue
-                    length = 1
-                    while i + length < 6 and notes[i + length] == "-":
-                        length += 1
-                    d = eighth * length * 0.95
-                    place(lead, accordion(midi(nn), d), t0 + i * eighth, 0.5)
-                    place(lead, karplus(midi(nn + 12), d, 0.9, 0.993), t0 + i * eighth, 0.07)
-                    i += length
+def _drums(song: Song, bar: int, t0: float, intense: bool, fill: bool) -> None:
+    # Kick op 1 en 3, plus een huppel net voor 3 (springerig, cartoon). Intens: elke tel.
+    kicks = [0, 1.5, 2] if not intense else [0, 1, 2, 3, 3.5]
+    for b in kicks:
+        song.add("drums", kick(0.35, 160, 48), t0 + b * BEAT, 0.95)
+    for b in (1, 3):
+        song.add("drums", clap(0.2), t0 + b * BEAT, 0.5)
+        song.add("drums", snare(0.2), t0 + b * BEAT, 0.35 if not intense else 0.5)
+    steps = 8 if not intense else 16
+    for s in range(steps):
+        at = t0 + s * BAR / steps
+        offbeat = (s * 8 // steps) % 2 == 1
+        song.add("drums", hat(0.04), at, 0.16 if offbeat else 0.09)
+    for s in range(16):
+        song.add("drums", shaker(0.05), t0 + s * BAR / 16, 0.07)
+    if fill:
+        for k, f in enumerate((220, 180, 150, 120)):
+            song.add("drums", tom(f, 0.3), t0 + (2 + k * 0.5) * BEAT, 0.55)
+        song.add("drums", snare(0.15), t0 + 3.5 * BEAT, 0.35)
+        song.add("drums", snare(0.15), t0 + 3.75 * BEAT, 0.45)
+    if bar % 8 == 0:
+        song.add("drums", cymbal(1.8), t0, 0.18)
 
-            # --- drums: tamboerijn op elke achtste, kick op 1 en 4, klap/snare op 4
-            for e in range(6):
-                acc = 1.0 if e in (0, 3) else 0.55
-                place(drums, tambourine(0.12), t0 + e * eighth + rng.uniform(0, 0.004), 0.11 * acc * intensity)
-            place(drums, kick(0.35, 140, 45), t0, 0.9)
-            place(drums, kick(0.35, 140, 45), t0 + 3 * eighth, 0.7 if not tension else 0.9)
-            if tension:
-                place(drums, snare(0.2), t0 + 3 * eighth, 0.45)
-                for e in (1, 2, 4, 5):
-                    place(drums, hat(0.05), t0 + e * eighth, 0.18)
-                if b % 4 == 3:
-                    for k, f in enumerate((180, 150, 120)):
-                        place(drums, tom(f, 0.25), t0 + (3 + k) * eighth, 0.5)
+
+def _bass(song: Song, chords: list[str], t0: float, intense: bool) -> None:
+    # Springende bas: grondtoon, octaaf, kwint (in achtsten); elke halve maat het eigen akkoord.
+    pattern = [0, None, 12, 0, 7, None, 12, 7] if not intense else [0, 0, 12, 0, 7, 0, 12, 7]
+    for e, iv in enumerate(pattern):
+        if iv is None:
+            continue
+        root, _ = _chord_at(chords, e // 4)
+        song.add("bass", bass_note(midi(root + iv), EIGHTH * 0.9), t0 + e * EIGHTH, 0.8)
+
+
+def _harmony(song: Song, chords: list[str], t0: float, brass_stabs: bool) -> None:
+    for half in range(2):
+        root, shape = _chord_at(chords, half)
+        voicing = [root + 12 + iv for iv in shape]
+        song.add("pad", pad([midi(v) for v in voicing], BAR / 2), t0 + half * BAR / 2, 0.55)
+        # Pizzicato-akkoorden op de tegentijd ("oom-PA").
+        for e in (1, 3):
+            for k, v in enumerate(voicing):
+                song.add("chords", pizz(midi(v + 12), 0.3), t0 + half * BAR / 2 + e * EIGHTH + k * 0.004, 0.32)
+    if brass_stabs:
+        root, shape = _chord_at(chords, 0)
+        for iv in shape:
+            song.add("brass", brass(midi(root + 24 + iv), EIGHTH * 1.6), t0, 0.28)
+
+
+def _melody(song: Song, notes: list[tuple[int | None, int]], t0: float, voice: str) -> None:
+    pos = 0
+    for n, length in notes:
+        if n is not None:
+            d = length * EIGHTH
+            at = t0 + pos * EIGHTH
+            if voice == "marimba":
+                # Lange noten krijgen een zachte roffel, zoals een echte marimbaspeler doet.
+                hits = max(1, length // 2) if length >= 4 else 1
+                for h in range(hits):
+                    song.add("lead", marimba(midi(n), max(0.5, d)), at + h * d / hits, 0.75 if h == 0 else 0.4)
+                song.add("lead", glock(midi(n + 12), 0.7), at, 0.16)
             else:
-                place(drums, clap(0.2), t0 + 3 * eighth, 0.25)
-            if b == 0:
-                place(drums, cymbal(1.6), t0, 0.12 * intensity)
-            bar_index += 1
-
-    out = (
-        reverb(lead, 1.4, 0.22)[:n] * 1.0
-        + reverb(mando, 1.0, 0.18)[:n] * 0.9
-        + lowpass(bass, 1200)[:n] * 0.9
-        + reverb(drums, 0.7, 0.08)[:n] * 1.0
-        + reverb(pad, 1.8, 0.35)[:n] * 0.9
-    )
-
-    # Hoge tonen iets temperen: achtergrondmuziek mag niet schel klinken.
-    out = lowpass(out, 9000, 2)
-
-    # Naadloze loop: de galm na het einde komt terug over het begin heen.
-    loop_n = int(total * SR)
-    looped = out[:loop_n].copy()
-    rest = out[loop_n:]
-    looped[: len(rest)] += rest
-    return looped
+                song.add("lead", brass(midi(n), d * 0.95), at, 0.5)
+                song.add("lead", marimba(midi(n), 0.6), at, 0.35)
+        pos += length
 
 
-def battle_music() -> np.ndarray:
-    eighth = 60 / 100 / 2 * 1.0 / 1.0 * 0.8  # 6/8, ~0.24 s per achtste (rustig huppelend)
+def _render(song: Song, sections: list[tuple[list, list, str, bool]], intense: bool) -> None:
+    bar = 0
+    for melody, chords, voice, stabs in sections:
+        for i in range(len(melody)):
+            t0 = bar * BAR
+            _drums(song, bar, t0, intense, fill=(i == len(melody) - 1))
+            _bass(song, chords[i], t0, intense)
+            _harmony(song, chords[i], t0, stabs)
+            _melody(song, melody[i], t0, voice)
+            bar += 1
+
+
+def _loop(x: np.ndarray, length: float) -> np.ndarray:
+    """De galm na het einde komt terug over het begin: naadloze loop."""
+    n = int(length * SR)
+    out = x[:n].copy()
+    rest = x[n:]
+    out[: len(rest)] += rest[:n]
+    return out
+
+
+def _sidechain(x: np.ndarray, depth: float) -> np.ndarray:
+    """Pomp-effect: bas en akkoorden duiken even weg op elke tel, zodat de kick erdoor komt."""
+    t = np.arange(len(x)) / SR
+    phase = (t % BEAT) / BEAT
+    return x * (1 - depth * np.exp(-phase * 9))
+
+
+def _mix_layers(song: Song) -> dict[str, np.ndarray]:
+    tr = song.tracks
+    parts = {
+        "drums": reverb(tr["drums"], 0.6, 0.08),
+        "bass": _sidechain(lowpass(tr["bass"], 2000), 0.3),
+        "chords": reverb(_sidechain(tr["chords"], 0.2), 1.0, 0.18),
+        "pad": reverb(_sidechain(tr["pad"], 0.4), 1.6, 0.3),
+        "brass": reverb(tr["brass"], 1.2, 0.2),
+        "lead": reverb(tr["lead"], 1.3, 0.2),
+    }
+    n = min(len(v) for v in parts.values())
+    p = {k: v[:n] for k, v in parts.items()}
+    layers = {
+        "Base": p["drums"] * 0.9 + p["bass"] * 0.85,
+        "Harmony": p["chords"] * 0.9 + p["pad"] * 0.6 + p["brass"] * 0.8,
+        "Melody": p["lead"] * 0.9,
+    }
+    return {k: highpass(_loop(v, song.length), 35) for k, v in layers.items()}
+
+
+def battle_layers() -> dict[str, np.ndarray]:
     sections = [
-        (MEL_A, CH_A, False),  # intro: alleen begeleiding
-        (MEL_A, CH_A, True),
-        (MEL_A2, CH_A, True),
-        (MEL_B, CH_B, True),
-        (MEL_B, CH_B, False),
-        (MEL_A, CH_A, True),
+        (HOOK_A, CH_A, "marimba", True),
+        (HOOK_A2, CH_A, "marimba", False),
+        (MEL_B, CH_B, "brass", False),
+        (HOOK_A, CH_A, "marimba", True),
     ]
-    bars = sum(len(s[0]) for s in sections)
-    return _render(sections, eighth, 1.0, bars)
+    song = Song(32)
+    _render(song, sections, intense=False)
+    return _mix_layers(song)
 
 
-def tension_music() -> np.ndarray:
-    eighth = 0.17
+def final_track() -> np.ndarray:
     sections = [
-        (MEL_A, CH_A, True),
-        (MEL_A2, CH_A, True),
-        (MEL_B, CH_B, True),
-        (MEL_A, CH_A, True),
+        (MEL_FINAL, CH_FINAL, "marimba", True),
+        (HOOK_A2, CH_A, "brass", True),
     ]
-    bars = sum(len(s[0]) for s in sections)
-    return _render(sections, eighth, 1.3, bars, tension=True)
+    song = Song(16)
+    _render(song, sections, intense=True)
+    layers = _mix_layers(song)
+    return layers["Base"] + layers["Harmony"] + layers["Melody"]
 
 
-ALL = {
-    "MusicBattle": battle_music,
-    "MusicTension": tension_music,
-}
+def build() -> dict[str, np.ndarray]:
+    layers = battle_layers()
+    # Gedeelde normalisatie: de drie lagen samen mogen niet clippen.
+    full = layers["Base"] + layers["Harmony"] + layers["Melody"]
+    scale = 0.85 / np.max(np.abs(full))
+    out = {f"Music{k}": v * scale for k, v in layers.items()}
+    final = final_track()
+    out["MusicFinal"] = final * (0.85 / np.max(np.abs(final)))
+    return out

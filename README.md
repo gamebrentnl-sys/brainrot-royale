@@ -203,7 +203,7 @@ Plaatjes aanpassen: verander `tools/make_ui_atlas.py`, draai `python3 tools/make
 ## Geluid en muziek aanzetten (eenmalig)
 
 Alle geluidseffecten en de muziek zijn **zelf gemaakt** met `tools/audio/generate.py` (pure wiskunde: geen samples of
-muziek van anderen, dus geen rechtenproblemen). De bestanden staan in `assets/audio/` (42 stuks, `.ogg`).
+muziek van anderen, dus geen rechtenproblemen). De bestanden staan in `assets/audio/` (`.ogg`). Waarom ze zo klinken (één toonsoort, muziek in lagen, beloningen op de tel) staat in het document [Geluidsontwerp](https://claude.ai/artifact/AxEi26SSsyrdecxZoHRoD8).
 De code staat al klaar: zolang een geluid geen ID heeft, blijft het gewoon stil.
 
 **Status:** alle 42 geluiden zijn al geüpload en de IDs staan in `src/client/Sounds.luau`. De stappen hieronder heb je
