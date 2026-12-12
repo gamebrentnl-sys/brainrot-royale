@@ -30,7 +30,7 @@ const pieces = [
   ['popupFrame', 128, 128, M.popupFrame(128, 128), [46, 46, 46, 50]],
   ['popupHead', 96, 64, M.popupHead(96, 64), [32, 32, 32, 14]],
   ['inset', 96, 96, M.inset(96, 96), [34, 34, 34, 34]],
-  ['panelRed', 96, 96, K.panel3(96, 96, P.red), [34, 36, 34, 34]],
+  ['panelRed', 96, 96, K.panel3(96, 96, M.PAL_MENU.red), [34, 36, 34, 34]],
   ['closeButton', 110, 110, M.closeButton(110, 110), null],
   ['knob', 88, 88, M.knob(88, 88, P.knob), null],
   ['toggleOn', 120, 76, M.toggleTrack(120, 76, P.toggleOn), [36, 30, 36, 30]],

@@ -11,6 +11,7 @@ local HudAtlas = require(script.Parent.HudAtlas)
 local LobbyAtlas = require(script.Parent.LobbyAtlas)
 local RewardAtlas = require(script.Parent.RewardAtlas)
 local MenuAtlas = require(script.Parent.MenuAtlas)
+local AnimeAtlas = require(script.Parent.AnimeAtlas)
 
 local Hud = {}
 
@@ -24,6 +25,9 @@ Hud.HomeArena = "rbxassetid://108165797289345"
 Hud.RewardAtlas = "rbxassetid://79462775822580"
 -- Asset-ID van ui_atlas5.png (instellingen en profiel: tandwiel, schuifjes, schakelaars, pop-up). Image-ID.
 Hud.MenuAtlas = "rbxassetid://127466555309922"
+-- Asset-ID van ui_atlas_anime.png (anime-extra's: kaartranden per zeldzaamheid, sakura-blaadjes,
+-- snelheidslijnen, golfjestegel). Image-ID. Leeg = die extra's worden gewoon overgeslagen.
+Hud.AnimeAtlas = ""
 
 Hud.DesignWidth = 1080
 
@@ -152,6 +156,7 @@ function Hud.preload()
 			{ Hud.HomeArena, "ui_home_arena.png", "HomeArena" },
 			{ Hud.RewardAtlas, "ui_atlas_rewards.png", "RewardAtlas" },
 			{ Hud.MenuAtlas, "ui_atlas5.png", "MenuAtlas" },
+			{ Hud.AnimeAtlas, "ui_atlas_anime.png", "AnimeAtlas" },
 		}
 	do
 		local id, file, field = entry[1], entry[2], entry[3]
@@ -177,6 +182,21 @@ function Hud.has(): boolean
 	return Hud.Atlas ~= ""
 end
 
+-- Is het anime-extraplaatje er (kaartranden, blaadjes, snelheidslijnen)?
+function Hud.hasAnime(): boolean
+	return Hud.AnimeAtlas ~= ""
+end
+
+-- Kaartrand voor een zeldzaamheid: gekleurde rand (vanaf episch met gouden hoekbeslag) uit de anime-atlas,
+-- of de gewone donkere rand als die atlas er nog niet is.
+function Hud.cardFrame(rarity: string?): string
+	local name = "cardFrame" .. (rarity or "Common")
+	if Hud.hasAnime() and AnimeAtlas.Pieces[name] then
+		return name
+	end
+	return "cardFrame"
+end
+
 -- Zet een onderdeel op een ImageLabel. `detail` = hoeveel mockup-pixels één atlaspixel is (1 = zelfde maat).
 function Hud.apply(image: ImageLabel, piece: string, detail: number?)
 	local p = HudAtlas.Pieces[piece]
@@ -192,6 +212,10 @@ function Hud.apply(image: ImageLabel, piece: string, detail: number?)
 	if not p then
 		p = MenuAtlas.Pieces[piece]
 		sheet = Hud.MenuAtlas
+	end
+	if not p then
+		p = AnimeAtlas.Pieces[piece]
+		sheet = Hud.AnimeAtlas
 	end
 	assert(p, "Hud: onbekend onderdeel " .. piece)
 	image.Image = sheet
@@ -232,7 +256,11 @@ end
 -- (zoals "object-fit: contain" in de mockup). Voor de 3D-iconen.
 function Hud.imageFit(parent: Instance, piece: string, x: number, y: number, w: number, h: number): ImageLabel
 	local image = Hud.image(parent, piece, x, y, w, h)
-	local p = HudAtlas.Pieces[piece] or LobbyAtlas.Pieces[piece] or RewardAtlas.Pieces[piece] or MenuAtlas.Pieces[piece]
+	local p = HudAtlas.Pieces[piece]
+		or LobbyAtlas.Pieces[piece]
+		or RewardAtlas.Pieces[piece]
+		or MenuAtlas.Pieces[piece]
+		or AnimeAtlas.Pieces[piece]
 	image.AnchorPoint = Vector2.new(0.5, 0.5)
 	image.Position = UDim2.new(
 		image.Position.X.Scale + image.Size.X.Scale / 2,
