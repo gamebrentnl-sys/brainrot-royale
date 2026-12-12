@@ -489,11 +489,12 @@ function LobbyArt.cardTile(parent: Instance, width: number): CardTile
 	newBadge.Visible = false
 
 	-- Nog niet gevonden: donker met de arena waar je hem vindt.
-	local lock = UIKit.frame(root, "Locked", UDim2.fromOffset(width, height), UDim2.fromOffset(0, 0), C.Ink)
-	lock.BackgroundTransparency = 0.35
+	-- (Het silhouet zelf komt van setCardTile; hier alleen een strook met de arenanaam onderin.)
+	local lock = UIKit.frame(root, "Locked", UDim2.new(1, -8, 0, 30), UDim2.new(0, 4, 0, height - 34), C.Ink)
+	lock.BackgroundTransparency = 0.25
 	lock.ZIndex = z + 8
-	UIKit.corner(lock, 8)
-	local lockText = LobbyArt.label(lock, "", UDim2.new(1, -8, 0, 32), UDim2.new(0, 4, 0.5, -16), 12)
+	UIKit.corner(lock, 5)
+	local lockText = LobbyArt.label(lock, "", UDim2.new(1, -6, 1, -2), UDim2.fromOffset(3, 1), 11)
 	lockText.TextWrapped = true
 	lockText.ZIndex = z + 9
 	lock.Visible = false
@@ -514,6 +515,15 @@ function LobbyArt.cardTile(parent: Instance, width: number): CardTile
 		LockText = lockText,
 		CardId = "",
 	}
+end
+
+-- Naam van de arena waar je een kaart vindt (arena 0 = de startkaarten).
+function LobbyArt.arenaName(index: number): string
+	if index <= 0 then
+		return "Trainingsdojo"
+	end
+	local arena = Progression.Arenas[index]
+	return if arena then arena.Name else `Arena {index}`
 end
 
 -- Kan deze kaart nu een level omhoog (genoeg kaarten en goud)?
@@ -537,22 +547,33 @@ function LobbyArt.setCardTile(tile: CardTile, cardId: string, entry: Progression
 	if tile.CardId ~= cardId then
 		tile.CardId = cardId
 		CharacterModels.showInViewport(tile.Viewport, cardId)
-		local rarityColor = LobbyArt.RarityColors[card.Rarity] or LobbyArt.RarityColors.Common
-		tile.FaceGradient.Color = ColorSequence.new(tint(rarityColor, 0.25), shade(rarityColor, 0.2))
 		local art = tile.FrameArt
 		if art then
 			UIAssets.apply(art, "frame" .. card.Rarity, 0.5)
 		end
-		tile.Backdrop.Color = ColorSequence.new(tint(card.Color, 0.45), shade(card.Color, 0.25))
 		tile.Cost.Text = tostring(card.Cost)
 	end
 
+	-- Nog niet gevonden: grijze kaart met een donker silhouet van het personage.
+	local rarityColor = LobbyArt.RarityColors[card.Rarity] or LobbyArt.RarityColors.Common
+	if entry then
+		tile.FaceGradient.Color = ColorSequence.new(tint(rarityColor, 0.25), shade(rarityColor, 0.2))
+		tile.Backdrop.Color = ColorSequence.new(tint(card.Color, 0.45), shade(card.Color, 0.25))
+	else
+		local grey = Color3.fromRGB(120, 124, 140)
+		tile.FaceGradient.Color = ColorSequence.new(tint(grey, 0.2), shade(grey, 0.3))
+		tile.Backdrop.Color = ColorSequence.new(Color3.fromRGB(150, 155, 172), Color3.fromRGB(96, 100, 118))
+	end
+	local frameArt = tile.FrameArt
+	if frameArt then
+		frameArt.ImageColor3 = if entry then C.White else Color3.fromRGB(150, 150, 160)
+	end
 	tile.Lock.Visible = entry == nil
 	tile.NewBadge.Visible = isNew and entry ~= nil
-	tile.Viewport.ImageColor3 = if entry then C.White else Color3.fromRGB(90, 90, 110)
+	tile.Viewport.ImageColor3 = if entry then C.White else Color3.fromRGB(22, 20, 40)
 	if not entry then
 		tile.Level.Text = ""
-		tile.LockText.Text = `Arena {card.Arena}`
+		tile.LockText.Text = LobbyArt.arenaName(card.Arena)
 		LobbyArt.setBar(tile.Bar, 0, "?", L.Blue)
 		tile.Arrow.Visible = false
 		return

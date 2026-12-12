@@ -456,6 +456,10 @@ remotes.LobbyAction.OnServerEvent:Connect(function(player: Player, action: unkno
 		if typeof(a) == "string" then
 			ok, err = Progress.upgrade(data, a)
 		end
+	elseif action == "SetFavorite" then
+		if typeof(a) == "string" and #a <= 64 then
+			ok, err = Progress.setFavorite(data, a)
+		end
 	elseif action == "SeenCard" then
 		if typeof(a) == "string" then
 			data.NewCards[a] = nil
