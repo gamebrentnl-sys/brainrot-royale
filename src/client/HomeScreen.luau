@@ -30,6 +30,7 @@ local TOP_H = 130
 local HOME_TOP_H = 290 -- mockup y 0..290: arena-lint
 local HERO_Y, HERO_H = 290, 720 -- 3D-arena
 local BOTTOM_Y = 990 -- vanaf hier vast aan de onderkant
+local ROAD_FILL = { 64, 26, 672, 46 } -- x, y, breedte, hoogte van de gouden vulling in de trofeeënbalk
 local HOME_BOTTOM_H = 1920 - BOTTOM_Y
 local NAV_Y = 1672
 local NAV_H = 1920 - NAV_Y
@@ -62,6 +63,7 @@ HomeScreen.ChestArt = CHEST_ART
 export type Callbacks = {
 	onTab: (index: number) -> (),
 	onBattle: () -> (),
+	onFriend: () -> (), -- knop "Met vriend": vriendengevecht met een code
 	onArena: () -> (),
 	onFree: () -> (),
 	onCrown: () -> (),
@@ -543,14 +545,19 @@ local function buildHome(column: Frame)
 	local function by(y: number): number
 		return y - BOTTOM_Y
 	end
-	local road = pressable(bottom, "TrophyRoad", 110, by(990), 810, 100, cb.onArena)
-	image(road, "barTrack", 60, 22, 740, 54, 1.5)
-	roadFill = image(road, "barGold", 64, 26, 732, 46, 1.64, 2)
+	-- Trofeeënbalk links, knop "Met vriend" rechts ernaast.
+	local road = pressable(bottom, "TrophyRoad", 20, by(990), 760, 100, cb.onArena)
+	image(road, "barTrack", 60, 22, 680, 54, 1.5)
+	roadFill = image(road, "barGold", ROAD_FILL[1], ROAD_FILL[2], ROAD_FILL[3], ROAD_FILL[4], 1.64, 2)
 	roadTrophy = fit(road, "trophy", 8, 0, 92, 96, 3)
-	roadText = text(road, "", 430, 33, 32, { Align = 0.5 })
+	roadText = text(road, "", 400, 33, 32, { Align = 0.5 })
 	-- Rood bolletje: zoveel beloningen liggen klaar op de trofeeënweg.
-	roadBadge = image(road, "badge", 770, -14, 52, 52, nil, 7)
-	roadBadgeText = text(road, "", 796, -8, 30, { Align = 0.5 }, 8)
+	roadBadge = image(road, "badge", 710, -14, 52, 52, nil, 7)
+	roadBadgeText = text(road, "", 736, -8, 30, { Align = 0.5 }, 8)
+
+	local friend = pressable(bottom, "FriendButton", 796, by(992), 264, 96, cb.onFriend)
+	image(friend, "buttonBigBlue", 0, 0, 264, 96, 0.75)
+	text(friend, "Met vriend", 132, 26, 36, { Align = 0.5, Ink = Hud.Inks.Blue })
 
 	battleFace = pressable(bottom, "BattleButton", 276, by(1100), 528, 196, cb.onBattle)
 	image(battleFace, "buttonBigGold", 0, 0, 528, 196, 1.5)
@@ -907,10 +914,17 @@ function HomeScreen.refresh(data: Progression.ProfileData, badgeCount: number)
 	local nextArena = Progression.Arenas[arena.Index + 1]
 	if nextArena then
 		local span = nextArena.Trophies - arena.Trophies
-		setFill(roadFill, 64, 26, 732, 46, (data.Trophies - arena.Trophies) / span)
+		setFill(
+			roadFill,
+			ROAD_FILL[1],
+			ROAD_FILL[2],
+			ROAD_FILL[3],
+			ROAD_FILL[4],
+			(data.Trophies - arena.Trophies) / span
+		)
 		roadText:set(`{data.Trophies} / {nextArena.Trophies}`)
 	else
-		setFill(roadFill, 64, 26, 732, 46, 1)
+		setFill(roadFill, ROAD_FILL[1], ROAD_FILL[2], ROAD_FILL[3], ROAD_FILL[4], 1)
 		roadText:set(tostring(data.Trophies))
 	end
 

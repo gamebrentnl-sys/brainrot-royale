@@ -60,6 +60,15 @@ local GameConfig = {
 		ArrivalTimeout = 30,
 	},
 
+	-- Vriendengevecht: speel met een code tegen een vriend. Telt niet voor trofeeën, geen kist of goud.
+	FriendBattle = {
+		Enabled = true,
+		-- Zo lang blijft een code geldig (de maker ziet een klok en kan altijd annuleren).
+		CodeTimeout = 60,
+		-- Lengte van de code (letters en cijfers die je niet kunt verwarren, dus geen O/0 of I/1).
+		CodeLength = 5,
+	},
+
 	-- De computer-tegenstander (als er geen echte tegenstander is). Hoe slim hij is hangt af van je trofeeën.
 	Bot = {
 		-- "Auto" = op trofeeën. Of zet hier "Easy", "Normal" of "Hard" om altijd tegen dat niveau te testen.

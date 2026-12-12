@@ -52,6 +52,7 @@ type QueueEntry = {
 
 export type MatchServerInfo = {
 	Players: { number }, -- UserIds die in deze wedstrijd-server horen
+	Friendly: boolean?, -- true = vriendengevecht (FriendBattles.luau): geen trofeeën, geen bot als je vriend niet komt
 }
 
 local QUEUE_TTL = 30 -- seconden; een server die crasht laat zo geen spookspelers achter
@@ -433,6 +434,9 @@ function Matchmaking.init(cb: Callbacks)
 	end
 
 	TeleportService.TeleportInitFailed:Connect(function(player: Player, _result, message: string)
+		if not tickets[player] then
+			return -- geen teleport van ons (bijv. een vriendengevecht)
+		end
 		warn(`[Matchmaking] Teleport van {player.Name} mislukt: {message}`)
 		tickets[player] = nil
 		callbacks.onBot(player)

@@ -14,6 +14,8 @@ local names: { [string]: string } = {
 	RequestBattle = "RequestBattle",
 	-- server -> client: (MatchStatus) hoe het zoeken naar een tegenstander gaat
 	MatchStatus = "MatchStatus",
+	-- server -> client: (FriendStatus) hoe het vriendengevecht gaat (code, wachten, verlopen, fout)
+	FriendStatus = "FriendStatus",
 	-- client -> server: (handIndex, x, y)
 	PlayCard = "PlayCard",
 	-- server -> client: momentopname van het gevecht (10x per seconde)
