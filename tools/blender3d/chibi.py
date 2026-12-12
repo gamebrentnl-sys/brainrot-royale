@@ -33,35 +33,87 @@ def spike(base, tip, r, m, bend=None, seg=12):
     base, tip = Vector(base), Vector(tip)
     mid = (base + tip) / 2 + (Vector(bend) if bend is not None else Vector((0, 0.04, -0.03)) * (tip - base).length)
     q1 = base + (mid - base) * 0.5
-    return [tube([tuple(base), tuple(q1), tuple(mid), tuple(tip)], [r, r * 0.9, r * 0.62, r * 0.12], m, res=6, bres=3),
-            blob(r, tuple(base), m, seg=12, ring=8)]
+    return [tube([tuple(base), tuple(q1), tuple(mid), tuple(tip)], [r, r * 0.9, r * 0.62, r * 0.12], m, res=5, bres=3),
+            blob(r * 0.9, tuple(base), m, seg=10, ring=6)]
 
 HEAD_Z = 1.36; HEAD_R = 0.42
 
+def surf_y(x, z, lift=0.0):
+    """Front (-Y) surface of the head sphere at (x, z), plus `lift` towards the viewer."""
+    d = HEAD_R ** 2 - x ** 2 - (z - HEAD_Z) ** 2
+    return -math.sqrt(max(d, 0.0004)) * 0.95 - lift
+
 def face(spec, out):
+    """Anime face: tall eyes that are mostly iris, thick upper lash line with an outer flick, thin brows,
+    tiny mouth. Everything is thin geometry lying on the face (reads as painted, no outlines)."""
     eye_col = mat("iris_" + spec["name"], spec.get("eyes", (70, 120, 220)))
-    WHITE = mat("white", (252, 252, 252)); DARK = mat("dark", (34, 26, 48)); BLUSH = mat("blush", (255, 160, 170))
-    hy = -HEAD_R * 0.93
+    eye_lo = mat("irisLo_" + spec["name"], tuple(min(255, int(c * 0.55 + 255 * 0.45)) for c in spec.get("eyes", (70, 120, 220))))
+    WHITE = mat("white", (252, 252, 252)); DARK = mat("dark", (34, 26, 48)); BLUSH = mat("blush", (255, 182, 186))
+    LASH = mat("lash", (40, 28, 44)); MOUTH = mat("mouth", (170, 60, 70))
+    sharp = spec.get("sharp", 0.0)  # 0 = big round eyes, 1 = narrow fierce eyes
+    eh = 0.125 * (1 - 0.35 * sharp); ew = 0.085
+    ez = HEAD_Z - 0.07
     for sx in (-1, 1):
-        x = sx * 0.155
-        # big anime eye: tall white, big iris, dark pupil, two highlights. All flattened onto the face.
-        out.append(blob(0.105, (x, hy + 0.035, HEAD_Z - 0.04), WHITE, scale=(0.85, 0.32, 1.15)))
-        out.append(blob(0.085, (x, hy + 0.005, HEAD_Z - 0.06), eye_col, scale=(0.82, 0.3, 1.12)))
-        out.append(blob(0.05, (x, hy - 0.01, HEAD_Z - 0.065), DARK, scale=(0.8, 0.3, 1.1)))
-        out.append(blob(0.026, (x - sx * 0.025, hy - 0.025, HEAD_Z - 0.01), WHITE, scale=(1, 0.4, 1)))
-        out.append(blob(0.013, (x + sx * 0.025, hy - 0.025, HEAD_Z - 0.1), WHITE, scale=(1, 0.4, 1)))
-        out.append(blob(0.05, (sx * 0.27, hy + 0.09, HEAD_Z - 0.17), BLUSH, scale=(1, 0.3, 0.55)))
-        if spec.get("brows"):  # determined/angry brows
-            b = cube((0.12, 0.03, 0.028), (0, 0, 0)); b.rotation_euler = (0, sx * math.radians(spec["brows"]), 0)
-            b.location = (x, hy + 0.01, HEAD_Z + 0.13); to_world(b); out.append(finish(b, DARK, bevel=0.012, segs=2))
-    # mouth
-    mood = spec.get("mouth", "smile")
+        x = sx * 0.15
+        y0 = surf_y(x, ez)
+        out.append(blob(ew, (x, y0 + 0.012, ez), WHITE, scale=(1.0, 0.28, eh / ew)))
+        out.append(blob(ew * 0.86, (x + sx * 0.004, y0 - 0.002, ez - 0.012), eye_col, scale=(1.0, 0.28, eh / ew * 0.98)))
+        out.append(blob(ew * 0.6, (x + sx * 0.004, y0 - 0.008, ez - 0.045), eye_lo, scale=(1.0, 0.25, 0.8)))  # lighter lower iris
+        out.append(blob(ew * 0.42, (x + sx * 0.004, y0 - 0.012, ez + 0.0), DARK, scale=(0.9, 0.25, 1.3)))
+        out.append(blob(0.028, (x - sx * 0.03, surf_y(x - sx * 0.03, ez + 0.04, 0.02), ez + 0.04), WHITE, scale=(1, 0.4, 1.15)))
+        out.append(blob(0.013, (x + sx * 0.03, surf_y(x + sx * 0.03, ez - 0.05, 0.02), ez - 0.05), WHITE, scale=(1, 0.4, 1)))
+        # upper lash line: arc over the eye, thick, with a flick at the outer corner (sloped down to the outside if sharp)
+        top = ez + eh * 0.95
+        pts, rad = [], []
+        for i, t in enumerate((-1.1, -0.5, 0.15, 0.75, 1.15, 1.45)):
+            px = x + sx * t * ew
+            pz = top - (t ** 2) * 0.035 + (0.012 if t > 1.0 else 0) - sharp * 0.03 * t
+            pts.append((px, surf_y(px, pz, 0.012), pz)); rad.append((0.013, 0.019, 0.022, 0.022, 0.017, 0.006)[i])
+        out.append(tube(pts, rad, LASH, res=8, bres=3))
+        # thin lower lash hint at the outer side
+        pz = ez - eh * 0.9
+        out.append(tube([(x + sx * 0.02, surf_y(x + sx * 0.02, pz, 0.008), pz), (x + sx * ew * 0.9, surf_y(x + sx * ew * 0.9, pz + 0.03, 0.008), pz + 0.03)], [0.005, 0.007], LASH, res=4, bres=2))
+        # brow: thin arc, angled down to the middle when fierce
+        bz = top + 0.07
+        tilt = spec.get("brows", 0) / 100.0
+        bp = []
+        for t in (-0.9, 0.0, 0.9):
+            px = x + sx * t * ew
+            pz = bz - 0.015 * t * t + tilt * 0.25 * t
+            bp.append((px, surf_y(px, pz, 0.008), pz))
+        out.append(tube(bp, [0.007, 0.01, 0.006], LASH, res=6, bres=2))
+        out.append(blob(0.045, (sx * 0.25, surf_y(sx * 0.25, ez - 0.13, -0.005), ez - 0.13), BLUSH, scale=(1, 0.25, 0.5)))
+    mood = spec.get("mouth", "smile"); mz = HEAD_Z - 0.27
     if mood == "smile":
-        out.append(tube([(-0.05, hy + 0.06, HEAD_Z - 0.2), (0, hy + 0.045, HEAD_Z - 0.225), (0.05, hy + 0.06, HEAD_Z - 0.2)], [0.012, 0.014, 0.012], DARK, res=6, bres=3))
+        out.append(tube([(-0.035, surf_y(-0.035, mz + 0.01, 0.005), mz + 0.01), (0, surf_y(0, mz, 0.005), mz), (0.035, surf_y(0.035, mz + 0.01, 0.005), mz + 0.01)], [0.007, 0.009, 0.007], LASH, res=6, bres=2))
     elif mood == "grin":
-        out.append(blob(0.045, (0, hy + 0.06, HEAD_Z - 0.21), mat("mouth", (150, 40, 60)), scale=(1.2, 0.3, 0.7)))
+        out.append(blob(0.032, (0, surf_y(0, mz, -0.004), mz), MOUTH, scale=(1.3, 0.3, 0.75)))
     else:
-        out.append(blob(0.02, (0, hy + 0.06, HEAD_Z - 0.21), DARK, scale=(1.8, 0.3, 0.5)))
+        out.append(tube([(-0.025, surf_y(-0.025, mz, 0.005), mz), (0.025, surf_y(0.025, mz, 0.005), mz)], [0.006, 0.006], LASH, res=3, bres=2))
+
+def anime_head(skin):
+    """Sphere with a soft pointed chin and slimmer cheeks."""
+    o = to_world(sphere(HEAD_R, (0, 0, HEAD_Z), seg=40, ring=24))
+    for v in o.data.vertices:
+        dz = HEAD_Z - v.co.z
+        t = max(0.0, min(1.0, dz / HEAD_R))
+        if t > 0:
+            front = max(0.0, -v.co.y / HEAD_R)
+            v.co.x *= 1 - 0.32 * t ** 1.4
+            v.co.z -= 0.09 * t ** 2 * front
+            v.co.y *= 1 - 0.1 * t
+        v.co.y *= 0.95
+    return o
+
+def stretch(objs, z0=1.0, k=1.25, s=0.93):
+    """Anime proportions: body below the neck gets taller and slimmer, head gets a bit smaller."""
+    for o in objs:
+        to_world(o)
+        if o.type != 'MESH': continue
+        for v in o.data.vertices:
+            z = v.co.z
+            v.co.x *= s; v.co.y *= s
+            v.co.z = z * k if z < z0 else z0 * k + (z - z0) * s
 
 def build_chibi(spec):
     S = spec
@@ -76,7 +128,7 @@ def build_chibi(spec):
     body.append(blob(0.26, (0, 0, 0.5), PANTS, scale=(1.02 * w, 0.82, 0.6)))
     body.append(blob(0.11, (0, 0, 0.98), SKIN, scale=(1, 1, 0.9)))  # neck
     # head
-    body.append(blob(HEAD_R, (0, 0, HEAD_Z), SKIN, scale=(1.0, 0.95, 0.95), seg=32, ring=20))
+    body.append(finish(anime_head(SKIN), SKIN))
     for sx in (-1, 1):
         body.append(blob(0.07, (sx * HEAD_R * 0.98, 0.02, HEAD_Z - 0.04), SKIN, scale=(0.5, 0.8, 1)))  # ears
     face(S, body)
@@ -94,6 +146,7 @@ def build_chibi(spec):
     ctx = {"SKIN": SKIN, "TOP": TOP, "PANTS": PANTS, "TEAM": TEAM, "w": w}
     S["extras"](groups, ctx)
     groups = {k: v for k, v in groups.items() if v}
+    stretch([o for v in groups.values() for o in v])
     rig = {
         "ArmR": {"role": "Throw", "hinge": (-0.3 * w, 0, 0.88), "axis": (-1, 0, 0)},
         "ArmL": {"role": "Walk", "hinge": (0.3 * w, 0, 0.88), "axis": (-1, 0, 0), "phase": math.pi},

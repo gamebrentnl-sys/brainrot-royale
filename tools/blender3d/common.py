@@ -141,7 +141,7 @@ def tube(points, radii, material, res=10, bres=6):
     sp = cu.splines.new('NURBS'); sp.points.add(len(points)-1)
     for p, co, r in zip(sp.points, points, radii):
         p.co = (*co, 1); p.radius = r
-    sp.use_endpoint_u = True; sp.order_u = 4; sp.resolution_u = res
+    sp.use_endpoint_u = True; sp.order_u = min(4, len(points)); sp.resolution_u = res
     o = bpy.data.objects.new("t", cu); bpy.context.scene.collection.objects.link(o)
     bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.context.view_layer.objects.active = o
     bpy.ops.object.convert(target='MESH'); o = bpy.context.active_object
