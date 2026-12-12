@@ -164,4 +164,7 @@ else
 	remotes.RequestBattle:FireServer()
 end
 
+-- Laat het laadscherm (ReplicatedFirst > LoadingScreen) weten dat alles klaarstaat.
+player:SetAttribute("ClientReady", true)
+
 print(`[{GameConfig.GameName}] Client gestart voor {player.Name}.`)
