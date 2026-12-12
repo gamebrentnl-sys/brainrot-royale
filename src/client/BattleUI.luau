@@ -543,6 +543,7 @@ local function buildOverlays(root: ScreenGui, column: Frame, onRematch: () -> ()
 end
 
 function BattleUI.init(playerGui: PlayerGui, onRematch: () -> ())
+	Hud.preload()
 	local root = Instance.new("ScreenGui")
 	root.Name = "BattleUI"
 	root.ResetOnSpawn = false

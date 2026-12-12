@@ -12,7 +12,7 @@ local HudAtlas = require(script.Parent.HudAtlas)
 local Hud = {}
 
 -- Asset-ID van ui_atlas3.png na het uploaden (Image-ID, niet het Decal-ID).
-Hud.Atlas = ""
+Hud.Atlas = "rbxassetid://102740545374262"
 
 Hud.DesignWidth = 1080
 
@@ -73,6 +73,26 @@ end
 ---------------------------------------------------------------------------
 -- Plaatjes uit de atlas
 ---------------------------------------------------------------------------
+
+-- Laadt het plaatje vooraf en zet een duidelijke melding in de Output als dat niet lukt
+-- (meestal: een Decal-ID ingevuld in plaats van het Image-ID).
+function Hud.preload()
+	if Hud.Atlas == "" then
+		warn("[Hud] Hud.Atlas is leeg: upload assets/ui/ui_atlas3.png en zet het Image-ID in src/client/Hud.luau.")
+		return
+	end
+	task.spawn(function()
+		local ok = false
+		pcall(function()
+			game:GetService("ContentProvider"):PreloadAsync({ Hud.Atlas }, function(_, status)
+				ok = status == Enum.AssetFetchStatus.Success
+			end)
+		end)
+		if not ok then
+			warn(`[Hud] Kon {Hud.Atlas} niet laden. Is dit het Image-ID (niet het Decal-ID)?`)
+		end
+	end)
+end
 
 function Hud.has(): boolean
 	return Hud.Atlas ~= ""
