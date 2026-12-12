@@ -43,6 +43,14 @@ export type Effect = {
 	tag: string?, -- "big" (extra sterke klap) of "charge" (opgeladen stormloop-klap)
 }
 
+-- Speluitleg: welke stap de client moet uitleggen (zie client/TutorialUI.luau).
+export type TutorialSnapshot = {
+	step: string,
+	index: number,
+	cards: number, -- zoveel kaarten van je hand zijn zichtbaar
+	showNext: boolean, -- "volgende kaart" zichtbaar
+	frozen: boolean, -- het gevecht staat stil
+}
 export type Snapshot = {
 	phase: string, -- "countdown", "battle", "overtime" of "ended"
 	timeLeft: number,
@@ -55,6 +63,7 @@ export type Snapshot = {
 	units: { UnitSnapshot },
 	towers: { TowerSnapshot },
 	effects: { Effect },
+	tutorial: TutorialSnapshot?, -- alleen tijdens de speluitleg
 }
 
 export type BattleEvent = {
@@ -69,6 +78,7 @@ export type BattleEvent = {
 	online: boolean?, -- alleen bij "start": true = tegen een echte speler, false = tegen de bot
 	friendly: boolean?, -- alleen bij "start": true = vriendengevecht (geen trofeeën, geen kist)
 	arenaTitle: string?, -- alleen bij "start": naam van de arena (bijv. "Sakura School")
+	arenaIndex: number?, -- alleen bij "start": welke arena je ziet (0 = Trainingsdojo, 1-6), zie ArenaThemes
 }
 
 -- Hoe het zoeken naar een tegenstander gaat (server -> client).
@@ -102,6 +112,8 @@ export type BattleRewards = {
 	chestsFull: boolean, -- gewonnen, maar alle kistplekken waren vol
 	newArena: number, -- index van de nieuwe arena, 0 = geen
 	newCards: { string }, -- kaarten die je met de nieuwe arena vrijspeelt
+	passXp: number?, -- Aura Pass XP uit dit gevecht
+	vipGold: number?, -- extra goud door VIP (zit al in gold)
 }
 
 -- Inhoud van een geopende kist.
@@ -110,15 +122,27 @@ export type ChestReward = {
 	gold: number,
 	gems: number,
 	cards: { { id: string, count: number } },
+	title: string?, -- andere titel dan de naam van de kist (bijv. "Trofee-beloning")
 }
 
 -- Dagelijkse beloning of speeltijd-cadeau dat net gepakt is.
 export type RewardResult = {
-	source: string, -- "Daily" of "Gift"
-	index: number, -- dag 1-7 of cadeau 1-6
-	kind: string, -- "Gold", "Gems" of "Chest"
+	source: string, -- "Daily", "Gift", "Road" (trofeeënweg) of "Challenge"
+	index: number, -- dag 1-7, cadeau 1-6, mijlpaal van de trofeeënweg of challenge 1-3
+	kind: string, -- "Gold", "Gems", "Chest" of "Cards" (bij een challenge: "Daily" of "Weekly")
 	amount: number,
-	chest: ChestReward?, -- als het een kist was: wat erin zat (al gegeven)
+	gold: number?, -- challenge: goud
+	gems: number?, -- challenge: gems
+	chest: ChestReward?, -- als het een kist of kaarten waren: wat erin zat (al gegeven)
+}
+
+-- Beloning uit de Aura Pass die net gepakt is (een kist komt via ChestOpened).
+export type PassClaim = {
+	track: string, -- "Free" of "Premium"
+	tier: number,
+	kind: string, -- "Gold", "Gems", "Chest", "Cards", "Card", "Skin" of "Emote"
+	amount: number,
+	id: string, -- kaart-, skin- of emote-id (of soort kist)
 }
 
 return {}

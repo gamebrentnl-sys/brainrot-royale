@@ -1,11 +1,12 @@
 // Onderdelen voor het instellingenmenu en het spelersprofiel (ui_atlas5), in dezelfde v3-stijl als
 // het homescherm: getinte donkere rand, dikke onderlip, licht van boven, 3D-iconen uit render3d.
 const K = require('./kit.js');
+const N = require('./kit_anime.js');
 const { svg, rr, slab, shadeHex, PAL, PAL3 } = K;
 
 const PAL_MENU = {
-  popup: { top: '#6f98ff', mid: '#4470e6', bot: '#2f4fc0', lip: '#1a2b78', rim: '#c4d6ff' },
-  red: { top: '#ffa0ae', mid: '#f2566f', bot: '#c9304d', lip: '#7c1631', rim: '#ffd9df' },
+  popup: N.A.indigo,
+  red: N.A.shu,
   closeRed: { top: '#ff9a8a', mid: '#ff4a3d', bot: '#d42420', lip: '#7e0f12', rim: '#ffd8d0' },
   toggleOn: { top: '#b6ff8a', mid: '#5fd23f', bot: '#2f9a2a', lip: '#1c5c1a', rim: '#eaffd0' },
   toggleOff: { top: '#9aa6c8', mid: '#717ea6', bot: '#56618a', lip: '#30385c', rim: '#d8def2' },
@@ -14,24 +15,24 @@ const PAL_MENU = {
 
 // Groot pop-upvlak (9-slice): zelfde opbouw als panel3, iets grotere ronding.
 function popupFrame(w, h) {
-  return K.panel3(w, h, PAL_MENU.popup, 34);
+  return N.panel(w, h, PAL_MENU.popup, 34, { fittings: true });
 }
 // Kopstrook bovenin de pop-up: lichter, met een harde lichte onderrand (9-slice).
 function popupHead(w, h) {
   const gid = 'ph' + Math.random().toString(36).slice(2, 7);
   return svg(w, h, `<path d="M0,${h} V28 A28,28 0 0 1 28,0 H${w - 28} A28,28 0 0 1 ${w},28 V${h} Z" fill="url(#${gid})"/>
-  <rect y="${h - 6}" width="${w}" height="6" fill="#1a2b78" opacity="0.55"/>
-  <rect y="${h - 9}" width="${w}" height="3" fill="#c4d6ff" opacity="0.5"/>
+  <rect y="${h - 6}" width="${w}" height="6" fill="#241a72" opacity="0.55"/>
+  <rect y="${h - 9}" width="${w}" height="3" fill="#ff9cc8" opacity="0.7"/>
   <path d="M14,${h * 0.5} V30 A16,16 0 0 1 30,14 H${w - 30} A16,16 0 0 1 ${w - 14},30 V${h * 0.5} Z" fill="#fff" opacity="0.18"/>`,
-    `<linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9cc0ff"/><stop offset="1" stop-color="#5f8cff"/></linearGradient>`);
+    `<linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffc6e0"/><stop offset="1" stop-color="#e85a97"/></linearGradient>`);
 }
 // Ingezakt vak (lijst, schuifjes): donker blauw met binnenschaduw bovenaan (9-slice).
 function inset(w, h) {
   const gid = 'in' + Math.random().toString(36).slice(2, 7);
-  return svg(w, h, `<path d="${rr(3, 3, w - 6, h - 6, 24)}" fill="url(#${gid})" stroke="#13206a" stroke-width="5"/>
+  return svg(w, h, `<path d="${rr(3, 3, w - 6, h - 6, 24)}" fill="url(#${gid})" stroke="#160c52" stroke-width="5"/>
   <path d="${rr(7, 7, w - 14, 18, 12)}" fill="#000" opacity="0.25"/>
-  <path d="${rr(12, h - 14, w - 24, 4, 2)}" fill="#a9c0ff" opacity="0.22"/>`,
-    `<linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#22318c"/><stop offset="1" stop-color="#2c3f9e"/></linearGradient>`);
+  <path d="${rr(12, h - 14, w - 24, 4, 2)}" fill="#ffb0d4" opacity="0.2"/>`,
+    `<linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#22176e"/><stop offset="1" stop-color="#2e2088"/></linearGradient>`);
 }
 // Rode sluitknop met wit kruis.
 function closeButton(w, h) {

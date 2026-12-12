@@ -6,6 +6,8 @@
 
 local Lighting = game:GetService("Lighting")
 
+local ArenaThemes = require(script.Parent.ArenaThemes)
+
 local SceneLighting = {}
 
 -- Zoekt een effect van deze soort in Lighting of maakt er een.
@@ -86,6 +88,33 @@ function SceneLighting.apply()
 	a.Decay = Color3.fromRGB(90, 110, 150)
 	a.Glare = 0
 	a.Haze = 0
+end
+
+-- Past het licht aan op de sfeer van een arena (zie ArenaThemes): tijd van de dag, helderheid, kleurfilter en
+-- nevel. Zonder `mood` gaat alles terug naar het zonnige standaardlicht.
+function SceneLighting.setMood(mood: ArenaThemes.Mood?)
+	local m = mood or ArenaThemes.Default
+	pcall(function()
+		Lighting.ClockTime = m.ClockTime
+		Lighting.Brightness = m.Brightness
+		Lighting.Ambient = m.Ambient
+		Lighting.OutdoorAmbient = m.OutdoorAmbient
+		Lighting.ColorShift_Top = m.ColorShiftTop
+		Lighting.ExposureCompensation = m.Exposure
+	end)
+	local color = Lighting:FindFirstChild("BrainrotColor")
+	if color and color:IsA("ColorCorrectionEffect") then
+		color.TintColor = m.Tint
+		color.Saturation = m.Saturation
+		color.Contrast = m.Contrast
+	end
+	local atmosphere = Lighting:FindFirstChildOfClass("Atmosphere")
+	if atmosphere then
+		atmosphere.Color = m.AtmosphereColor
+		atmosphere.Decay = m.AtmosphereDecay
+		atmosphere.Density = m.AtmosphereDensity
+		atmosphere.Haze = m.Haze
+	end
 end
 
 return SceneLighting

@@ -2,7 +2,7 @@
 -- De lobby (hoofdmenu), in een staande 9:16-kolom zoals het gevecht:
 --  * bovenin je koningslevel, goud en gems,
 --  * drie tabbladen onderin: Kaarten, Gevecht (midden) en Ranglijst; je veegt er met een tik tussen,
---  * op Gevecht: je trofeeën, je arena (tik voor alle arena's), de grote GEVECHT-knop,
+--  * op Gevecht: je trofeeën, je arena (tik voor de trofeeënweg, TrophyRoad.luau), de grote GEVECHT-knop,
 --    de gratis kist, de kroonkist en je 4 kistplekken.
 -- Achter de UI staat een echte 3D-arena (LobbyScene). Alle getallen komen van de server (ProfileClient).
 -- Bovenbalk, Gevecht-pagina en onderbalk zijn v3-stijl en staan in HomeScreen.luau (mockup-pixels);
@@ -15,7 +15,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local BattleTypes = require(ReplicatedStorage.Shared.BattleTypes)
+local Challenges = require(ReplicatedStorage.Shared.Challenges)
 local Progression = require(ReplicatedStorage.Shared.Progression)
+local Season = require(ReplicatedStorage.Shared.Season)
 local ChestReveal = require(script.Parent.ChestReveal)
 local DeckPage = require(script.Parent.DeckPage)
 local HomeScreen = require(script.Parent.HomeScreen)
@@ -25,6 +27,9 @@ local LobbyScene = require(script.Parent.LobbyScene)
 local MenuScreens = require(script.Parent.MenuScreens)
 local ProfileClient = require(script.Parent.ProfileClient)
 local RewardsUI = require(script.Parent.RewardsUI)
+local ShopUI = require(script.Parent.ShopUI)
+local TrophyRoad = require(script.Parent.TrophyRoad)
+local BattlePassUI = require(script.Parent.BattlePassUI)
 local UIKit = require(script.Parent.UIKit)
 
 local C = UIKit.Colors
@@ -55,6 +60,7 @@ local toastLabel: TextLabel
 local toastToken = 0
 local visible = false
 local pendingRewards: BattleTypes.BattleRewards? = nil
+local shownChallengeReady = 0 -- hoeveel klare missies we al meldden
 local insetTop = 0
 
 ----------------------------------------------------------------------------------------------------
@@ -243,85 +249,6 @@ local function openChestInfo(slotIndex: number)
 	end)
 end
 
-local function openArenaRoad()
-	local data = ProfileClient.get()
-	if not data then
-		return
-	end
-	local height = math.min(640, canvas.AbsoluteSize.Y / math.max(0.01, UIKit.scale(canvas).Scale) - 120)
-	local popup = LobbyArt.popup(overlay, "Arena's", 396, height, Color3.fromRGB(60, 80, 160))
-	local scroll = Instance.new("ScrollingFrame")
-	scroll.BackgroundTransparency = 1
-	scroll.BorderSizePixel = 0
-	scroll.Size = UDim2.fromScale(1, 1)
-	scroll.CanvasSize = UDim2.new()
-	scroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
-	scroll.ScrollBarThickness = 4
-	scroll.ZIndex = 53
-	scroll.Parent = popup.Body
-	local list = Instance.new("UIListLayout")
-	list.Padding = UDim.new(0, 10)
-	list.SortOrder = Enum.SortOrder.LayoutOrder
-	list.HorizontalAlignment = Enum.HorizontalAlignment.Center
-	list.Parent = scroll
-
-	local current = Progression.arenaFor(data.Trophies)
-	for i = #Progression.Arenas, 1, -1 do
-		local arena = Progression.Arenas[i]
-		local reached = arena.Index <= data.ArenaReached
-		local color = if reached then arena.Color else L.Grey
-		local row =
-			UIKit.plate(scroll, "Arena", UDim2.fromOffset(362, 158), UDim2.fromScale(0, 0), LobbyArt.shade(color, 0.2))
-		row.LayoutOrder = #Progression.Arenas - i
-		row.ZIndex = 54
-		for _, child in row:GetDescendants() do
-			if child:IsA("GuiObject") then
-				child.ZIndex = 54
-			end
-		end
-		local title = LobbyArt.label(row, `Arena {arena.Index}`, UDim2.fromOffset(120, 18), UDim2.fromOffset(12, 8), 13)
-		title.TextXAlignment = Enum.TextXAlignment.Left
-		local name = LobbyArt.label(row, arena.Name, UDim2.fromOffset(240, 26), UDim2.fromOffset(12, 26), 21, 2)
-		name.TextXAlignment = Enum.TextXAlignment.Left
-		local need = UIKit.hudBox(row, "Need", UDim2.fromOffset(96, 30), UDim2.new(1, -106, 0, 10))
-		need.ZIndex = 55
-		LobbyArt.trophy(need, 24, UDim2.fromOffset(16, 15))
-		local needText =
-			LobbyArt.label(need, tostring(arena.Trophies), UDim2.new(1, -34, 1, 0), UDim2.fromOffset(30, 0), 16)
-		needText.TextXAlignment = Enum.TextXAlignment.Left
-		if arena == current then
-			local here = UIKit.frame(row, "Here", UDim2.fromOffset(84, 22), UDim2.new(1, -96, 0, 44), C.White)
-			here.ZIndex = 56
-			UIKit.corner(here, 5)
-			UIKit.stroke(here, 1.5)
-			UIKit.gradient(here, C.Green, C.GreenDark)
-			LobbyArt.label(here, "JIJ HIER", UDim2.fromScale(1, 1), UDim2.fromScale(0, 0), 12)
-		end
-		-- De kaarten die je hier vrijspeelt.
-		local cards = Progression.cardsOfArena(arena.Index)
-		for c, card in cards do
-			local tile = LobbyArt.cardTile(row, 62)
-			tile.Root.Position = UDim2.fromOffset(12 + (c - 1) * 70, 58)
-			tile.Root.ZIndex = 56
-			LobbyArt.setCardTile(tile, card.Id, data.Cards[card.Id] or { Level = 1, Count = 0 }, false)
-			tile.Bar.Root.Visible = false
-			tile.Level.Text = ""
-			if not reached then
-				tile.Viewport.ImageColor3 = Color3.fromRGB(80, 80, 100)
-			end
-		end
-		if #cards == 0 then
-			local soon =
-				LobbyArt.label(row, "Kaarten komen eraan!", UDim2.new(1, -24, 0, 24), UDim2.fromOffset(12, 90), 15)
-			soon.TextColor3 = Color3.fromRGB(210, 215, 240)
-		end
-	end
-	-- Begin onderaan (bij arena 1) zodat je omhoog kijkt naar wat er komt.
-	task.defer(function()
-		scroll.CanvasPosition = Vector2.new(0, math.max(0, scroll.AbsoluteCanvasSize.Y - scroll.AbsoluteSize.Y))
-	end)
-end
-
 local function celebrateArena(index: number, newCards: { string })
 	local arena = Progression.Arenas[index]
 	if not arena then
@@ -395,6 +322,17 @@ local function onCrown()
 end
 
 -- Alles wat uit het profiel komt opnieuw tonen.
+-- Winkel- en Aura Pass-knop op het homescherm.
+local function updateShopButtons(data: Progression.ProfileData)
+	if type(data.Deals) ~= "table" then
+		return
+	end
+	local free = ShopUI.badges(data)
+	local passReady = BattlePassUI.readyCount()
+	local tier = Season.tierFor(BattlePassUI.passXp())
+	HomeScreen.setShopState(free, "Deals", passReady, `Tier {tier}`)
+end
+
 local function refresh(data: Progression.ProfileData)
 	DeckPage.refresh(data)
 	local newCount = 0
@@ -402,7 +340,9 @@ local function refresh(data: Progression.ProfileData)
 		newCount += 1
 	end
 	HomeScreen.refresh(data, DeckPage.upgradeCount(data) + newCount)
+	updateShopButtons(data)
 	LobbyScene.setCrowd(data.Deck)
+	LobbyScene.setArena(Progression.arenaFor(data.Trophies).Index)
 end
 
 ----------------------------------------------------------------------------------------------------
@@ -457,7 +397,7 @@ function LobbyUI.setLeaderboard(entries: { { Name: string, Trophies: number, Use
 			"Row",
 			UDim2.fromOffset(384, 48),
 			UDim2.fromScale(0, 0),
-			if mine then Color3.fromRGB(70, 150, 90) else Color3.fromRGB(70, 80, 150),
+			if mine then Color3.fromRGB(70, 150, 90) else Color3.fromRGB(84, 62, 160),
 			0.1
 		)
 		row.LayoutOrder = i
@@ -538,7 +478,7 @@ function LobbyUI.init(playerGui: PlayerGui, battleCallback: () -> (), friendCall
 		page.ZIndex = 2
 		pages[i] = page
 	end
-	pageBackground(pages[1], Color3.fromRGB(60, 100, 200))
+	pageBackground(pages[1], Color3.fromRGB(74, 50, 180))
 	DeckPage.build(pages[1], {
 		Overlay = overlayCanvas,
 		toast = function(text)
@@ -560,20 +500,38 @@ function LobbyUI.init(playerGui: PlayerGui, battleCallback: () -> (), friendCall
 				onFriend()
 			end
 		end,
-		onArena = openArenaRoad,
+		onArena = TrophyRoad.open,
 		onFree = onFree,
 		onCrown = onCrown,
 		onSlot = onSlot,
 		onShop = function()
-			LobbyUI.toast("De winkel komt binnenkort!")
+			MenuScreens.close()
+			RewardsUI.close()
+			ShopUI.open("shop")
+		end,
+		onPass = function()
+			MenuScreens.close()
+			RewardsUI.close()
+			ShopUI.close()
+			BattlePassUI.open()
 		end,
 		onDaily = RewardsUI.openDaily,
 		onGift = RewardsUI.openGift,
+		onChallenges = RewardsUI.openChallenges,
 		onSettings = MenuScreens.openSettings,
 		onProfile = MenuScreens.openOwnProfile,
 	})
 	MenuScreens.build(column)
 	RewardsUI.init(column)
+	TrophyRoad.init(column)
+	ShopUI.build(column, function(text)
+		LobbyUI.toast(text)
+	end, function()
+		BattlePassUI.open()
+	end)
+	BattlePassUI.init(column, function(text)
+		LobbyUI.toast(text)
+	end)
 
 	overlay = UIKit.frame(overlayCanvas, "Overlay", UDim2.fromScale(1, 1), UDim2.fromScale(0, 0))
 	overlay.ZIndex = 50
@@ -643,7 +601,11 @@ function LobbyUI.init(playerGui: PlayerGui, battleCallback: () -> (), friendCall
 
 	ProfileClient.Changed:Connect(function(data)
 		refresh(data)
-		if visible and not pendingRewards then
+		-- Missie gepakt: dan mag een nieuwe klare missie weer gemeld worden.
+		local ready = Challenges.readyCount(data.Challenges, Progression.dayIndex(ProfileClient.now()))
+		shownChallengeReady = math.min(shownChallengeReady, ready)
+		TrophyRoad.update()
+		if visible and not pendingRewards and not TrophyRoad.isOpen() then
 			RewardsUI.autoShow()
 		end
 	end)
@@ -665,8 +627,11 @@ function LobbyUI.init(playerGui: PlayerGui, battleCallback: () -> (), friendCall
 			if data then
 				HomeScreen.updateTimers(data)
 				RewardsUI.update()
+				BattlePassUI.update()
+				updateShopButtons(data)
 			end
 		end
+		ShopUI.step(dt)
 		DeckPage.step(dt)
 		HomeScreen.step(dt)
 	end)
@@ -698,6 +663,20 @@ function LobbyUI.show(rewards: BattleTypes.BattleRewards?)
 			end
 		end)
 	end
+	-- Missie gehaald in het laatste gevecht? Even melden (de knop rechts krijgt ook een rondje).
+	if r then
+		task.delay(1, function()
+			local data = ProfileClient.get()
+			if not visible or not data then
+				return
+			end
+			local ready = Challenges.readyCount(data.Challenges, Progression.dayIndex(ProfileClient.now()))
+			if ready > shownChallengeReady then
+				LobbyUI.toast("Missie gehaald! Pak je beloning bij Missies.")
+			end
+			shownChallengeReady = ready
+		end)
+	end
 	-- Nieuwe kist in je kistplekken: even laten stuiteren.
 	if r and r.chest ~= "" then
 		local data = ProfileClient.get()
@@ -714,11 +693,14 @@ function LobbyUI.show(rewards: BattleTypes.BattleRewards?)
 end
 
 function LobbyUI.hide()
+	TrophyRoad.close()
 	visible = false
 	gui.Enabled = false
 	LobbyScene.hide()
 	RewardsUI.close()
+	BattlePassUI.close()
 	MenuScreens.close()
+	ShopUI.close()
 	for _, child in overlay:GetChildren() do
 		child:Destroy()
 	end
@@ -730,7 +712,16 @@ end
 
 -- Dagelijkse beloning of speeltijd-cadeau gepakt (bericht van de server).
 function LobbyUI.rewardClaimed(result: BattleTypes.RewardResult)
+	if result.source == "Road" then
+		TrophyRoad.claimed(result)
+		return
+	end
 	RewardsUI.claimed(result)
+end
+
+-- Beloning uit de seizoenspas gepakt (bericht van de server).
+function LobbyUI.passClaimed(claim: BattleTypes.PassClaim)
+	BattlePassUI.claimed(claim)
 end
 
 -- Profiel van een andere speler (antwoord van de server).
