@@ -15,6 +15,7 @@ local BattleAudio = require(script.Parent.BattleAudio)
 local BattleRenderer = require(script.Parent.BattleRenderer)
 local BattleUI = require(script.Parent.BattleUI)
 local CameraController = require(script.Parent.CameraController)
+local ClientSettings = require(script.Parent.ClientSettings)
 local LobbyUI = require(script.Parent.LobbyUI)
 local MatchSearch = require(script.Parent.MatchSearch)
 local Placement = require(script.Parent.Placement)
@@ -39,6 +40,7 @@ UIAssets.preload()
 local remotes = Net.setup()
 
 ProfileClient.init(remotes)
+ClientSettings.init()
 
 local lastRewards: BattleTypes.BattleRewards? = nil
 local lobbyOk = false
@@ -105,6 +107,11 @@ remotes.Notice.OnClientEvent:Connect(function(text: string)
 end)
 remotes.LeaderboardData.OnClientEvent:Connect(function(entries)
 	LobbyUI.setLeaderboard(entries)
+end)
+remotes.PublicProfile.OnClientEvent:Connect(function(profile)
+	if lobbyOk then
+		LobbyUI.showPublicProfile(if type(profile) == "table" then profile else nil)
+	end
 end)
 
 Placement.init(function(handIndex, x, y)

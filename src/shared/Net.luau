@@ -32,6 +32,8 @@ local names: { [string]: string } = {
 	Notice = "Notice",
 	-- server -> client: ({ { Name, Trophies, UserId } }) de ranglijst
 	LeaderboardData = "LeaderboardData",
+	-- server -> client: (PublicProfile of nil) profiel van een andere speler (na "ViewProfile")
+	PublicProfile = "PublicProfile",
 }
 Net.Names = names
 

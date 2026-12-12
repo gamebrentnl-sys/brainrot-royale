@@ -303,6 +303,58 @@ def nav_rank():
         box((0.85, 0.85, h), (x, 0, h / 2), mat(col, 0.45, coat=0.3), 0.08)
     prism(star(0.42, 0.18), 0.16, (0, 0, 1.85), mat((255, 236, 120), 0.3), bevel=0.03, ol=0.03)
 
+
+# ------------------------------------------------------------------ instellingen en profiel (menu-atlas)
+def gear_points(r_out, r_in, teeth):
+    pts = []
+    for i in range(teeth):
+        a0 = 2 * math.pi * i / teeth
+        step = 2 * math.pi / teeth
+        for k, r in ((0.0, r_in), (0.12, r_out), (0.38, r_out), (0.5, r_in)):
+            a = a0 + step * k
+            pts.append((r * math.sin(a), r * math.cos(a)))
+        pts.append((r_in * math.sin(a0 + step * 0.75), r_in * math.cos(a0 + step * 0.75)))
+    return pts
+
+def gear():
+    steel = mat((214, 224, 246), 0.3, 0.35, coat=0.4)
+    prism(gear_points(1.0, 0.78, 8), 0.42, (0, 0, 0), steel, bevel=0.05)
+    cyl(0.42, 0.5, (0, 0, 0), mat((70, 120, 230), 0.35, coat=0.6), rot=(math.pi / 2, 0, 0), bevel=0.06, ol=0.03)
+    cyl(0.2, 0.56, (0, 0, 0), mat((36, 52, 120), 0.5), rot=(math.pi / 2, 0, 0), bevel=0.03, ol=0.02)
+
+def note():
+    m = mat((190, 96, 255), 0.35, coat=0.6)
+    for x, z in ((-0.55, -0.55), (0.55, -0.35)):
+        ball(0.36, (x, 0, z), m, (1.25, 0.8, 0.9))
+        box((0.14, 0.16, 1.45), (x + 0.36, 0, z + 0.7), m, 0.05, ol=0.035)
+    box((1.26, 0.18, 0.32), (0.36, 0, 0.98), m, 0.06, rot=(0, -0.18, 0), ol=0.035)
+
+def speaker():
+    body = mat((255, 176, 40), 0.35, 0.2, coat=0.5)
+    box((0.5, 0.6, 0.7), (-0.55, 0, 0), body, 0.08)
+    cyl(0.75, 0.6, (-0.1, 0, 0), body, r2=0.3, rot=(0, -math.pi / 2, 0), bevel=0.05)
+    cyl(0.55, 0.1, (0.22, 0, 0), mat((120, 60, 20), 0.6), rot=(0, math.pi / 2, 0), bevel=0.02, ol=0.02)
+    wave = mat((120, 210, 255), 0.3, coat=0.5)
+    for R in (0.55, 0.95):
+        torus(R, 0.1, (0.3, 0, 0), wave, rot=(math.pi / 2, math.pi / 2, 0), arc=True)
+
+def bell():
+    g = mat((255, 200, 50), 0.25, 0.5, coat=0.4)
+    cyl(0.95, 1.1, (0, 0, 0.75), g, r2=0.45, bevel=0.08)
+    ball(0.5, (0, 0, 1.3), g, (1, 1, 0.8))
+    torus(0.95, 0.1, (0, 0, 0.22), g)
+    ball(0.2, (0, 0, 0.0), mat((200, 110, 30), 0.4))
+    torus(0.2, 0.06, (0, 0, 1.78), g, rot=(math.pi / 2, 0, 0))
+
+def medal():
+    for s, col in ((-1, (60, 140, 255)), (1, (255, 80, 110))):
+        o = box((0.5, 0.1, 1.2), (s * 0.25, 0.1, 0.9), mat(col, 0.5), 0.04, rot=(0, s * 0.35, 0), ol=0.03)
+    cyl(0.62, 0.22, (0, 0, 0), mat((255, 200, 50), 0.25, 0.5, coat=0.4), rot=(math.pi / 2, 0, 0), bevel=0.06, verts=64)
+    prism(star(0.36, 0.16), 0.26, (0, 0, 0), mat((255, 240, 150), 0.3, 0.3), bevel=0.03, ol=0.025)
+
+def deck_cards():
+    nav_cards()
+
 ITEMS = {
     'chest_golden': (lambda: chest_box('golden', handle=True), (0, 0, 0.8)),
     'chest_snack': (lambda: chest_box('snack'), (0, 0, 0.7)),
@@ -319,10 +371,16 @@ ITEMS = {
     'nav_cards': (nav_cards, (0, 0, 0.8)),
     'nav_battle': (nav_battle, (0, 0, 1.0)),
     'nav_rank': (nav_rank, (0, 0, 0.9)),
+    'gear': (gear, (0, 0, 0)),
+    'note': (note, (0, 0, 0.35)),
+    'speaker': (speaker, (0, 0, 0)),
+    'bell': (bell, (0, 0, 0.85)),
+    'medal': (medal, (0, 0, 0.35)),
 }
 VIEW = {  # (elev, azim) per icoon: platte dingen recht van voren
     'coin': (8, -14), 'gem': (18, -10), 'shieldBig': (6, -10), 'nav_cards': (6, -8), 'nav_battle': (6, 0),
     'nav_rank': (16, -14), 'trophy': (10, -14), 'crownBigOn': (12, -14), 'crownBigOff': (12, -14),
+    'gear': (10, -12), 'note': (6, -8), 'speaker': (8, -22), 'bell': (10, -14), 'medal': (6, -8),
 }
 
 if __name__ == '__main__':
