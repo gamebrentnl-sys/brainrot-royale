@@ -232,9 +232,8 @@ Alle geluidseffecten en de muziek zijn **zelf gemaakt** met `tools/audio/generat
 muziek van anderen, dus geen rechtenproblemen). De bestanden staan in `assets/audio/` (`.ogg`). Waarom ze zo klinken (één toonsoort, muziek in lagen, beloningen op de tel) staat in het document [Geluidsontwerp](https://claude.ai/artifact/AxEi26SSsyrdecxZoHRoD8).
 De code staat al klaar: zolang een geluid geen ID heeft, blijft het gewoon stil.
 
-**Status:** de eerste 51 geluiden zijn geüpload en de IDs staan in `src/client/Sounds.luau`. De 26 geluiden voor de
-personages (stemmen, voetstappen, aanloop, materialen; `tools/audio/creatures.py`) wachten nog op upload: die hebben nog
-`Id = ""`. Gebruik de stappen hieronder.
+**Status:** alle 77 geluiden (ook de 26 voor de personages uit `tools/audio/creatures.py`) zijn geüpload en de IDs
+staan in `src/client/Sounds.luau`. De stappen hieronder heb je alleen nodig voor nieuwe of aangepaste geluiden.
 
 1. Open je place in Studio en kies **Window > Asset Manager**.
 2. Klik op **Bulk Import** en selecteer alle `.ogg`-bestanden in `assets/audio/` (Ctrl+A in die map). Gratis, maar Roblox
