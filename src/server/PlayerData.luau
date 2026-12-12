@@ -78,6 +78,17 @@ function PlayerData.load(player: Player, onLoaded: (Player, ProfileData) -> ())
 	loadedEvent:Fire(player)
 end
 
+-- Leest het profiel van iemand die niet op deze server is (alleen lezen, niets opslaan). Yields.
+function PlayerData.view(userId: number): ProfileData?
+	local ok, profile = pcall(function()
+		return store:GetAsync(`Player_{userId}`)
+	end)
+	if ok and profile then
+		return profile.Data :: ProfileData
+	end
+	return nil
+end
+
 -- Bij vertrekken: sla op en geef het profiel vrij.
 function PlayerData.release(player: Player)
 	local profile = profiles[player]
