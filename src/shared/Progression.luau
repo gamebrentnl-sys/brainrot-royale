@@ -520,6 +520,7 @@ export type ProfileData = {
 	History: { HistoryEntry }, -- nieuwste eerst, maximaal Progression.HistorySize
 	CardPlays: { [string]: number }, -- hoe vaak je elke kaart in een gevecht hebt gespeeld (favoriete kaart)
 	RoadClaimed: { [string]: boolean }, -- gepakte mijlpalen van de trofeeënweg (sleutel = trofeeën)
+	TutorialDone: boolean, -- speluitleg gespeeld (of overgeslagen)
 }
 
 function Progression.template(starterDeck: { string }): ProfileData
@@ -560,6 +561,7 @@ function Progression.template(starterDeck: { string }): ProfileData
 		PlayClaimed = 0,
 		Settings = Progression.defaultSettings(),
 		History = {},
+		TutorialDone = false,
 		CardPlays = {},
 		RoadClaimed = {},
 	}

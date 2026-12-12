@@ -43,6 +43,14 @@ export type Effect = {
 	tag: string?, -- "big" (extra sterke klap) of "charge" (opgeladen stormloop-klap)
 }
 
+-- Speluitleg: welke stap de client moet uitleggen (zie client/TutorialUI.luau).
+export type TutorialSnapshot = {
+	step: string,
+	index: number,
+	cards: number, -- zoveel kaarten van je hand zijn zichtbaar
+	showNext: boolean, -- "volgende kaart" zichtbaar
+	frozen: boolean, -- het gevecht staat stil
+}
 export type Snapshot = {
 	phase: string, -- "countdown", "battle", "overtime" of "ended"
 	timeLeft: number,
@@ -55,6 +63,7 @@ export type Snapshot = {
 	units: { UnitSnapshot },
 	towers: { TowerSnapshot },
 	effects: { Effect },
+	tutorial: TutorialSnapshot?, -- alleen tijdens de speluitleg
 }
 
 export type BattleEvent = {

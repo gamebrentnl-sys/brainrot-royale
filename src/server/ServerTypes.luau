@@ -103,6 +103,21 @@ export type BotBrain = {
 	NextPushAura: number,
 }
 
+-- Speluitleg (tutorial): welke stap, wat de speler al mag en of het gevecht stilstaat.
+export type TutorialState = {
+	Step: string,
+	Index: number, -- telt op bij elke nieuwe stap (zo ziet de client dat er iets veranderd is)
+	StepTime: number, -- seconden in deze stap (alleen als het gevecht loopt)
+	Cards: number, -- hoeveel kaarten van je hand je mag gebruiken (2 of 4)
+	ShowNext: boolean, -- "volgende kaart" al laten zien?
+	Frozen: boolean, -- true = het gevecht staat stil tot de speler iets doet
+	WaitPlay: boolean, -- true = wacht tot de speler een kaart speelt
+	Played: number, -- hoeveel kaarten de speler heeft gespeeld
+	PlayedAtStart: number, -- Played bij het begin van deze stap
+	BotTimer: number,
+	CrownShown: boolean,
+}
+
 export type Battle = {
 	Origin: Vector3,
 	ArenaName: string,
@@ -120,6 +135,7 @@ export type Battle = {
 	Result: number?, -- winnende side, 0 = gelijkspel, nil = nog bezig
 	EndAnnounced: boolean,
 	Bot: BotBrain,
+	Tutorial: TutorialState?, -- alleen bij de speluitleg
 }
 
 return {}

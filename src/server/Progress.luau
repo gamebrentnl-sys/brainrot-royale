@@ -63,6 +63,10 @@ function Progress.refresh(data: ProfileData, now: number)
 	if type(data.RoadClaimed) ~= "table" then
 		data.RoadClaimed = {}
 	end
+	-- Wie al gevechten heeft gespeeld (van voor de speluitleg bestond), hoeft de uitleg niet meer.
+	if type(data.TutorialDone) ~= "boolean" or (not data.TutorialDone and data.Battles > 0) then
+		data.TutorialDone = data.Battles > 0
+	end
 	-- Startkaarten heb je altijd.
 	for _, id in GameConfig.StarterDeck do
 		if Cards.get(id) and not data.Cards[id] then
@@ -406,6 +410,17 @@ function Progress.rollChest(kindId: string, arenaIndex: number, rng: Random): Ch
 		gems = gems,
 		cards = cards,
 	}
+end
+
+-- Speluitleg klaar (of overgeslagen): eenmalig een kist. Geeft nil als je de uitleg al eerder deed.
+function Progress.finishTutorial(data: ProfileData, rng: Random): ChestReward?
+	if data.TutorialDone then
+		return nil
+	end
+	data.TutorialDone = true
+	local reward = Progress.rollChest(GameConfig.Tutorial.RewardChest, 1, rng)
+	Progress.giveChest(data, reward)
+	return reward
 end
 
 function Progress.giveChest(data: ProfileData, reward: ChestReward)
