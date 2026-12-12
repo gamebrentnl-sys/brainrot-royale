@@ -8,11 +8,14 @@
 -- met het scherm. 9-slice-hoeken (SliceScale) schalen we zelf mee met Hud.scale.
 
 local HudAtlas = require(script.Parent.HudAtlas)
+local LobbyAtlas = require(script.Parent.LobbyAtlas)
 
 local Hud = {}
 
 -- Asset-ID van ui_atlas3.png na het uploaden (Image-ID, niet het Decal-ID).
 Hud.Atlas = "rbxassetid://102740545374262"
+-- Asset-ID van ui_atlas4.png (homescherm en eindscherm: kisten, munten, knoppen, linten). Image-ID.
+Hud.LobbyAtlas = ""
 
 Hud.DesignWidth = 1080
 
@@ -93,21 +96,24 @@ end
 -- Laadt het plaatje vooraf en zet een duidelijke melding in de Output als dat niet lukt
 -- (meestal: een Decal-ID ingevuld in plaats van het Image-ID).
 function Hud.preload()
-	if Hud.Atlas == "" then
-		warn("[Hud] Hud.Atlas is leeg: upload assets/ui/ui_atlas3.png en zet het Image-ID in src/client/Hud.luau.")
-		return
-	end
-	task.spawn(function()
-		local ok = false
-		pcall(function()
-			game:GetService("ContentProvider"):PreloadAsync({ Hud.Atlas }, function(_, status)
-				ok = status == Enum.AssetFetchStatus.Success
-			end)
-		end)
-		if not ok then
-			warn(`[Hud] Kon {Hud.Atlas} niet laden. Is dit het Image-ID (niet het Decal-ID)?`)
+	for _, entry in { { Hud.Atlas, "ui_atlas3.png", "Atlas" }, { Hud.LobbyAtlas, "ui_atlas4.png", "LobbyAtlas" } } do
+		local id, file, field = entry[1], entry[2], entry[3]
+		if id == "" then
+			warn(`[Hud] Hud.{field} is leeg: upload assets/ui/{file} en zet het Image-ID in src/client/Hud.luau.`)
+			continue
 		end
-	end)
+		task.spawn(function()
+			local ok = false
+			pcall(function()
+				game:GetService("ContentProvider"):PreloadAsync({ id }, function(_, status)
+					ok = status == Enum.AssetFetchStatus.Success
+				end)
+			end)
+			if not ok then
+				warn(`[Hud] Kon {id} niet laden. Is dit het Image-ID (niet het Decal-ID)?`)
+			end
+		end)
+	end
 end
 
 function Hud.has(): boolean
@@ -117,8 +123,13 @@ end
 -- Zet een onderdeel op een ImageLabel. `detail` = hoeveel mockup-pixels één atlaspixel is (1 = zelfde maat).
 function Hud.apply(image: ImageLabel, piece: string, detail: number?)
 	local p = HudAtlas.Pieces[piece]
+	local sheet = Hud.Atlas
+	if not p then
+		p = LobbyAtlas.Pieces[piece]
+		sheet = Hud.LobbyAtlas
+	end
 	assert(p, "Hud: onbekend onderdeel " .. piece)
-	image.Image = Hud.Atlas
+	image.Image = sheet
 	image.ImageRectOffset = Vector2.new(p.Rect[1], p.Rect[2])
 	image.ImageRectSize = Vector2.new(p.Rect[3], p.Rect[4])
 	local s = p.Slice

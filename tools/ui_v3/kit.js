@@ -360,6 +360,154 @@ function auraFill2(w, h) {
   <rect width="${w}" height="${Math.round(h * 0.4)}" rx="5" fill="#f08cf5"/>
   <rect y="${h - 3}" width="${w}" height="3" rx="1" fill="#8e0f9e"/>`);
 }
+
+// ======================= Lobby (home) =======================
+function coin(w, h) {
+  const g = id('g'), r = w / 2 - 4;
+  return svg(w, h, `
+  <circle cx="${w / 2}" cy="${h / 2 + 3}" r="${r}" fill="#9c4b06" stroke="${INK}" stroke-width="4"/>
+  <circle cx="${w / 2}" cy="${h / 2}" r="${r}" fill="url(#${g})" stroke="${INK}" stroke-width="4"/>
+  <circle cx="${w / 2}" cy="${h / 2}" r="${r * 0.66}" fill="none" stroke="#c96f08" stroke-width="${w * 0.06}" opacity="0.8"/>
+  <path d="M${w * 0.42},${h * 0.36} h${w * 0.16} v${h * 0.3} h-${w * 0.16}z" fill="#e98a12" opacity="0.8"/>
+  <ellipse cx="${w * 0.38}" cy="${h * 0.3}" rx="${r * 0.35}" ry="${r * 0.18}" fill="#fff" opacity="0.6" transform="rotate(-30 ${w * 0.38} ${h * 0.3})"/>`,
+    grad(g, [[0, '#fff3a6'], [0.5, '#ffc93a'], [1, '#f09a14']]));
+}
+function gem(w, h) {
+  const g = id('g');
+  const P = `M${w * 0.5},${h * 0.06} L${w * 0.92},${h * 0.38} L${w * 0.5},${h * 0.94} L${w * 0.08},${h * 0.38}Z`;
+  return svg(w, h, `
+  <path d="${P}" transform="translate(0,3)" fill="#0f6b3a" stroke="${INK}" stroke-width="4" stroke-linejoin="round"/>
+  <path d="${P}" fill="url(#${g})" stroke="${INK}" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M${w * 0.08},${h * 0.38} L${w * 0.92},${h * 0.38} M${w * 0.3},${h * 0.38} L${w * 0.5},${h * 0.94} L${w * 0.7},${h * 0.38} M${w * 0.3},${h * 0.38} L${w * 0.5},${h * 0.06} L${w * 0.7},${h * 0.38}" stroke="#0b5a30" stroke-width="2" fill="none" opacity="0.5"/>
+  <path d="M${w * 0.5},${h * 0.06} L${w * 0.3},${h * 0.38} L${w * 0.08},${h * 0.38}Z" fill="#fff" opacity="0.45"/>`,
+    grad(g, [[0, '#b8ffcf'], [0.5, '#3ee07f'], [1, '#14a04f']]));
+}
+function plusButton(w, h) {
+  const s = slab(w, h, 12, PAL.green, { lip: 5, outline: 4, gloss: false });
+  return svg(w, h, s.body + `<path d="M${w / 2},${h * 0.22} V${h * 0.62} M${w * 0.3},${h * 0.42} H${w * 0.7}" stroke="${INK}" stroke-width="${w * 0.22}" stroke-linecap="round"/><path d="M${w / 2},${h * 0.22} V${h * 0.62} M${w * 0.3},${h * 0.42} H${w * 0.7}" stroke="#fff" stroke-width="${w * 0.12}" stroke-linecap="round"/>`, s.defs);
+}
+function pill(w, h) {
+  return svg(w, h, `<path d="${rr(2, 2, w - 4, h - 4, (h - 4) / 2)}" fill="#0b0a22" fill-opacity="0.72" stroke="#06051a" stroke-width="3"/>
+  <path d="${rr(6, 5, w - 12, (h - 4) * 0.4, (h - 4) * 0.2)}" fill="#fff" opacity="0.06"/>`);
+}
+function badge(w, h) {
+  const r = w / 2 - 3;
+  return svg(w, h, `<circle cx="${w / 2}" cy="${h / 2 + 2}" r="${r}" fill="#85102f" stroke="${INK}" stroke-width="4"/>
+  <circle cx="${w / 2}" cy="${h / 2}" r="${r}" fill="#ff4a6e" stroke="${INK}" stroke-width="4"/>
+  <ellipse cx="${w / 2}" cy="${h * 0.32}" rx="${r * 0.55}" ry="${r * 0.25}" fill="#fff" opacity="0.4"/>`);
+}
+// Lint/banner met ingevouwen uiteinden.
+function ribbon(w, h, pal) {
+  const g = id('g'), e = h * 0.45, f = h * 0.22;
+  const body = `M${e},${f} H${w - e} V${h - 4} H${e} Z`;
+  const tailL = `M2,${f + h * 0.18} H${e + 6} V${h + 0} H2 L${e * 0.45},${f + h * 0.18 + (h - f - h * 0.18) / 2} Z`;
+  return svg(w, h + 6, `
+  <path d="M2,${f + 14} H${e + 8} V${h + 4} H2 L${e * 0.5},${(f + 14 + h + 4) / 2} Z" fill="${pal.lip}" stroke="${INK}" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M${w - 2},${f + 14} H${w - e - 8} V${h + 4} H${w - 2} L${w - e * 0.5},${(f + 14 + h + 4) / 2} Z" fill="${pal.lip}" stroke="${INK}" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M${e},${2} H${w - e} V${h - 8} H${e} Z" fill="url(#${g})" stroke="${INK}" stroke-width="5" stroke-linejoin="round"/>
+  <rect x="${e + 4}" y="6" width="${w - 2 * e - 8}" height="${(h - 10) * 0.3}" fill="#fff" opacity="0.25"/>`,
+    grad(g, [[0, pal.top], [0.5, pal.mid], [1, pal.bot]]));
+}
+// Grote knop met tekst-ruimte (9-slice-geschikt) met glansband.
+function bigButton(w, h, pal) {
+  const s = slab(w, h, 26, pal, { lip: 16, outline: 6, glossA: 0 });
+  const x = 9, y = 8, iw = w - 18;
+  return svg(w, h, s.body + `<path d="${rr(x + 8, y + 6, iw - 16, (h - 30) * 0.38, 14)}" fill="#fff" opacity="0.35"/>`, s.defs);
+}
+// Kisten (eigen ontwerpen).
+function chest(kind, w, h) {
+  const g = id('g'), g2 = id('g');
+  const P = {
+    snack: { top: '#e2f2ff', mid: '#a6cdef', bot: '#6d9cc8', lip: '#3d6590' },
+    golden: { top: '#fff2a0', mid: '#ffc93a', bot: '#e98a12', lip: '#9c4b06' },
+    fridge: { top: '#ffd2b8', mid: '#ff8a50', bot: '#d9531f', lip: '#86300a' },
+    pizza: { top: '#ecc0ff', mid: '#b064ff', bot: '#7428d0', lip: '#3f0f80' },
+    crown: { top: '#ffc0cc', mid: '#ff5a76', bot: '#c81e4a', lip: '#85102f' },
+    free: { top: '#d6ffc0', mid: '#6ad84a', bot: '#2f9a2a', lip: '#1c5c1a' },
+  }[kind];
+  const defs = grad(g, [[0, P.top], [0.5, P.mid], [1, P.bot]]) + grad(g2, [[0, '#ffffff'], [1, '#d8dbe8']]);
+  let body = '';
+  if (kind === 'fridge') {
+    const x = w * 0.22, bw = w * 0.56, y = h * 0.06, bh = h * 0.86;
+    body = `<path d="${rr(x, y + 5, bw, bh, 14)}" fill="${P.lip}" stroke="${INK}" stroke-width="5"/>
+    <path d="${rr(x, y, bw, bh, 14)}" fill="url(#${g})" stroke="${INK}" stroke-width="5"/>
+    <path d="M${x},${y + bh * 0.36} H${x + bw}" stroke="${INK}" stroke-width="4"/>
+    <rect x="${x + bw * 0.74}" y="${y + bh * 0.12}" width="${bw * 0.1}" height="${bh * 0.16}" rx="4" fill="#fff" stroke="${INK}" stroke-width="3"/>
+    <rect x="${x + bw * 0.74}" y="${y + bh * 0.46}" width="${bw * 0.1}" height="${bh * 0.26}" rx="4" fill="#fff" stroke="${INK}" stroke-width="3"/>
+    <circle cx="${x + bw * 0.3}" cy="${y + bh * 0.56}" r="${bw * 0.09}" fill="#ffe14d" stroke="${INK}" stroke-width="3"/>
+    <rect x="${x + bw * 0.2}" y="${y + bh * 0.7}" width="${bw * 0.22}" height="${bw * 0.14}" rx="3" fill="#7fd8ff" stroke="${INK}" stroke-width="3" transform="rotate(-10 ${x + bw * 0.3} ${y + bh * 0.75})"/>
+    <path d="${rr(x + 6, y + 6, bw * 0.3, bh * 0.85, 10)}" fill="#fff" opacity="0.18"/>`;
+  } else if (kind === 'pizza') {
+    const x = w * 0.08, bw = w * 0.84, y = h * 0.42, bh = h * 0.36;
+    body = `<ellipse cx="${w / 2}" cy="${y + 10}" rx="${bw * 0.42}" ry="${h * 0.2}" fill="#ffe680" opacity="0.5"/>
+    <path d="M${x + 10},${y} L${x + 24},${h * 0.16} H${x + bw - 24} L${x + bw - 10},${y} Z" fill="url(#${g})" stroke="${INK}" stroke-width="5" stroke-linejoin="round"/>
+    <path d="M${w / 2 - 22},${h * 0.22} L${w / 2 + 22},${h * 0.22} L${w / 2},${h * 0.36}Z" fill="#ffd35a" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>
+    <circle cx="${w / 2 - 4}" cy="${h * 0.26}" r="4" fill="#e8402f"/>
+    <path d="${rr(x, y + 6, bw, bh, 12)}" fill="${P.lip}" stroke="${INK}" stroke-width="5"/>
+    <path d="${rr(x, y, bw, bh, 12)}" fill="url(#${g})" stroke="${INK}" stroke-width="5"/>
+    <path d="M${x + 14},${y + bh * 0.4} H${x + bw - 14}" stroke="${P.lip}" stroke-width="4" opacity="0.6"/>
+    <path d="M${w * 0.3},${y + bh * 0.62} l6,-12 l6,12 l12,2 l-9,8 l3,12 l-12,-6 l-12,6 l3,-12 l-9,-8z" fill="#fff6a0" stroke="${INK}" stroke-width="2.5"/>
+    <path d="${rr(x + 6, y + 5, bw - 12, bh * 0.25, 8)}" fill="#fff" opacity="0.25"/>`;
+  } else {
+    // doos/lunchbox: deksel + body + band + slot (+ hengsel bij golden)
+    const x = w * 0.1, bw = w * 0.8, y = h * 0.3, bh = h * 0.56;
+    const handle = kind === 'golden' ? `<path d="M${w * 0.36},${y + 4} V${h * 0.14} Q${w * 0.36},${h * 0.08} ${w * 0.42},${h * 0.08} H${w * 0.58} Q${w * 0.64},${h * 0.08} ${w * 0.64},${h * 0.14} V${y + 4}" fill="none" stroke="${INK}" stroke-width="12"/><path d="M${w * 0.36},${y + 4} V${h * 0.14} Q${w * 0.36},${h * 0.08} ${w * 0.42},${h * 0.08} H${w * 0.58} Q${w * 0.64},${h * 0.08} ${w * 0.64},${h * 0.14} V${y + 4}" fill="none" stroke="${P.mid}" stroke-width="5"/>` : '';
+    const emblem = kind === 'crown'
+      ? `<path d="M${w * 0.38},${y + bh * 0.62} L${w * 0.38},${y + bh * 0.36} L${w * 0.44},${y + bh * 0.48} L${w * 0.5},${y + bh * 0.32} L${w * 0.56},${y + bh * 0.48} L${w * 0.62},${y + bh * 0.36} L${w * 0.62},${y + bh * 0.62}Z" fill="#ffd23a" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>`
+      : kind === 'free'
+      ? `<rect x="${w * 0.45}" y="${y - h * 0.1}" width="${w * 0.1}" height="${bh + h * 0.1}" fill="#ffe14d" stroke="${INK}" stroke-width="3"/>`
+      : `<path d="${rr(w * 0.43, y + bh * 0.32, w * 0.14, bh * 0.3, 5)}" fill="#ffe14d" stroke="${INK}" stroke-width="3.5"/><circle cx="${w / 2}" cy="${y + bh * 0.46}" r="3" fill="${INK}"/>`;
+    body = handle + `<path d="${rr(x, y + 6, bw, bh, 16)}" fill="${P.lip}" stroke="${INK}" stroke-width="5"/>
+    <path d="${rr(x, y, bw, bh, 16)}" fill="url(#${g})" stroke="${INK}" stroke-width="5"/>
+    <path d="${rr(x - 4, y - h * 0.08, bw + 8, h * 0.2, 14)}" fill="url(#${g})" stroke="${INK}" stroke-width="5"/>
+    <path d="${rr(x + 4, y - h * 0.06, bw - 8, h * 0.06, 6)}" fill="#fff" opacity="0.35"/>
+    <path d="M${x + 10},${y + bh * 0.85} H${x + bw - 10}" stroke="${P.lip}" stroke-width="4" opacity="0.5"/>` + emblem;
+  }
+  return svg(w, h, `<ellipse cx="${w / 2}" cy="${h * 0.93}" rx="${w * 0.38}" ry="${h * 0.05}" fill="#000" opacity="0.3"/>` + body, defs);
+}
+// Navigatie-iconen
+function navIcon(kind, w, h) {
+  const g = id('g');
+  if (kind === 'cards') {
+    const c = (x, y, rot, fill) => `<g transform="rotate(${rot} ${x + w * 0.18} ${y + h * 0.25})"><path d="${rr(x, y + 3, w * 0.36, h * 0.5, 8)}" fill="${INK}"/><path d="${rr(x, y, w * 0.36, h * 0.5, 8)}" fill="${fill}" stroke="${INK}" stroke-width="4"/><path d="${rr(x + 6, y + 6, w * 0.36 - 12, h * 0.5 * 0.55, 5)}" fill="#fff" opacity="0.35"/></g>`;
+    return svg(w, h, c(w * 0.16, h * 0.24, -14, '#ff9c2e') + c(w * 0.46, h * 0.22, 12, '#b84dff') + c(w * 0.31, h * 0.18, 0, '#3f8cff'));
+  }
+  if (kind === 'battle') {
+    const sword = (rot) => `<g transform="rotate(${rot} ${w / 2} ${h / 2})"><path d="M${w / 2 - 7},${h * 0.1} L${w / 2 + 7},${h * 0.1} L${w / 2 + 7},${h * 0.62} L${w / 2},${h * 0.7} L${w / 2 - 7},${h * 0.62}Z" fill="url(#${g})" stroke="${INK}" stroke-width="4" stroke-linejoin="round" transform="rotate(180 ${w / 2} ${h * 0.4})"/><rect x="${w / 2 - 18}" y="${h * 0.62}" width="36" height="10" rx="4" fill="#ffc93a" stroke="${INK}" stroke-width="4"/><rect x="${w / 2 - 6}" y="${h * 0.7}" width="12" height="${h * 0.16}" rx="4" fill="#9c4b06" stroke="${INK}" stroke-width="4"/></g>`;
+    return svg(w, h, sword(-38) + sword(38), grad(g, [[0, '#ffffff'], [1, '#a9b6d6']]));
+  }
+  // ranking: podium
+  return svg(w, h, `
+  <path d="${rr(w * 0.1, h * 0.52, w * 0.27, h * 0.36, 6)}" fill="#c9d3e8" stroke="${INK}" stroke-width="4"/>
+  <path d="${rr(w * 0.63, h * 0.6, w * 0.27, h * 0.28, 6)}" fill="#ff9c2e" stroke="${INK}" stroke-width="4"/>
+  <path d="${rr(w * 0.36, h * 0.4, w * 0.28, h * 0.48, 6)}" fill="#ffc93a" stroke="${INK}" stroke-width="4"/>
+  <path d="M${w * 0.5},${h * 0.1} l7,14 l15,2 l-11,10 l3,15 l-14,-7 l-14,7 l3,-15 l-11,-10 l15,-2z" fill="#fff6a0" stroke="${INK}" stroke-width="3.5" stroke-linejoin="round"/>`);
+}
+// Navigatiebalk-tab (actief) en balk.
+function navBar(w, h) {
+  const g = id('g');
+  return svg(w, h, `<rect width="${w}" height="${h}" fill="url(#${g})"/><rect width="${w}" height="10" fill="#7d7cff"/><rect y="10" width="${w}" height="3" fill="#1d1970" opacity="0.7"/>`,
+    grad(g, [[0, '#3a36c4'], [1, '#1d1a6e']]));
+}
+function navActive(w, h) {
+  const g = id('g');
+  return svg(w, h, `<path d="${rr(3, 3, w - 6, h + 20, 22)}" fill="url(#${g})" stroke="${INK}" stroke-width="5"/><path d="${rr(8, 8, w - 16, 10, 5)}" fill="#fff" opacity="0.3"/>`,
+    grad(g, [[0, '#9ea2ff'], [0.4, '#6a68f2'], [1, '#4a45e0']]));
+}
+// Kistvak (leeg / met rand in kistkleur)
+function slot(w, h, edge) {
+  return svg(w, h, `<path d="${rr(3, 3, w - 6, h - 6, 18)}" fill="#1d1950" stroke="${edge || '#0c0a2a'}" stroke-width="5"/>
+  <path d="${rr(9, 9, w - 18, h - 18, 13)}" fill="none" stroke="#fff" stroke-opacity="0.07" stroke-width="3" stroke-dasharray="14 10"/>`);
+}
+function rays(w, h, color) {
+  let p = '';
+  for (let i = 0; i < 12; i++) {
+    const a = (i * Math.PI * 2) / 12, b = a + 0.16;
+    p += `<path d="M${w / 2},${h / 2} L${w / 2 + Math.cos(a) * w},${h / 2 + Math.sin(a) * h} L${w / 2 + Math.cos(b) * w},${h / 2 + Math.sin(b) * h}Z"/>`;
+  }
+  const g = id('g');
+  return svg(w, h, `<g fill="url(#${g})">${p}</g>`, `<radialGradient id="${g}" gradientUnits="userSpaceOnUse" cx="${w / 2}" cy="${h / 2}" r="${Math.min(w, h) / 2}"><stop offset="0" stop-color="${color}" stop-opacity="0.75"/><stop offset="1" stop-color="${color}" stop-opacity="0"/></radialGradient>`);
+}
 if (typeof module !== 'undefined') {
-  module.exports = { PAL, INK, svg, rr, cardFrame, cardBack, auraDrop, shield, barTrack, barFill, hudBox, tray, auraTrack, auraFill, crown, orb, button, trophy, auraTrackPlain, softShadow, INK_RED, INK_BLUE, INK_CARD, cardFrame2, cardVignette, cardHalo, rarityStrip, tray2, well, drop2, PAL_GREY, barTrack2, barFill2, shield2, timerBox, auraTrack2, auraFill2 };
+  module.exports = { PAL, INK, svg, rr, cardFrame, cardBack, auraDrop, shield, barTrack, barFill, hudBox, tray, auraTrack, auraFill, crown, orb, button, trophy, auraTrackPlain, softShadow, INK_RED, INK_BLUE, INK_CARD, cardFrame2, cardVignette, cardHalo, rarityStrip, tray2, well, drop2, PAL_GREY, barTrack2, barFill2, shield2, timerBox, auraTrack2, auraFill2, slab, coin, gem, plusButton, pill, badge, ribbon, bigButton, chest, navIcon, navBar, navActive, slot, rays };
 }
