@@ -11,6 +11,7 @@ local Emotes = require(ReplicatedStorage.Shared.Emotes)
 local Challenges = require(ReplicatedStorage.Shared.Challenges)
 local GameConfig = require(ReplicatedStorage.Shared.GameConfig)
 local Progression = require(ReplicatedStorage.Shared.Progression)
+local Bot = require(script.Parent.Bot)
 local ServerTypes = require(script.Parent.ServerTypes)
 
 type ProfileData = Progression.ProfileData
@@ -157,32 +158,12 @@ function Progress.playerSetup(data: ProfileData): ServerTypes.SideSetup
 	}
 end
 
--- Een bot op jouw niveau: 8 kaarten uit jouw arena (met minstens één spreuk), op jouw gemiddelde level.
-function Progress.botSetup(data: ProfileData, rng: Random): ServerTypes.SideSetup
+-- Een bot op jouw niveau: 8 kaarten uit jouw arena, op jouw gemiddelde level.
+-- Op Normaal en Moeilijk krijgt hij een deck met een plan (zie Bot.buildDeck).
+function Progress.botSetup(data: ProfileData, rng: Random, difficulty: string): ServerTypes.SideSetup
 	local mine = Progress.playerSetup(data)
 	local arena = Progression.arenaFor(data.Trophies)
-	local pool = Progression.cardPool(arena.Index)
-	local spells, troops = {}, {}
-	for _, card in pool do
-		table.insert(if card.Spell then spells else troops, card.Id)
-	end
-	local deck: { string } = {}
-	local function take(list: { string })
-		if #list > 0 then
-			table.insert(deck, table.remove(list, rng:NextInteger(1, #list)) :: string)
-		end
-	end
-	take(spells)
-	while #deck < 8 and #troops > 0 and #deck < 6 do
-		take(troops)
-	end
-	local rest = table.clone(troops)
-	for _, id in spells do
-		table.insert(rest, id)
-	end
-	while #deck < 8 and #rest > 0 do
-		take(rest)
-	end
+	local deck = Bot.buildDeck(Progression.cardPool(arena.Index), difficulty, rng)
 	-- Te weinig kaarten in het spel? Vul aan met het startdeck.
 	for _, id in GameConfig.StarterDeck do
 		if #deck >= 8 then

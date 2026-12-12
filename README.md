@@ -167,6 +167,11 @@ Je begint in de **lobby**. Onderin staan drie tabbladen: **Kaarten**, **Gevecht*
 - **Kaarten:** je deck van 8 bovenaan, daaronder je collectie. Tik op een kaart voor info. **Gebruik** zet hem in je deck (tik daarna op de kaart die eruit moet), **Upgrade** maakt hem een level sterker voor kaarten + goud (elk level +10% levens en schade). Upgraden geeft ook ervaring voor je koningslevel; dat maakt je torens sterker.
 - **Ranglijst:** de beste spelers op trofeeën.
 - **De bot** (als er geen echte tegenstander is) speelt met kaarten uit jouw arena, op jouw gemiddelde level.
+- **De bot heeft 3 niveaus**, gekozen op jouw trofeeën. Je ziet het niveau aan zijn naam, bijvoorbeeld "Bot (Normaal)".
+  - **Makkelijk** (onder 300 trofeeën): speelt willekeurige kaarten op zijn eigen helft, wacht soms lang en laat aanvallen weleens door.
+  - **Normaal** (300 tot 1000): bouwt een aanval met een tank en een schutter erachter, verdedigt met een kaart die past en spaart Aura om te kunnen reageren.
+  - **Moeilijk** (vanaf 1000): kiest de beste counter, gebruikt spreuken alleen als ze veel opleveren, valt de andere baan aan als jij al je Aura kwijt bent, zet troepen in het gat van een kapotte toren en onthoudt welke kaarten jij net gespeeld hebt.
+  - Testen tegen één niveau? Zet in `src/shared/GameConfig.luau` onder **Bot** `Difficulty` op `"Easy"`, `"Normal"` of `"Hard"` (standaard `"Auto"`). De grenzen staan daar ook (`NormalFrom`, `HardFrom`). Alle getallen per niveau staan in `src/server/BotBrain.luau`.
 
 **In Studio gaan alle wachttijden 60 keer sneller** (een kist van 3 uur duurt 3 minuten), zodat je alles kunt testen. Op Roblox zelf gelden de echte tijden. De getallen (trofeeën, kisten, levels, goud) staan in `src/shared/Progression.luau`.
 

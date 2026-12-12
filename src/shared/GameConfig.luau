@@ -60,6 +60,16 @@ local GameConfig = {
 		ArrivalTimeout = 30,
 	},
 
+	-- De computer-tegenstander (als er geen echte tegenstander is). Hoe slim hij is hangt af van je trofeeën.
+	Bot = {
+		-- "Auto" = op trofeeën. Of zet hier "Easy", "Normal" of "Hard" om altijd tegen dat niveau te testen.
+		Difficulty = "Auto",
+		-- Vanaf zoveel trofeeën speelt de bot op Normaal (daaronder Makkelijk).
+		NormalFrom = 300,
+		-- Vanaf zoveel trofeeën speelt de bot op Moeilijk.
+		HardFrom = 1000,
+	},
+
 	Towers = {
 		Side = { Hp = 2000, Damage = 80, HitSpeed = 0.8, Range = 7, Radius = 1.5 },
 		King = { Hp = 3200, Damage = 90, HitSpeed = 1.0, Range = 7, Radius = 2 },
