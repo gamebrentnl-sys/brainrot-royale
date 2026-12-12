@@ -13,6 +13,7 @@ local Progression = require(ReplicatedStorage.Shared.Progression)
 local ArtLoader = require(script.Parent.ArtLoader)
 local Battle = require(script.Parent.Battle)
 local Bot = require(script.Parent.Bot)
+local BotBrain = require(script.Parent.BotBrain)
 local BattleTypes = require(ReplicatedStorage.Shared.BattleTypes)
 local Leaderboard = require(script.Parent.Leaderboard)
 local Matchmaking = require(script.Parent.Matchmaking)
@@ -126,6 +127,7 @@ local function startMatch(p1: Player, p2: Player?)
 		return
 	end
 	local setup2: ServerTypes.SideSetup
+	local botDifficulty = "Normal"
 	if p2 then
 		local s2 = setupFor(p2)
 		if not s2 or not p2.Parent then
@@ -135,7 +137,8 @@ local function startMatch(p1: Player, p2: Player?)
 		end
 		setup2 = s2
 	else
-		setup2 = Progress.botSetup(data1, rng)
+		botDifficulty = Bot.difficultyFor(data1.Trophies, GameConfig.Bot)
+		setup2 = Progress.botSetup(data1, rng, botDifficulty)
 	end
 	leaveMatch(p1)
 	Matchmaking.drop(p1)
@@ -144,13 +147,14 @@ local function startMatch(p1: Player, p2: Player?)
 		Matchmaking.drop(p2)
 	end
 
+	local botName = `Bot ({BotBrain.DisplayNames[botDifficulty] or botDifficulty})`
 	local match: Match = {
 		Battle = nil :: any,
 		Players = { [1] = p1 },
 		Online = p2 ~= nil,
 		Slot = 0,
 		Done = {},
-		Names = { [1] = p1.DisplayName, [2] = if p2 then p2.DisplayName else "Bot" },
+		Names = { [1] = p1.DisplayName, [2] = if p2 then p2.DisplayName else botName },
 		UserIds = { [1] = p1.UserId, [2] = if p2 then p2.UserId else 0 },
 	}
 	if p2 then
@@ -159,28 +163,27 @@ local function startMatch(p1: Player, p2: Player?)
 	local slot = claimSlot(match)
 	match.Slot = slot
 	local origin = Vector3.new(slot * 150, 0, 200)
-	match.Battle = Battle.new(origin, `Arena_{slot}`, p1, setup1, p2, setup2)
+	match.Battle = Battle.new(origin, `Arena_{slot}`, p1, setup1, p2, setup2, botDifficulty)
 	matches[match] = true
 
 	local setups = { setup1, setup2 }
 	for side, player in match.Players do
 		matchOf[player] = match
 		sideOf[player] = side
-		local other = match.Players[3 - side]
 		local data = PlayerData.get(player)
-		sendStatus(player, { state = "found", opponent = if other then other.DisplayName else "Bot" })
+		sendStatus(player, { state = "found", opponent = match.Names[3 - side] or "Bot" })
 		remotes.BattleEvent:FireClient(player, {
 			kind = "start",
 			origin = origin,
 			arenaName = match.Battle.ArenaName,
 			-- [1] = jij, [2] = tegenstander
 			towerLevels = { setups[side].TowerLevel, setups[3 - side].TowerLevel },
-			opponentName = if other then other.DisplayName else "Bot",
+			opponentName = match.Names[3 - side] or "Bot",
 			online = match.Online,
 			arenaTitle = if data then Progression.arenaFor(data.Trophies).Name else "",
 		})
 	end
-	local who = if p2 then `{p1.Name} tegen {p2.Name}` else `{p1.Name} tegen de bot`
+	local who = if p2 then `{p1.Name} tegen {p2.Name}` else `{p1.Name} tegen de bot ({botDifficulty})`
 	print(`[{GameConfig.GameName}] Gevecht gestart: {who} (arena {slot}).`)
 end
 
