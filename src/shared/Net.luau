@@ -28,10 +28,14 @@ local names: { [string]: string } = {
 	ProfileData = "ProfileData",
 	-- server -> client: (beloning) als er een kist opengaat
 	ChestOpened = "ChestOpened",
+	-- server -> client: (RewardResult) dagelijkse beloning of speeltijd-cadeau gepakt
+	RewardClaimed = "RewardClaimed",
 	-- server -> client: (tekst) korte melding, bijv. "Te weinig goud"
 	Notice = "Notice",
 	-- server -> client: ({ { Name, Trophies, UserId } }) de ranglijst
 	LeaderboardData = "LeaderboardData",
+	-- server -> client: (PublicProfile of nil) profiel van een andere speler (na "ViewProfile")
+	PublicProfile = "PublicProfile",
 }
 Net.Names = names
 

@@ -52,6 +52,8 @@ local function newSide(side: number, player: Player?, setup: SideSetup): SideSta
 		Crowns = 0,
 		Levels = setup.Levels,
 		BaseLevel = setup.BaseLevel,
+		Deck = table.clone(setup.Deck),
+		Plays = {},
 	}
 end
 
@@ -161,6 +163,7 @@ function Battle.playCard(battle: Battle, side: number, handIndex: number, x: num
 		state.Hand[handIndex] = nextCard
 	end
 	table.insert(state.Queue, cardId)
+	state.Plays[cardId] = (state.Plays[cardId] or 0) + 1
 
 	if troop then
 		Units.spawnTroop(battle, side, cardId, x, y, Config.DeployTime)

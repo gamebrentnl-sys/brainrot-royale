@@ -24,14 +24,14 @@ export type Arena = {
 	Color: Color3, -- hoofdkleur van de banner
 }
 
--- Arena 0 (Training Kitchen) is het startdeck; je begint in arena 1.
+-- Arena 0 (Trainingsdojo) is het startdeck; je begint in arena 1.
 Progression.Arenas = {
-	{ Index = 1, Name = "Pasta Plaza", Trophies = 0, Color = Color3.fromRGB(255, 170, 70) },
-	{ Index = 2, Name = "Laundry Lagoon", Trophies = 300, Color = Color3.fromRGB(80, 190, 255) },
-	{ Index = 3, Name = "Supermarket Showdown", Trophies = 600, Color = Color3.fromRGB(120, 220, 110) },
-	{ Index = 4, Name = "Pizza Oven Peak", Trophies = 1000, Color = Color3.fromRGB(255, 100, 70) },
-	{ Index = 5, Name = "Freezer Fortress", Trophies = 1400, Color = Color3.fromRGB(150, 220, 255) },
-	{ Index = 6, Name = "Aura Colosseum", Trophies = 1800, Color = Color3.fromRGB(200, 110, 255) },
+	{ Index = 1, Name = "Sakura School", Trophies = 0, Color = Color3.fromRGB(255, 120, 175) },
+	{ Index = 2, Name = "Neon City", Trophies = 300, Color = Color3.fromRGB(0, 200, 210) },
+	{ Index = 3, Name = "Night Market", Trophies = 600, Color = Color3.fromRGB(255, 140, 40) },
+	{ Index = 4, Name = "Volcano Dojo", Trophies = 1000, Color = Color3.fromRGB(235, 70, 50) },
+	{ Index = 5, Name = "Snow Shrine", Trophies = 1400, Color = Color3.fromRGB(130, 190, 255) },
+	{ Index = 6, Name = "Aura Colosseum", Trophies = 1800, Color = Color3.fromRGB(245, 190, 30) },
 } :: { Arena }
 
 function Progression.arenaFor(trophies: number): Arena
@@ -283,11 +283,137 @@ function Progression.chestGuarantees(kind: ChestKind, arenaIndex: number): (numb
 end
 
 ----------------------------------------------------------------------------------------------------
+-- Dagelijkse beloning en speeltijd-cadeaus (gratis, niets te koop, geen verborgen kansen)
+----------------------------------------------------------------------------------------------------
+
+-- Een beloning: goud, gems of een kist die meteen opengaat.
+export type Reward = {
+	Kind: string, -- "Gold", "Gems" of "Chest"
+	Amount: number?, -- goud of gems (goud wordt meer in hogere arena's)
+	Chest: string?, -- welke kist (Progression.Chests)
+}
+
+-- Een nieuwe dag begint om middernacht UTC (01:00 in Nederland in de winter, 02:00 in de zomer).
+Progression.DayLength = 24 * 3600
+
+-- Elke dag dat je inlogt pak je de volgende beloning. Na dag 7 begint het weer bij dag 1.
+-- Mis je een dag, dan ga je gewoon verder waar je was: je raakt niets kwijt.
+Progression.DailyRewards = {
+	{ Kind = "Gold", Amount = 50 },
+	{ Kind = "Gems", Amount = 5 },
+	{ Kind = "Chest", Chest = "Snack" },
+	{ Kind = "Gold", Amount = 120 },
+	{ Kind = "Gems", Amount = 10 },
+	{ Kind = "Chest", Chest = "Golden" },
+	{ Kind = "Chest", Chest = "Magic" }, -- minstens 1 epische kaart
+} :: { Reward }
+
+-- Speeltijd-cadeaus: na zoveel minuten spelen op een dag ligt het cadeau klaar. Elke dag opnieuw.
+Progression.PlaytimeGifts = {
+	{ Minutes = 5, Reward = { Kind = "Gold", Amount = 20 } },
+	{ Minutes = 15, Reward = { Kind = "Gems", Amount = 2 } },
+	{ Minutes = 30, Reward = { Kind = "Chest", Chest = "Snack" } },
+	{ Minutes = 60, Reward = { Kind = "Gold", Amount = 50 } },
+	{ Minutes = 90, Reward = { Kind = "Gems", Amount = 4 } },
+	{ Minutes = 120, Reward = { Kind = "Chest", Chest = "Golden" } },
+} :: { { Minutes: number, Reward: Reward } }
+
+-- Welke dag het is (een getal dat elke dag één hoger wordt). In Studio duurt een dag 24 minuten.
+function Progression.dayIndex(now: number): number
+	return math.floor(now / Progression.scaled(Progression.DayLength))
+end
+
+-- Wanneer de volgende dag begint (os.time).
+function Progression.nextDayAt(now: number): number
+	local length = Progression.scaled(Progression.DayLength)
+	return (math.floor(now / length) + 1) * length
+end
+
+-- Seconden speeltijd die je nodig hebt voor cadeau `index`.
+function Progression.giftSeconds(index: number): number
+	local gift = Progression.PlaytimeGifts[index]
+	return if gift then Progression.scaled(gift.Minutes * 60) else math.huge
+end
+
+-- Goud groeit mee met je arena (net als in kisten); gems niet.
+function Progression.rewardAmount(reward: Reward, arenaIndex: number): number
+	local amount = reward.Amount or 0
+	if reward.Kind == "Gold" then
+		return math.floor(amount * (1 + 0.3 * (arenaIndex - 1)) + 0.5)
+	end
+	return amount
+end
+
+-- Welke dag (1-7) je nu kunt pakken of als volgende krijgt.
+function Progression.dailySlot(step: number): number
+	return step % #Progression.DailyRewards + 1
+end
+
+----------------------------------------------------------------------------------------------------
 -- Profiel: hoe een nieuw profiel eruitziet
 ----------------------------------------------------------------------------------------------------
 
 export type CardEntry = { Level: number, Count: number }
 export type ChestSlot = { Kind: string, Arena: number, UnlockAt: number } -- Kind "" = lege plek; UnlockAt 0 = nog dicht
+
+-- Instellingen van de speler (volumes 0 tot 1).
+export type Settings = {
+	Music: number,
+	Sfx: number,
+	Ui: number,
+	Muted: boolean,
+	Shake: boolean,
+}
+
+-- Eén gespeeld gevecht in je geschiedenis.
+export type HistoryEntry = {
+	Time: number, -- os.time() aan het einde
+	Result: string, -- "win", "lose" of "draw"
+	Opponent: string, -- naam van de tegenstander ("Bot" tegen de bot)
+	OpponentId: number, -- UserId van de tegenstander, 0 = bot
+	Crowns: number, -- jouw kronen
+	OppCrowns: number, -- kronen van de tegenstander
+	TrophyChange: number,
+	Deck: { string },
+	OppDeck: { string },
+}
+
+-- Hoeveel gevechten je geschiedenis onthoudt.
+Progression.HistorySize = 20
+
+function Progression.defaultSettings(): Settings
+	return { Music = 1, Sfx = 1, Ui = 1, Muted = false, Shake = true }
+end
+
+-- Je favoriete kaart: de kaart die je het vaakst hebt gespeeld ("" als je nog niets speelde).
+function Progression.favoriteCard(data: ProfileData): (string, number)
+	local best, count = "", 0
+	local plays: { [string]: number } = data.CardPlays or {}
+	for id, n in plays do
+		if n > count or (n == count and id < best) then
+			best, count = id, n
+		end
+	end
+	return best, count
+end
+
+-- Wat anderen van je profiel zien (zonder geschiedenis, goud of kisten).
+export type PublicProfile = {
+	UserId: number,
+	Name: string,
+	KingLevel: number,
+	Trophies: number,
+	BestTrophies: number,
+	Wins: number,
+	Losses: number,
+	Draws: number,
+	ThreeCrowns: number,
+	Battles: number,
+	Favorite: string,
+	FavoriteCount: number,
+	Deck: { string },
+	CardLevels: { [string]: number },
+}
 
 export type ProfileData = {
 	Trophies: number,
@@ -311,6 +437,14 @@ export type ProfileData = {
 	ThreeCrowns: number,
 	Battles: number,
 	ArenaReached: number,
+	DailyDay: number, -- dag (Progression.dayIndex) waarop je de dagelijkse beloning het laatst pakte
+	DailyStep: number, -- hoeveel dagelijkse beloningen je in totaal al pakte
+	PlayDay: number, -- dag waarvan PlaySeconds de speeltijd is
+	PlaySeconds: number, -- seconden gespeeld op die dag
+	PlayClaimed: number, -- hoeveel speeltijd-cadeaus je die dag al pakte
+	Settings: Settings,
+	History: { HistoryEntry }, -- nieuwste eerst, maximaal Progression.HistorySize
+	CardPlays: { [string]: number }, -- hoe vaak je elke kaart in een gevecht hebt gespeeld (favoriete kaart)
 }
 
 function Progression.template(starterDeck: { string }): ProfileData
@@ -344,6 +478,14 @@ function Progression.template(starterDeck: { string }): ProfileData
 		ThreeCrowns = 0,
 		Battles = 0,
 		ArenaReached = 1,
+		DailyDay = 0,
+		DailyStep = 0,
+		PlayDay = 0,
+		PlaySeconds = 0,
+		PlayClaimed = 0,
+		Settings = Progression.defaultSettings(),
+		History = {},
+		CardPlays = {},
 	}
 end
 

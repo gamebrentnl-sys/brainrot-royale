@@ -61,7 +61,7 @@ export type BattleEvent = {
 	towerLevels: { number }?, -- alleen bij "start": [1] = jij, [2] = tegenstander
 	opponentName: string?, -- alleen bij "start"
 	online: boolean?, -- alleen bij "start": true = tegen een echte speler, false = tegen de bot
-	arenaTitle: string?, -- alleen bij "start": naam van de arena (bijv. "Pasta Plaza")
+	arenaTitle: string?, -- alleen bij "start": naam van de arena (bijv. "Sakura School")
 }
 
 -- Hoe het zoeken naar een tegenstander gaat (server -> client).
@@ -91,6 +91,15 @@ export type ChestReward = {
 	gold: number,
 	gems: number,
 	cards: { { id: string, count: number } },
+}
+
+-- Dagelijkse beloning of speeltijd-cadeau dat net gepakt is.
+export type RewardResult = {
+	source: string, -- "Daily" of "Gift"
+	index: number, -- dag 1-7 of cadeau 1-6
+	kind: string, -- "Gold", "Gems" of "Chest"
+	amount: number,
+	chest: ChestReward?, -- als het een kist was: wat erin zat (al gegeven)
 }
 
 return {}

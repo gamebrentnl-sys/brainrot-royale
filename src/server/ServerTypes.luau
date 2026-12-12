@@ -64,6 +64,8 @@ export type SideState = {
 	Crowns: number,
 	Levels: { [string]: number }, -- level per kaart-Id
 	BaseLevel: number, -- level voor kaarten die niet in Levels staan (bijv. opgeroepen troepjes)
+	Deck: { string }, -- het deck waarmee deze kant begon (voor de gevechtsgeschiedenis)
+	Plays: { [string]: number }, -- hoe vaak elke kaart is gespeeld in dit gevecht
 }
 
 -- Wat een kant meeneemt naar een gevecht: deck, kaartlevels en torenlevel.

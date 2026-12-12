@@ -50,6 +50,16 @@ local function fixDeck(data: ProfileData)
 end
 
 function Progress.refresh(data: ProfileData, now: number)
+	-- Oudere profielen: nieuwe velden aanvullen (Reconcile doet dit ook, dit is extra veilig).
+	if type(data.Settings) ~= "table" then
+		data.Settings = Progression.defaultSettings()
+	end
+	if type(data.History) ~= "table" then
+		data.History = {}
+	end
+	if type(data.CardPlays) ~= "table" then
+		data.CardPlays = {}
+	end
 	-- Startkaarten heb je altijd.
 	for _, id in GameConfig.StarterDeck do
 		if Cards.get(id) and not data.Cards[id] then
@@ -77,6 +87,8 @@ function Progress.refresh(data: ProfileData, now: number)
 			data.FreeChestAt = now + interval
 		end
 	end
+
+	Progress.rollPlayDay(data, now)
 
 	-- Kroonkist: na de wachttijd begin je weer bij 0 kronen.
 	if data.CrownChestAt > 0 and now >= data.CrownChestAt then
@@ -229,6 +241,71 @@ function Progress.battleResult(
 		rewards.newArena = arena.Index
 	end
 	return rewards
+end
+
+----------------------------------------------------------------------------------------------------
+-- Geschiedenis, instellingen en profiel
+----------------------------------------------------------------------------------------------------
+
+-- Zet een gevecht bovenaan je geschiedenis en telt je gespeelde kaarten op (voor je favoriete kaart).
+function Progress.recordBattle(data: ProfileData, entry: Progression.HistoryEntry, plays: { [string]: number })
+	table.insert(data.History, 1, entry)
+	while #data.History > Progression.HistorySize do
+		table.remove(data.History)
+	end
+	for id, n in plays do
+		if Cards.get(id) then
+			data.CardPlays[id] = (data.CardPlays[id] or 0) + n
+		end
+	end
+end
+
+-- Neemt instellingen van de client over, maar alleen bekende velden met geldige waarden.
+function Progress.setSettings(data: ProfileData, incoming: unknown): boolean
+	if type(incoming) ~= "table" then
+		return false
+	end
+	local t = incoming :: { [any]: any }
+	local settings = data.Settings
+	for _, key in { "Music", "Sfx", "Ui" } do
+		local v = t[key]
+		if type(v) == "number" and v == v then
+			(settings :: any)[key] = math.clamp(math.floor(v * 100 + 0.5) / 100, 0, 1)
+		end
+	end
+	for _, key in { "Muted", "Shake" } do
+		local v = t[key]
+		if type(v) == "boolean" then
+			(settings :: any)[key] = v
+		end
+	end
+	return true
+end
+
+-- Wat anderen van een profiel mogen zien.
+function Progress.publicProfile(data: ProfileData, userId: number, name: string): Progression.PublicProfile
+	local favorite, count = Progression.favoriteCard(data)
+	local levels: { [string]: number } = {}
+	for _, id in data.Deck do
+		local entry = data.Cards[id]
+		levels[id] = if entry then entry.Level else 1
+	end
+	return {
+		UserId = userId,
+		Name = name,
+		KingLevel = data.KingLevel,
+		Trophies = data.Trophies,
+		BestTrophies = data.BestTrophies,
+		Wins = data.Wins,
+		Losses = data.Losses,
+		Draws = data.Draws,
+		ThreeCrowns = data.ThreeCrowns,
+		Battles = data.Battles,
+		Favorite = favorite,
+		FavoriteCount = count,
+		Deck = table.clone(data.Deck),
+		CardLevels = levels,
+	}
 end
 
 ----------------------------------------------------------------------------------------------------
@@ -407,6 +484,107 @@ function Progress.claimCrown(data: ProfileData, now: number, rng: Random): (Ches
 	local reward = Progress.rollChest("Crown", Progression.arenaFor(data.Trophies).Index, rng)
 	Progress.giveChest(data, reward)
 	return reward, nil
+end
+
+----------------------------------------------------------------------------------------------------
+-- Dagelijkse beloning en speeltijd-cadeaus
+-- De server bepaalt de tijd (os.time); wat de klok van de speler zegt telt niet.
+----------------------------------------------------------------------------------------------------
+
+type RewardResult = BattleTypes.RewardResult
+
+-- Geeft een beloning uit Progression (goud, gems of een kist die meteen opengaat).
+local function giveReward(
+	data: ProfileData,
+	reward: Progression.Reward,
+	source: string,
+	index: number,
+	rng: Random
+): RewardResult
+	local arena = Progression.arenaFor(data.Trophies).Index
+	local result: RewardResult = { source = source, index = index, kind = reward.Kind, amount = 0 }
+	if reward.Kind == "Chest" then
+		local chest = Progress.rollChest(reward.Chest or "Snack", arena, rng)
+		Progress.giveChest(data, chest)
+		result.chest = chest
+	elseif reward.Kind == "Gems" then
+		result.amount = Progression.rewardAmount(reward, arena)
+		data.Gems += result.amount
+	else
+		result.amount = Progression.rewardAmount(reward, arena)
+		data.Gold += result.amount
+	end
+	return result
+end
+
+-- Nieuwe dag? Dan begint je speeltijd weer bij 0. Geeft true als er iets veranderde.
+function Progress.rollPlayDay(data: ProfileData, now: number): boolean
+	local today = Progression.dayIndex(now)
+	if data.PlayDay ~= today then
+		data.PlayDay = today
+		data.PlaySeconds = 0
+		data.PlayClaimed = 0
+		return true
+	end
+	return false
+end
+
+-- Kan de dagelijkse beloning vandaag nog gepakt worden?
+function Progress.dailyReady(data: ProfileData, now: number): boolean
+	-- "~=" en niet "<": een profiel uit Studio (waar dagen korter zijn) mag nooit vastlopen.
+	return data.DailyDay ~= Progression.dayIndex(now)
+end
+
+function Progress.claimDaily(data: ProfileData, now: number, rng: Random): (RewardResult?, string?)
+	if not Progress.dailyReady(data, now) then
+		return nil, "Je hebt de beloning van vandaag al. Kom morgen terug!"
+	end
+	local index = Progression.dailySlot(data.DailyStep)
+	data.DailyDay = Progression.dayIndex(now)
+	data.DailyStep += 1
+	return giveReward(data, Progression.DailyRewards[index], "Daily", index, rng), nil
+end
+
+-- Telt speeltijd op (de server roept dit elke seconde aan voor iedereen die online is).
+-- Geeft true als er net een cadeau klaar kwam of een nieuwe dag begon (dan moet het profiel naar de speler).
+function Progress.addPlaytime(data: ProfileData, seconds: number, now: number): boolean
+	local changed = Progress.rollPlayDay(data, now)
+	local before = data.PlaySeconds
+	-- Na het laatste cadeau hoeft er niet verder geteld te worden.
+	local cap = Progression.giftSeconds(#Progression.PlaytimeGifts)
+	data.PlaySeconds = math.min(cap, before + seconds)
+	for i = 1, #Progression.PlaytimeGifts do
+		local need = Progression.giftSeconds(i)
+		if before < need and data.PlaySeconds >= need then
+			changed = true
+		end
+	end
+	return changed
+end
+
+-- Hoeveel cadeaus er nu klaarliggen om te pakken.
+function Progress.giftsReady(data: ProfileData): number
+	local ready = 0
+	for i = data.PlayClaimed + 1, #Progression.PlaytimeGifts do
+		if data.PlaySeconds >= Progression.giftSeconds(i) then
+			ready += 1
+		end
+	end
+	return ready
+end
+
+function Progress.claimGift(data: ProfileData, now: number, rng: Random): (RewardResult?, string?)
+	Progress.rollPlayDay(data, now)
+	local index = data.PlayClaimed + 1
+	local gift = Progression.PlaytimeGifts[index]
+	if not gift then
+		return nil, "Je hebt alle cadeaus van vandaag al. Morgen zijn er nieuwe!"
+	end
+	if data.PlaySeconds < Progression.giftSeconds(index) then
+		return nil, "Dit cadeau is nog niet klaar"
+	end
+	data.PlayClaimed = index
+	return giveReward(data, gift.Reward, "Gift", index, rng), nil
 end
 
 ----------------------------------------------------------------------------------------------------

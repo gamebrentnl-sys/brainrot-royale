@@ -9,6 +9,8 @@
 
 local HudAtlas = require(script.Parent.HudAtlas)
 local LobbyAtlas = require(script.Parent.LobbyAtlas)
+local RewardAtlas = require(script.Parent.RewardAtlas)
+local MenuAtlas = require(script.Parent.MenuAtlas)
 
 local Hud = {}
 
@@ -18,6 +20,10 @@ Hud.Atlas = "rbxassetid://102740545374262"
 Hud.LobbyAtlas = "rbxassetid://109950093105998"
 -- Asset-ID van ui_home_arena.png (de 3D-arena midden op het homescherm). Image-ID.
 Hud.HomeArena = "rbxassetid://108165797289345"
+-- Asset-ID van ui_atlas_rewards.png (dagelijkse beloning en speeltijd-cadeaus). Image-ID.
+Hud.RewardAtlas = ""
+-- Asset-ID van ui_atlas5.png (instellingen en profiel: tandwiel, schuifjes, schakelaars, pop-up). Image-ID.
+Hud.MenuAtlas = "rbxassetid://127466555309922"
 
 Hud.DesignWidth = 1080
 
@@ -144,6 +150,8 @@ function Hud.preload()
 			{ Hud.Atlas, "ui_atlas3.png", "Atlas" },
 			{ Hud.LobbyAtlas, "ui_atlas4.png", "LobbyAtlas" },
 			{ Hud.HomeArena, "ui_home_arena.png", "HomeArena" },
+			{ Hud.RewardAtlas, "ui_atlas_rewards.png", "RewardAtlas" },
+			{ Hud.MenuAtlas, "ui_atlas5.png", "MenuAtlas" },
 		}
 	do
 		local id, file, field = entry[1], entry[2], entry[3]
@@ -176,6 +184,14 @@ function Hud.apply(image: ImageLabel, piece: string, detail: number?)
 	if not p then
 		p = LobbyAtlas.Pieces[piece]
 		sheet = Hud.LobbyAtlas
+	end
+	if not p then
+		p = RewardAtlas.Pieces[piece]
+		sheet = Hud.RewardAtlas
+	end
+	if not p then
+		p = MenuAtlas.Pieces[piece]
+		sheet = Hud.MenuAtlas
 	end
 	assert(p, "Hud: onbekend onderdeel " .. piece)
 	image.Image = sheet
@@ -216,7 +232,7 @@ end
 -- (zoals "object-fit: contain" in de mockup). Voor de 3D-iconen.
 function Hud.imageFit(parent: Instance, piece: string, x: number, y: number, w: number, h: number): ImageLabel
 	local image = Hud.image(parent, piece, x, y, w, h)
-	local p = HudAtlas.Pieces[piece] or LobbyAtlas.Pieces[piece]
+	local p = HudAtlas.Pieces[piece] or LobbyAtlas.Pieces[piece] or RewardAtlas.Pieces[piece] or MenuAtlas.Pieces[piece]
 	image.AnchorPoint = Vector2.new(0.5, 0.5)
 	image.Position = UDim2.new(
 		image.Position.X.Scale + image.Size.X.Scale / 2,
