@@ -98,6 +98,8 @@ local blur: BlurEffect? = nil
 local timeAlarm: UIStroke? = nil
 local alarmOn = false
 
+local columnFrame: Frame? = nil
+
 local selectedIndex: number? = nil
 -- Speluitleg: hoeveel kaarten zichtbaar zijn (nil = alle) en of "volgende" zichtbaar is.
 local cardLimit: number? = nil
@@ -590,6 +592,7 @@ function BattleUI.init(playerGui: PlayerGui, onRematch: () -> ())
 		end
 	end)
 	buildOverlays(root, column, onRematch)
+	columnFrame = column
 	root.Parent = playerGui
 	fitColumn()
 
@@ -889,6 +892,21 @@ end
 -- Beloningen van het gevecht (trofeeën, goud, kist) op het eindscherm.
 function BattleUI.showRewards(rewards: BattleTypes.BattleRewards?)
 	ResultScreen.setRewards(rewards)
+end
+
+-- Het staande speelvlak (9:16) waar alle HUD-onderdelen in staan.
+function BattleUI.getColumn(): Frame?
+	return columnFrame
+end
+
+-- Nieuw tekenvlak in mockup-pixels (zelfde als de HUD), voor andere modules (bijv. BattleEmotes).
+-- `h` = hoogte in mockup-pixels, `anchorY` 0 = bovenaan, 1 = onderaan het scherm.
+function BattleUI.makeCanvas(name: string, h: number, anchorY: number): Frame?
+	local column = columnFrame
+	if not column then
+		return nil
+	end
+	return canvas(column, name, h, anchorY)
 end
 
 -- Speluitleg: maar een paar kaarten laten zien (nil = alle 4) en "volgende kaart" wel of niet.

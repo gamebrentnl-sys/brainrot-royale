@@ -7,6 +7,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local Emotes = require(ReplicatedStorage.Shared.Emotes)
 local GameConfig = require(ReplicatedStorage.Shared.GameConfig)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Progression = require(ReplicatedStorage.Shared.Progression)
@@ -43,6 +44,8 @@ type Match = {
 	Done: { [number]: boolean }, -- side -> uitslag al verwerkt
 	Names: { [number]: string }, -- side -> naam (blijft bewaard als iemand weggaat)
 	UserIds: { [number]: number }, -- side -> UserId (0 = bot)
+	Crowns: { number }, -- kronen bij de vorige tick (de bot reageert met een emote als dit verandert)
+	BotEmoteAt: number, -- os.clock() van de laatste emote van de bot
 	Tutorial: boolean, -- speluitleg tegen de oefenbot (telt niet mee voor trofeeën)
 }
 
@@ -53,6 +56,7 @@ local slots: { [number]: Match } = {}
 local lastPlay: { [Player]: number } = {}
 local lastAction: { [Player]: number } = {}
 local lastView: { [Player]: number } = {}
+local lastEmote: { [Player]: number } = {}
 local rng = Random.new()
 -- Kist van de speluitleg: wordt geopend zodra de speler terug in de lobby is.
 local tutorialChest: { [Player]: BattleTypes.ChestReward } = {}
@@ -175,6 +179,8 @@ local function startMatch(p1: Player, p2: Player?)
 		Done = {},
 		Names = { [1] = p1.DisplayName, [2] = if p2 then p2.DisplayName else "Bot" },
 		UserIds = { [1] = p1.UserId, [2] = if p2 then p2.UserId else 0 },
+		Crowns = { 0, 0 },
+		BotEmoteAt = 0,
 		Tutorial = false,
 	}
 	if p2 then
@@ -232,6 +238,8 @@ local function startTutorial(player: Player)
 		Done = {},
 		Names = { [1] = player.DisplayName, [2] = "Oefenbot" },
 		UserIds = { [1] = player.UserId, [2] = 0 },
+		Crowns = { 0, 0 },
+		BotEmoteAt = math.huge, -- de oefenbot stuurt geen emotes
 		Tutorial = true,
 	}
 	local slot = claimSlot(match)
@@ -366,6 +374,63 @@ remotes.PlayCard.OnServerEvent:Connect(function(player: Player, handIndex: unkno
 	end
 end)
 
+----------------------------------------------------------------------------------------------------
+-- Emotes: een speler kiest een emote uit zijn emote-deck; beide spelers zien hem boven de koningstoren
+-- van die speler. Maximaal één per Emotes.Cooldown seconden. Tegen de bot reageert de bot soms terug.
+----------------------------------------------------------------------------------------------------
+
+-- Stuurt emote `emoteId` van kant `side` naar iedereen in het gevecht.
+local function broadcastEmote(match: Match, side: number, emoteId: string)
+	for s, p in match.Players do
+		remotes.Emote:FireClient(p, if s == side then "me" else "opponent", emoteId)
+	end
+end
+
+-- De bot (kant 2) stuurt na een korte pauze soms een emote uit de lijst `kind` (Emotes.BotReactions).
+local function botEmote(match: Match, kind: string, chance: number)
+	if match.Online or rng:NextNumber() > chance then
+		return
+	end
+	local options = Emotes.BotReactions[kind]
+	if not options then
+		return
+	end
+	local now = os.clock()
+	if now - match.BotEmoteAt < Emotes.Cooldown + 1 then
+		return
+	end
+	match.BotEmoteAt = now
+	local emoteId = options[rng:NextInteger(1, #options)]
+	task.delay(rng:NextNumber(0.7, 1.6), function()
+		if matches[match] then
+			broadcastEmote(match, 2, emoteId)
+		end
+	end)
+end
+
+remotes.Emote.OnServerEvent:Connect(function(player: Player, slot: unknown)
+	if typeof(slot) ~= "number" or slot ~= slot then
+		return
+	end
+	local match = matchOf[player]
+	local side = sideOf[player]
+	local data = PlayerData.get(player)
+	if not match or not side or not data then
+		return
+	end
+	local now = os.clock()
+	if now - (lastEmote[player] or 0) < Emotes.Cooldown - 0.1 then
+		return
+	end
+	local emoteId = data.EmoteDeck[math.floor(slot)]
+	if type(emoteId) ~= "string" or not Emotes.isOwned(emoteId, data.Emotes) then
+		return
+	end
+	lastEmote[player] = now
+	broadcastEmote(match, side, emoteId)
+	botEmote(match, "reply", 0.35)
+end)
+
 Players.PlayerRemoving:Connect(function(player)
 	Matchmaking.drop(player)
 	local match = matchOf[player]
@@ -390,6 +455,7 @@ Players.PlayerRemoving:Connect(function(player)
 	lastAction[player] = nil
 	lastView[player] = nil
 	lastPlay[player] = nil
+	lastEmote[player] = nil
 	tutorialChest[player] = nil
 	local index = table.find(arrived, player)
 	if index then
@@ -413,6 +479,9 @@ Matchmaking.init({
 local function announceEnd(match: Match)
 	local battle = match.Battle
 	battle.EndAnnounced = true
+	if not match.Online then
+		botEmote(match, if battle.Result == 2 then "win" else "lose", 0.7)
+	end
 	for side, player in match.Players do
 		local result = if battle.Result == side then "win" elseif battle.Result == 0 then "draw" else "lose"
 		remotes.BattleEvent:FireClient(player, {
@@ -437,6 +506,14 @@ RunService.Heartbeat:Connect(function(dt)
 				Tutorial.update(battle, TICK)
 			elseif not match.Online then
 				Bot.update(battle, TICK)
+				-- Kroon erbij of eraf: de bot reageert soms met een emote.
+				for side = 1, 2 do
+					local crowns = battle.Sides[side].Crowns
+					if crowns > match.Crowns[side] then
+						botEmote(match, if side == 2 then "gotCrown" else "lostCrown", 0.6)
+					end
+					match.Crowns[side] = crowns
+				end
 			end
 			for side, player in match.Players do
 				remotes.BattleState:FireClient(player, Battle.snapshot(battle, side))
@@ -621,6 +698,18 @@ remotes.LobbyAction.OnServerEvent:Connect(function(player: Player, action: unkno
 	elseif action == "SetDeck" then
 		if typeof(a) == "number" and typeof(b) == "string" then
 			ok, err = Progress.setDeck(data, a, b)
+		end
+	elseif action == "SetEmote" then
+		if typeof(a) == "number" and typeof(b) == "string" then
+			ok, err = Progress.setEmote(data, a, b)
+		end
+	elseif action == "BuyEmote" then
+		if typeof(a) == "string" then
+			ok, err = Progress.buyEmote(data, a)
+			if ok then
+				local emote = Emotes.get(a)
+				notice(player, `Nieuwe emote: {if emote then emote.Name else a}!`)
+			end
 		end
 	elseif action == "Upgrade" then
 		if typeof(a) == "string" then
