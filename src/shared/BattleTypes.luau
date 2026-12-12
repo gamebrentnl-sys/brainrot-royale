@@ -61,7 +61,7 @@ export type BattleEvent = {
 	towerLevels: { number }?, -- alleen bij "start": [1] = jij, [2] = tegenstander
 	opponentName: string?, -- alleen bij "start"
 	online: boolean?, -- alleen bij "start": true = tegen een echte speler, false = tegen de bot
-	arenaTitle: string?, -- alleen bij "start": naam van de arena (bijv. "Pasta Plaza")
+	arenaTitle: string?, -- alleen bij "start": naam van de arena (bijv. "Sakura School")
 }
 
 -- Hoe het zoeken naar een tegenstander gaat (server -> client).
