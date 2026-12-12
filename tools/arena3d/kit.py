@@ -668,6 +668,32 @@ def save_png(arr_lin, path, alpha=None):
     img.save(path, optimize=True)
 
 
+def png_has_alpha(path):
+    """Kijkt in de PNG-kop of het plaatje echt een alfakanaal heeft (Blender meldt altijd 4 kanalen)."""
+    with open(path, "rb") as f:
+        head = f.read(26)
+    return len(head) == 26 and head[25] in (4, 6)
+
+
+def fix_alpha_links():
+    """Oudere .blend-bestanden: haalt de alfa weg bij materialen waarvan de PNG geen alfakanaal heeft,
+    zodat alleen de schaduwkaarten doorzichtig worden (anders zet de importer alles op 'transparant')."""
+    for m in bpy.data.materials:
+        if not m.get("baked"):
+            continue
+        nt = m.node_tree
+        tex = next((n for n in nt.nodes if n.type == "TEX_IMAGE" and n.image), None)
+        if tex is None or png_has_alpha(bpy.path.abspath(tex.image.filepath)):
+            continue
+        pr = nt.nodes["BakedPrincipled"]
+        for link in list(pr.inputs["Alpha"].links):
+            nt.links.remove(link)
+        pr.inputs["Alpha"].default_value = 1.0
+        for n in list(nt.nodes):
+            if n.name == "BakedMix" or n.type == "BSDF_TRANSPARENT":
+                nt.nodes.remove(n)
+
+
 def baked_material(name, png_path):
     """Eindmateriaal met de gebakken PNG: Emission (voor previews) en Principled (voor de FBX-export)."""
     m = bpy.data.materials.new(name)
@@ -684,7 +710,7 @@ def baked_material(name, png_path):
     nt.links.new(tex.outputs["Color"], emit.inputs["Color"])
     pr = _node(nt, "ShaderNodeBsdfPrincipled", (200, -150), name="BakedPrincipled")
     nt.links.new(tex.outputs["Color"], pr.inputs["Base Color"])
-    if tex.image.channels == 4 or png_path.endswith("_a.png"):
+    if png_has_alpha(png_path):
         nt.links.new(tex.outputs["Alpha"], pr.inputs["Alpha"])
         mix = _node(nt, "ShaderNodeMixShader", (400, 300), name="BakedMix")
         tr = _node(nt, "ShaderNodeBsdfTransparent", (200, 350))

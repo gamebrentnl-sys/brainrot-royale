@@ -432,6 +432,44 @@ def export_fbx(objs, path):
     kit.baked_mode("preview")
 
 
+def export_glb(objs, path):
+    """Zelfde kit als glTF (.glb, texturen erin). Reserve voor als de Roblox-importer bij de FBX
+    texturen kwijtraakt ("Surface appearance failed to load"); de markers vangen de andere assen op."""
+    kit.baked_mode("export")
+    for o in bpy.data.objects:
+        o.select_set(False)
+    for o in objs:
+        o.hide_render = False
+        o.select_set(True)
+    bpy.context.view_layer.objects.active = objs[0]
+    bpy.ops.export_scene.gltf(
+        filepath=path,
+        export_format="GLB",
+        use_selection=True,
+        export_yup=True,
+        export_apply=True,
+        export_materials="EXPORT",
+        export_image_format="AUTO",
+        export_animations=False,
+    )
+    kit.baked_mode("preview")
+
+
+def export_saved(out_dir, index):
+    """--reexport: opent de opgeslagen Arena<N>.blend en schrijft FBX + GLB opnieuw, zonder te bakken."""
+    bpy.ops.wm.open_mainfile(filepath=os.path.join(out_dir, f"Arena{index}.blend"))
+    kit.fix_alpha_links()
+    skip = ("RefPlane", "PreviewGround")
+    objs = [o for o in bpy.data.objects if o.type == "MESH" and not o.name.startswith(skip)]
+    objs.sort(key=lambda o: o.name)
+    fbx = os.path.join(out_dir, f"Arena{index}.fbx")
+    glb = os.path.join(out_dir, f"Arena{index}.glb")
+    export_fbx(objs, fbx)
+    export_glb(objs, glb)
+    for f in (fbx, glb):
+        print(f"{f} ({os.path.getsize(f) / 1e6:.1f} MB, {len(objs)} stukken)", flush=True)
+
+
 def fit_camera(pitch_deg, fov_deg, aspect, top=0.1, bottom=0.8):
     """Zoekt afstand en verschuiving zodat het veld tussen `top` en `bottom` van het scherm past
     (zelfde idee als CameraController.focus in de game)."""
@@ -530,9 +568,13 @@ def main():
     ap.add_argument("--out", default="")
     ap.add_argument("--fov", type=float, default=14.0)
     ap.add_argument("--scale", type=float, default=0.0, help="resolutie en samples (1 = vol, 0.25 = --quick)")
+    ap.add_argument("--reexport", action="store_true", help="alleen FBX/GLB opnieuw schrijven uit de .blend")
     args = ap.parse_args([a for a in sys.argv[1:]])
 
     out_dir = args.out or os.path.join(themes.REPO, "assets", "arenas", f"arena{args.index}")
+    if args.reexport:
+        export_saved(out_dir, args.index)
+        return
     tex_dir = os.path.join(out_dir, "textures")
     os.makedirs(tex_dir, exist_ok=True)
     only = {s for s in args.only.split(",") if s}
@@ -560,6 +602,9 @@ def main():
     fbx = os.path.join(out_dir, f"Arena{args.index}.fbx")
     export_fbx([p.ob for p in all_pieces] + marks, fbx)
     print(f"FBX: {fbx} ({os.path.getsize(fbx) / 1e6:.1f} MB)", flush=True)
+    glb = os.path.join(out_dir, f"Arena{args.index}.glb")
+    export_glb([p.ob for p in all_pieces] + marks, glb)
+    print(f"GLB: {glb} ({os.path.getsize(glb) / 1e6:.1f} MB)", flush=True)
 
     copies = place_template_copies(all_pieces)
     render_preview(os.path.join(out_dir, "preview.png"), t, fov=args.fov)

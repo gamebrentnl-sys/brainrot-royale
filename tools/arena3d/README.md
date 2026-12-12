@@ -11,7 +11,9 @@ naadjes zitten daarna vast in de plaatjes; in het spel brandt geen lamp meer. De
    een sterke blauwe lucht die de schaduwen blauw-paars kleurt, en kaatslicht van alles eromheen.
 4. **Samenvoegen**: verf x licht = het plaatje dat je in de game ziet. Torenschaduwen zijn losse
    doorzichtige "schaduwkaarten", zodat ze verdwijnen als een toren valt.
-5. **Exporteren**: één FBX met alle stukken en plaatjes erin, plus `preview.png` vanuit de spelcamera.
+5. **Exporteren**: één FBX met alle stukken en plaatjes erin, dezelfde kit als `.glb` (reserve) en
+   `preview.png` vanuit de spelcamera. Alleen de schaduwkaarten krijgen een alfakanaal; alle andere stukken
+   zijn dicht, zodat Roblox ze in de gewone tekenronde zet.
 
 ## Draaien
 
@@ -23,10 +25,11 @@ python3.13 -m venv /tmp/bpyenv
 /tmp/bpyenv/bin/python tools/arena3d/build_arena.py 1            # volle kwaliteit, ~6 minuten op 4 cores
 /tmp/bpyenv/bin/python tools/arena3d/build_arena.py 1 --quick    # snelle proef, ~1 minuut
 /tmp/bpyenv/bin/python tools/arena3d/build_arena.py 1 --only Walls_Far,Decor_Far   # alleen deze opnieuw
+/tmp/bpyenv/bin/python tools/arena3d/build_arena.py 1 --reexport # alleen FBX/GLB opnieuw uit Arena1.blend
 ```
 
-Uitvoer: `assets/arenas/arena<N>/Arena<N>.fbx` (dit importeer je), `preview.png` en `textures/` (losse
-plaatjes, niet in Git). Het nummer is de arena uit `src/client/ArenaThemes.luau` (1 = Sakura School);
+Uitvoer: `assets/arenas/arena<N>/Arena<N>.fbx` (dit importeer je), `Arena<N>.glb` (zelfde kit, voor als de
+importer bij de FBX plaatjes kwijtraakt), `preview.png`, en `textures/` plus `Arena<N>.blend` (niet in Git). Het nummer is de arena uit `src/client/ArenaThemes.luau` (1 = Sakura School);
 de kleuren komen daar ook vandaan, extra's (dakkleur, voegkleur) staan in `themes.py`.
 
 ## In Roblox Studio zetten
@@ -35,6 +38,7 @@ de kleuren komen daar ook vandaan, extra's (dakkleur, voegkleur) staan in `theme
    **Import**. Er verschijnt een model `Arena1` in de Workspace.
 2. Sleep dat model naar **ReplicatedStorage > ArtModels**.
 3. Druk op Play: de game gebruikt nu de gebakken arena (staat hij er niet, dan bouwt hij de oude arena).
+   Zie je grijze of witte stukken zonder plaatje, haal het model dan weg en importeer `Arena1.glb`.
 
 De ijkpunten `Mark_O`, `Mark_X` en `Mark_Z` zorgen dat schaal en plek altijd kloppen, wat de importer ook doet.
 Torens, luikjes, puin en schaduwkaarten zijn sjablonen; `src/client/BakedArena.luau` kopieert ze naar de zes

@@ -125,14 +125,15 @@ local function prepare(part: BasePart)
 	end
 	-- Schaduwkaarten zijn half doorzichtig: het plaatje heeft een alfakanaal. Een heel klein beetje
 	-- Transparency zet ze in de doorzichtige tekenronde (na de vloer), zodat ze er netjes overheen vallen.
-	if string.find(string.lower(part.Name), "shadow") then
-		part.Transparency = 0.02
-		local appearance = part:FindFirstChildOfClass("SurfaceAppearance")
-		if appearance then
-			pcall(function()
-				(appearance :: any).AlphaMode = Enum.AlphaMode.Transparency
-			end)
-		end
+	-- Alle andere stukken zijn helemaal dicht (hun plaatje heeft geen alfakanaal): die horen in de gewone,
+	-- dichte tekenronde, ook als de importer ze toch op "doorzichtig" heeft gezet.
+	local isShadow = string.find(string.lower(part.Name), "shadow") ~= nil
+	part.Transparency = if isShadow then 0.02 else 0
+	local appearance = part:FindFirstChildOfClass("SurfaceAppearance")
+	if appearance then
+		pcall(function()
+			(appearance :: any).AlphaMode = if isShadow then Enum.AlphaMode.Transparency else Enum.AlphaMode.Overlay
+		end)
 	end
 end
 
