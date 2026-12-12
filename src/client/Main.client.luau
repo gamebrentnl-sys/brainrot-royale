@@ -114,10 +114,10 @@ remotes.BattleEvent.OnClientEvent:Connect(function(event: BattleTypes.BattleEven
 		if battleGui then
 			battleGui.Enabled = true
 		end
-		BattleRenderer.start(origin)
+		BattleRenderer.start(origin, event.towerLevels)
 		BattleAudio.start()
 		Placement.start(origin)
-		BattleUI.showStart()
+		BattleUI.showStart(event)
 		CameraController.focus(origin, BattleUI, BattleUI.LayoutChanged)
 	elseif event.kind == "end" then
 		BattleUI.showResult(event.result or "draw", event.crowns or { 0, 0 })

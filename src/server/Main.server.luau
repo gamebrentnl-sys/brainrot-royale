@@ -8,6 +8,7 @@ local RunService = game:GetService("RunService")
 
 local GameConfig = require(ReplicatedStorage.Shared.GameConfig)
 local Net = require(ReplicatedStorage.Shared.Net)
+local Progression = require(ReplicatedStorage.Shared.Progression)
 local ArtLoader = require(script.Parent.ArtLoader)
 local Battle = require(script.Parent.Battle)
 local Bot = require(script.Parent.Bot)
@@ -75,12 +76,16 @@ local function startBattle(player: Player)
 		-- Testmodus: speel met GameConfig.PlayerDeck, ook met kaarten die je nog niet hebt.
 		mine.Deck = table.clone(GameConfig.PlayerDeck)
 	end
-	local battle = Battle.new(player, origin, `Arena_{player.UserId}`, mine, Progress.botSetup(data, rng))
+	local bot = Progress.botSetup(data, rng)
+	local battle = Battle.new(player, origin, `Arena_{player.UserId}`, mine, bot)
 	battles[player] = battle
 	remotes.BattleEvent:FireClient(player, {
 		kind = "start",
 		origin = origin,
 		arenaName = battle.ArenaName,
+		towerLevels = { mine.TowerLevel, bot.TowerLevel },
+		opponentName = "Bot",
+		arenaTitle = Progression.arenaFor(data.Trophies).Name,
 	})
 	print(`[{GameConfig.GameName}] Gevecht gestart voor {player.Name} (arena {slot}).`)
 end

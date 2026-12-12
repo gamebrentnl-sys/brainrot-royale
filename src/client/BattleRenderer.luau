@@ -17,8 +17,7 @@ local ArenaBuilder = require(script.Parent.ArenaBuilder)
 local CameraController = require(script.Parent.CameraController)
 local CharacterModels = require(script.Parent.CharacterModels)
 local Effects = require(script.Parent.Effects)
-local UIAssets = require(script.Parent.UIAssets)
-local UIKit = require(script.Parent.UIKit)
+local Hud = require(script.Parent.Hud)
 
 local TILE = ArenaLayout.TileSize
 local INK = Color3.fromRGB(28, 20, 40)
@@ -38,7 +37,7 @@ type UnitView = {
 	Ring: Part,
 	Highlight: Highlight?,
 	HpBar: BillboardGui,
-	HpFill: Frame,
+	HpFill: ImageLabel,
 	Target: Vector3,
 	Position: Vector3,
 	Facing: Vector3,
@@ -60,8 +59,8 @@ type UnitView = {
 type TowerView = {
 	Spot: ArenaLayout.TowerSpot,
 	Gui: BillboardGui,
-	Fill: Frame,
-	Label: TextLabel,
+	Fill: ImageLabel,
+	Label: Hud.Text,
 	Hp: number,
 	Alive: boolean,
 	Active: boolean,
@@ -92,69 +91,84 @@ local function groundY(): number
 	return origin.Y + ArenaLayout.GroundHeight
 end
 
--- Levensbalk boven een troep of toren, plat en dun zoals in het genre: een donker spoor met 1 px rand,
--- een effen vulling in de teamkleur (onderste 40% iets donkerder) en geen glans.
+-- Levensbalken in de stijl van mockup v2: een donker spoor met een 2 px rand in de teamtint en een
+-- vulling met een harde lichte streep bovenin (plaatjes uit ui_atlas3.png, maten in mockup-pixels).
 -- Bij schade blijft een wit "spoor" even staan en loopt dan leeg, zodat je ziet hoeveel er net af ging.
-local function makeBar(
+-- BillboardGuis rekenen in schermpixels, dus de maat volgt Hud.scale (zelfde schaal als de HUD).
+local billboards: { [BillboardGui]: Vector2 } = setmetatable({}, { __mode = "k" }) :: any
+Hud.ScaleChanged:Connect(function(s: number)
+	for gui, size in billboards do
+		gui.Size = UDim2.fromOffset(size.X * s, size.Y * s)
+	end
+end)
+
+local function newBillboard(
 	parent: Instance,
 	adornee: BasePart,
-	width: number,
-	height: number,
-	offsetY: number,
-	color: Color3
+	w: number,
+	h: number,
+	offsetY: number
 ): (BillboardGui, Frame)
 	local gui = Instance.new("BillboardGui")
 	gui.Adornee = adornee
-	gui.Size = UDim2.fromOffset(width, height)
 	gui.StudsOffsetWorldSpace = Vector3.new(0, offsetY, 0)
 	gui.AlwaysOnTop = true
 	gui.LightInfluence = 0
-	-- Kinderen altijd boven hun ouder tekenen (anders vallen iconen achter het schildje).
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	gui.ClipsDescendants = false
+	billboards[gui] = Vector2.new(w, h)
+	gui.Size = UDim2.fromOffset(w * Hud.scale, h * Hud.scale)
+	local root = Instance.new("Frame")
+	root.Name = "Root"
+	root.BackgroundTransparency = 1
+	root.Size = UDim2.fromScale(1, 1)
+	Hud.setDesign(root, w, h)
+	root.Parent = gui
+	gui.Parent = parent
+	return gui, root
+end
 
-	local back = Instance.new("Frame")
-	back.Name = "Back"
-	back.Size = UDim2.fromScale(1, 1)
-	back.BackgroundColor3 = Color3.fromRGB(34, 26, 48)
-	back.BorderSizePixel = 0
-	back.Parent = gui
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0, 2)
-	corner.Parent = back
-	local stroke = Instance.new("UIStroke")
-	stroke.Thickness = 1
-	stroke.Color = INK
-	stroke.Parent = back
-
-	local trail = Instance.new("Frame")
+-- Balk (spoor + vulling) op (x, y) met maat (w, h) binnen `root`. Geeft de vulling terug: zet
+-- Fill.Size = UDim2.fromScale(deel, 1).
+local function addBar(
+	root: Frame,
+	x: number,
+	y: number,
+	w: number,
+	h: number,
+	side: number,
+	detail: number?
+): ImageLabel
+	local team = if side == 1 then "Blue" else "Red"
+	local track = Hud.image(root, "barTrack" .. team, x, y, w, h, detail)
+	track.ZIndex = 1
+	local inner = Hud.frame(root, "Back", x + 2, y + 2, w - 4, h - 4)
+	inner.ZIndex = 2
+	local trail = Instance.new("ImageLabel")
 	trail.Name = "Trail"
+	trail.BackgroundTransparency = 1
+	Hud.apply(trail, "bar" .. team, detail)
+	trail.ImageColor3 = Color3.new(1, 1, 1)
+	trail.ImageTransparency = 0.25
 	trail.Size = UDim2.fromScale(1, 1)
-	trail.BackgroundColor3 = Color3.new(1, 1, 1)
-	trail.BorderSizePixel = 0
 	trail.ZIndex = 2
-	trail.Parent = back
-	corner:Clone().Parent = trail
-
-	local fill = Instance.new("Frame")
+	trail.Parent = inner
+	local fill = Instance.new("ImageLabel")
 	fill.Name = "Fill"
+	fill.BackgroundTransparency = 1
+	Hud.apply(fill, "bar" .. team, detail)
 	fill.Size = UDim2.fromScale(1, 1)
-	fill.BackgroundColor3 = Color3.new(1, 1, 1)
-	fill.BorderSizePixel = 0
 	fill.ZIndex = 3
-	fill.Parent = back
-	corner:Clone().Parent = fill
-	-- Harde overgang: bovenste 60% de teamkleur, onderste 40% 15% donkerder.
-	local darker = color:Lerp(Color3.new(0, 0, 0), 0.15)
-	local split = Instance.new("UIGradient")
-	split.Rotation = 90
-	split.Color = ColorSequence.new({
-		ColorSequenceKeypoint.new(0, color),
-		ColorSequenceKeypoint.new(0.6, color),
-		ColorSequenceKeypoint.new(0.601, darker),
-		ColorSequenceKeypoint.new(1, darker),
-	})
-	split.Parent = fill
+	fill.Parent = inner
+	-- Het witte spoor kleurt wit door het plaatje heel licht te maken.
+	trail.ImageColor3 = Color3.fromRGB(255, 255, 255)
+	local whiteOverlay = Instance.new("Frame")
+	whiteOverlay.BackgroundColor3 = Color3.new(1, 1, 1)
+	whiteOverlay.BackgroundTransparency = 0.35
+	whiteOverlay.BorderSizePixel = 0
+	whiteOverlay.Size = UDim2.fromScale(1, 1)
+	whiteOverlay.ZIndex = 2
+	whiteOverlay.Parent = trail
 
 	fill:GetPropertyChangedSignal("Size"):Connect(function()
 		local target = fill.Size
@@ -168,8 +182,19 @@ local function makeBar(
 			end
 		end)
 	end)
+	return fill
+end
 
-	gui.Parent = parent
+-- Kleine balk boven een troep (zonder getal), zichtbaar na schade.
+local function makeBar(
+	parent: Instance,
+	adornee: BasePart,
+	width: number,
+	offsetY: number,
+	side: number
+): (BillboardGui, ImageLabel)
+	local gui, root = newBillboard(parent, adornee, width, 14, offsetY)
+	local fill = addBar(root, 0, 0, width, 14, side, 0.75)
 	return gui, fill
 end
 
@@ -226,7 +251,7 @@ local function createUnit(snap: BattleTypes.UnitSnapshot): UnitView?
 	ringPart.Parent = folder
 
 	local root = model.PrimaryPart :: BasePart
-	local hpBar, hpFill = makeBar(folder, root, math.clamp(diameter * 6, 26, 40), 4, height + 1.6, teamColor)
+	local hpBar, hpFill = makeBar(folder, root, math.clamp(diameter * 16, 70, 110), height + 1.6, snap.side)
 	hpBar.Enabled = false
 
 	return {
@@ -496,13 +521,13 @@ local function setKingAwake(model: Model, awake: boolean)
 	end
 end
 
-local function createTowerBars()
+local function createTowerBars(levels: { number }?)
 	local folder = visuals
 	if not folder then
 		return
 	end
 	for _, spot in ArenaLayout.Towers do
-		-- Kleine, compacte balk zoals in het genre: bij de tegenstander boven de toren, bij jou eronder
+		-- Compacte balk zoals in het genre: bij de tegenstander boven de toren, bij jou eronder
 		-- (aan de kant van de camera), zodat de balken de torens niet bedekken.
 		-- De koningstoren van jezelf krijgt de balk ook erboven: eronder valt hij achter het kaartpaneel.
 		local mine = spot.Side == 1 and not spot.IsKing
@@ -515,64 +540,26 @@ local function createTowerBars()
 		) or Instance.new("Part")
 		anchor.Transparency = 1
 		anchor.Parent = folder
-		local width = if spot.IsKing then 64 else 52
-		local barThickness = if spot.IsKing then 8 else 6
-		local badgeWidth, badgeHeight = 16, 18
-		local labelHeight = 13
-		local gap = 3
-		local gui, fill = makeBar(folder, anchor, width, barThickness, 0, GameConfig.TeamColors[spot.Side])
-		gui.Size = UDim2.fromOffset(width + badgeWidth + gap, labelHeight + barThickness + 1)
-		local back = fill.Parent :: Frame
-		back.Size = UDim2.fromOffset(width, barThickness)
-		back.Position = UDim2.new(0, badgeWidth + gap, 1, -barThickness - 1)
 
-		-- Het getal staat links boven de balk, 12 px.
-		local label = UIKit.text(
-			gui,
-			"",
-			UDim2.fromOffset(width, labelHeight),
-			UDim2.fromOffset(badgeWidth + gap, -2),
-			UIKit.Fonts.Title,
-			1.5
-		)
-		UIKit.textSize(label, 12)
-		label.TextXAlignment = Enum.TextXAlignment.Left
-		label.TextYAlignment = Enum.TextYAlignment.Bottom
-		label.ZIndex = 3
-
-		-- Klein schildje in de teamkleur links van de balk: kroon voor de koning, torentje voor de zijtorens.
-		local team = GameConfig.TeamColors[spot.Side]
-		local badge = Instance.new("Frame")
-		badge.Name = "Badge"
-		badge.Size = UDim2.fromOffset(badgeWidth, badgeHeight)
-		badge.Position = UDim2.new(0, 0, 1, -barThickness / 2 - 1)
-		badge.AnchorPoint = Vector2.new(0, 0.5)
-		badge.BackgroundColor3 = team
-		badge.BorderSizePixel = 0
-		badge.ZIndex = 5
-		badge.Parent = gui
-		local badgeCorner = Instance.new("UICorner")
-		badgeCorner.CornerRadius = UDim.new(0, 3)
-		badgeCorner.Parent = badge
-		local badgeStroke = Instance.new("UIStroke")
-		badgeStroke.Thickness = 1
-		badgeStroke.Color = INK
-		badgeStroke.Parent = badge
-		-- Met het tweede plaatje: een echt schildje in de teamkleur in plaats van een vierkantje.
-		if UIAssets.has("shield") then
-			badge.BackgroundTransparency = 1
-			badgeCorner:Destroy()
-			badgeStroke:Destroy()
-			UIAssets.image(badge, "shield", team:Lerp(Color3.new(1, 1, 1), 0.15)).ZIndex = 5
-		end
-		if spot.IsKing then
-			local crown = UIKit.crown(badge, UDim2.fromScale(0.9, 0.9), UDim2.fromScale(0.05, 0.05))
-			crown.ZIndex = 7
-			UIKit.setCrown(crown, true)
-		else
-			local icon = UIKit.towerIcon(badge, UDim2.fromScale(0.8, 0.8), UDim2.fromScale(0.1, 0.1))
-			icon.ZIndex = 7
-		end
+		-- Maten uit mockup v2: zijtoren 118x18, koning 133x18, schildje 32x38 links, getal (26) erboven
+		-- in een lichte teamtint.
+		local barW = if spot.IsKing then 133 else 118
+		local gui, root = newBillboard(folder, anchor, 28 + barW, 60, 0)
+		local fill = addBar(root, 28, 34, barW, 18, spot.Side)
+		local team = if spot.Side == 1 then "Blue" else "Red"
+		local shield = Hud.image(root, "shield" .. team, 0, 22, 32, 38)
+		shield.ZIndex = 5
+		local ink = if spot.Side == 1 then Hud.Inks.Blue else Hud.Inks.Red
+		local level = Hud.text(root, tostring(levels and levels[spot.Side] or 1), 16, 30, 22, {
+			Align = 0.5,
+			Ink = ink,
+		})
+		level.Frame.ZIndex = 6
+		local label = Hud.text(root, "", 32, 4, 26, {
+			Color = if spot.Side == 1 then Color3.fromRGB(191, 224, 255) else Color3.fromRGB(243, 194, 204),
+			Ink = ink,
+		})
+		label.Frame.ZIndex = 6
 
 		towers[spot.Id] = {
 			Spot = spot,
@@ -611,7 +598,7 @@ function BattleRenderer.clear()
 	Effects.setParent(nil, 0)
 end
 
-function BattleRenderer.start(newOrigin: Vector3)
+function BattleRenderer.start(newOrigin: Vector3, levels: { number }?)
 	BattleRenderer.clear()
 	origin = newOrigin
 	arena = ArenaBuilder.build(origin, "BattleArena")
@@ -620,7 +607,7 @@ function BattleRenderer.start(newOrigin: Vector3)
 	folder.Parent = Workspace
 	visuals = folder
 	Effects.setParent(folder, groundY())
-	createTowerBars()
+	createTowerBars(levels)
 end
 
 local function updateTower(view: TowerView, tower: BattleTypes.TowerSnapshot)
@@ -683,7 +670,7 @@ local function updateTower(view: TowerView, tower: BattleTypes.TowerSnapshot)
 
 	if tower.alive then
 		view.Fill.Size = UDim2.fromScale(math.clamp(tower.hp / tower.maxHp, 0, 1), 1)
-		view.Label.Text = tostring(tower.hp)
+		view.Label:set(tostring(tower.hp))
 		if view.Spot.IsKing and tower.active ~= view.Active then
 			local model = view.Model
 			if model then

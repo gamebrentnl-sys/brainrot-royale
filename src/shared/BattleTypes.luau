@@ -58,6 +58,9 @@ export type BattleEvent = {
 	result: string?, -- "win", "lose" of "draw"
 	crowns: { number }?,
 	rewards: BattleRewards?, -- alleen bij "end"
+	towerLevels: { number }?, -- alleen bij "start": [1] = jij, [2] = tegenstander
+	opponentName: string?, -- alleen bij "start"
+	arenaTitle: string?, -- alleen bij "start": naam van de arena (bijv. "Pasta Plaza")
 }
 
 -- Wat je na een gevecht krijgt (voor het eindscherm).
