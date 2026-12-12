@@ -47,8 +47,11 @@ local function tween(
 end
 
 -- Groep die vanuit het midden kan ploffen; kinderen in eigen mockup-maten.
-local function group(parent: Instance, name: string, x: number, y: number, w: number, h: number): Frame
+-- `z` = laag van de hele groep tussen de andere dingen op het scherm (Sibling-ZIndex: zonder dit
+-- ligt de groep op laag 1, achter de gloed en de stralen).
+local function group(parent: Instance, name: string, x: number, y: number, w: number, h: number, z: number?): Frame
 	local holder = Hud.frame(parent, name, x, y, w, h)
+	holder.ZIndex = z or 1
 	local face = Instance.new("Frame")
 	face.Name = "Face"
 	face.BackgroundTransparency = 1
@@ -197,7 +200,7 @@ function ChestReveal.play(parent: Frame, reward: BattleTypes.ChestReward, onDone
 	end
 
 	-- Titel op een gouden lint.
-	local ribbon = group(page, "Title", 150, 190, 780, 190)
+	local ribbon = group(page, "Title", 150, 190, 780, 190, 90)
 	Hud.image(ribbon, "ribbonGold", 0, 0, 780, 190, 1.58).ZIndex = 90
 	local title = text(ribbon, reward.title or kind.Name, 390, 30, 70, { Align = 0.5, Ink = INK_GOLD }, 92)
 	popIn(ribbon)
@@ -213,7 +216,7 @@ function ChestReveal.play(parent: Frame, reward: BattleTypes.ChestReward, onDone
 	tween(chestBox, 0.55, { Position = UDim2.fromScale(290 / W, 660 / H) }, Enum.EasingStyle.Bounce)
 
 	-- Teller: hoeveel er nog in zit.
-	local counter = group(page, "Counter", 700, 610, 120, 120)
+	local counter = group(page, "Counter", 700, 610, 120, 120, 93)
 	Hud.image(counter, "badge", 0, 0, 120, 120).ZIndex = 93
 	local counterText = text(counter, "", 60, 30, 60, { Align = 0.5 }, 95)
 
@@ -287,7 +290,7 @@ function ChestReveal.play(parent: Frame, reward: BattleTypes.ChestReward, onDone
 
 	local function showItem(item: Item)
 		clearShown()
-		local holder = group(page, "Item", 140, 380, 800, 820)
+		local holder = group(page, "Item", 140, 380, 800, 820, 88)
 		holder.ZIndex = 88
 		shown = holder.Parent
 		if item.Kind == "gold" or item.Kind == "gems" then

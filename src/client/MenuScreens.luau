@@ -158,6 +158,7 @@ local function pressable(
 	button.Size = UDim2.fromScale(1, 1)
 	button.ZIndex = 20
 	button.Parent = root
+	Hud.raiseToContent(root, face)
 	local function release()
 		if face:GetAttribute("Pressed") then
 			face:SetAttribute("Pressed", false)

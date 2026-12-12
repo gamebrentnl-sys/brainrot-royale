@@ -206,6 +206,8 @@ local function shell(kind: string, ribbonPiece: string, title: string, titleInk:
 	pop(ribbon, 0.3, 0.4)
 
 	local close = group(page, "Close", 970, 260, 84, 88)
+	local closeHolder = close.Parent :: Frame
+	closeHolder.ZIndex = 80 -- altijd boven de inhoud (die op laag 72 ligt)
 	image(close, "closeX", 0, 0, 84, 88)
 	makePressable(close, RewardsUI.close)
 
