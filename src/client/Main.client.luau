@@ -61,6 +61,7 @@ local function backToLobby()
 		battleGui.Enabled = false
 	end
 	remotes.LobbyAction:FireServer("Home")
+	BattleAudio.lobby()
 	if lobbyOk then
 		LobbyUI.show(lastRewards)
 	else
@@ -189,7 +190,7 @@ remotes.BattleEvent.OnClientEvent:Connect(function(event: BattleTypes.BattleEven
 			battleGui.Enabled = true
 		end
 		BattleRenderer.start(origin, event.towerLevels, event.arenaIndex)
-		BattleAudio.start()
+		BattleAudio.start(event.arenaTitle)
 		Placement.start(origin)
 		BattleEmotes.start(origin)
 		TutorialUI.start(origin)
@@ -214,6 +215,7 @@ end)
 
 -- Je begint in de lobby. Nieuwe speler? Dan start eerst de speluitleg.
 if lobbyOk then
+	BattleAudio.lobby()
 	LobbyUI.show(nil)
 else
 	remotes.RequestBattle:FireServer()
