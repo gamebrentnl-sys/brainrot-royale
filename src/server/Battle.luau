@@ -442,6 +442,9 @@ function Battle.rawSnapshot(battle: Battle, side: number): BattleTypes.Snapshot
 				maxHp = e.MaxHp,
 				stun = if e.StunTimer > 0 then true else nil,
 				slow = if e.SlowTimer > 0 then true else nil,
+				charge = if e.Charging then true else nil,
+				boost = if (e.TwistState.BoostUntil or 0) > battle.Clock then true else nil,
+				rage = e.TwistState.Rage,
 			})
 		end
 	end
