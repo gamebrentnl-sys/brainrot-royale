@@ -44,7 +44,7 @@ function SceneLighting.apply()
 	end)
 
 	-- Andere kleurfilters uit de place uitzetten, zodat ze niet dubbel werken.
-	local ours = { BrainrotColor = true, BrainrotBloom = true }
+	local ours = { BrainrotColor = true, BrainrotBloom = true, BrainrotFlash = true }
 	for _, child in Lighting:GetChildren() do
 		local isFilter = child:IsA("ColorCorrectionEffect") or child:IsA("BloomEffect")
 		if isFilter and child:IsA("PostEffect") and not ours[child.Name] then
