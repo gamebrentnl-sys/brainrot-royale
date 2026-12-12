@@ -22,3 +22,8 @@ sourcemap.json
 *.blend
 *.blend1
 tools/blender3d/out/
+
+# Losse gebakken arena-plaatjes (zitten al in de FBX)
+assets/arenas/*/textures/
+assets/arenas/*/*.blend
+assets/arenas/*/*.blend1

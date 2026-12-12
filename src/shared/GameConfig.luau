@@ -135,6 +135,33 @@ local GameConfig = {
 		} :: { [string]: number },
 	},
 
+	-- Gebakken arena in Clash Royale-stijl (gemaakt in Blender met tools/arena3d, zie BakedArena.luau).
+	-- Staat er in ReplicatedStorage > ArtModels een model "Arena<nummer>" (bijv. "Arena1" voor Sakura School),
+	-- of staat het ID hierboven in ImportedModels.AssetIds, dan gebruikt de game die in plaats van de arena van
+	-- blokjes. Het licht zit dan al in de plaatjes; Roblox moet ze zo neutraal mogelijk laten zien.
+	BakedArena = {
+		Enabled = true,
+		-- Camera zoals in het genre: ~55 graden schuin en een smalle lens (bijna geen perspectief).
+		-- Verdwijnt de arena op een oude telefoon met lage grafische kwaliteit? Zet de lens dan wat wijder (bijv. 20).
+		CameraPitch = 55,
+		CameraFov = 14,
+		Lighting = {
+			-- Bijna al het licht komt van alle kanten tegelijk (Ambient), zodat de gebakken plaatjes niet nog een
+			-- keer belicht worden. Arena te donker? Ambient hoger. Te fel of vaal? Ambient lager.
+			Ambient = Color3.fromRGB(236, 236, 240),
+			-- Een zwakke zon uit dezelfde hoek als in Blender (rechtsachter, hoog) geeft de troepen nog wat vorm.
+			SunBrightness = 0.25,
+			SunColor = Color3.fromRGB(255, 240, 220),
+			-- Richting náár de zon in Roblox-assen (x = rechts, y = omhoog, z = naar jou toe).
+			SunDirection = Vector3.new(0.45, 1, -0.38),
+			Exposure = 0,
+			-- "Retro" laat kleuren het dichtst bij het plaatje zien; "Default" is de filmische look van Roblox.
+			Tonemapper = "Retro",
+			Saturation = 0.04,
+			Contrast = 0,
+		},
+	},
+
 	-- Arena bekijken in Studio: zet hier een nummer (0 = Trainingsdojo, 1 = Sakura School, 2 = Neon City,
 	-- 3 = Night Market, 4 = Volcano Dojo, 5 = Snow Shrine, 6 = Aura Colosseum) en start een gevecht.
 	-- nil = de arena die bij je trofeeën hoort (de speluitleg speelt altijd in de Trainingsdojo).

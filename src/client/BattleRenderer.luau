@@ -36,6 +36,7 @@ local TEAM_INK = {
 local MAX_HIGHLIGHTS = 26
 local SIDE_TOWER_TOP = 9 * ArenaBuilder.SideTowerScale
 local KING_TOWER_TOP = 12 * ArenaBuilder.KingTowerScale
+
 local VISUAL_SCALE = CharacterModels.VisualScale
 -- Vliegende troepen zweven zoveel studs boven de grond.
 local FLY_HEIGHT = 5
@@ -121,6 +122,18 @@ BattleRenderer.TowerFallen = towerFallen.Event
 
 local origin = Vector3.zero
 local arena: Folder? = nil
+
+-- Hoogte van de bovenkant van een toren (schoten, levensbalk). Een gebakken arena heeft hogere torens en zet
+-- zijn eigen maat als attribuut op het arena-mapje.
+local function towerTop(isKing: boolean): number
+	local a = arena
+	local value = a and a:GetAttribute(if isKing then "KingTowerTop" else "SideTowerTop")
+	if type(value) == "number" then
+		return value
+	end
+	return if isKing then KING_TOWER_TOP else SIDE_TOWER_TOP
+end
+
 local visuals: Folder? = nil
 local units: { [number]: UnitView } = {}
 local dying: { DyingView } = {}
@@ -453,7 +466,7 @@ CardVFX.setQuery(function(side: number, center: Vector3, radius: number): { Card
 			if d <= radius + ArenaLayout.towerRadius(spot.IsKing) * TILE then
 				table.insert(found, {
 					Position = base,
-					Height = if spot.IsKing then KING_TOWER_TOP else SIDE_TOWER_TOP,
+					Height = towerTop(spot.IsKing),
 					Tower = true,
 				})
 			end
@@ -488,7 +501,7 @@ local function playHit(effect: BattleTypes.Effect)
 
 	if tower then
 		local spot = tower.Spot
-		local top = worldPosition(spot.X, spot.Y, if spot.IsKing then KING_TOWER_TOP else SIDE_TOWER_TOP)
+		local top = worldPosition(spot.X, spot.Y, towerTop(spot.IsKing))
 		if spot.IsKing then
 			local victim, victimTower = findVictim(effect.side, tx, ty)
 			landHit(victim, victimTower, math.huge)
@@ -798,7 +811,7 @@ local function createTowerBars(levels: { number }?)
 		-- De koningstoren van jezelf krijgt de balk ook erboven: eronder valt hij achter het kaartpaneel.
 		local mine = spot.Side == 1 and not spot.IsKing
 		local barY = if mine then spot.Y - (if spot.IsKing then 2.9 else 2.3) else spot.Y
-		local barHeight = if mine then 0.5 elseif spot.IsKing then KING_TOWER_TOP + 5 else SIDE_TOWER_TOP + 4.5
+		local barHeight = if mine then 0.5 else towerTop(spot.IsKing) + (if spot.IsKing then 5 else 4.5)
 		local anchor = Effects.newPart(
 			Vector3.one * 0.2,
 			CFrame.new(worldPosition(spot.X, barY, barHeight)),
@@ -879,8 +892,16 @@ end
 function BattleRenderer.start(newOrigin: Vector3, levels: { number }?, arenaIndex: number?)
 	BattleRenderer.clear()
 	origin = newOrigin
-	arena = ArenaBuilder.build(origin, "BattleArena", arenaIndex)
-	SceneLighting.setMood(ArenaThemes.get(arenaIndex).Mood)
+	local built = ArenaBuilder.build(origin, "BattleArena", arenaIndex)
+	arena = built
+	local baked = built:GetAttribute("Baked") == true
+	SceneLighting.setMood(ArenaThemes.get(arenaIndex).Mood, baked)
+	-- Gebakken arena: camera zoals in het genre (~55 graden, smalle lens); anders de oude steile camera.
+	if baked then
+		CameraController.setLens(GameConfig.BakedArena.CameraPitch, GameConfig.BakedArena.CameraFov)
+	else
+		CameraController.setLens(nil, nil)
+	end
 	local folder = Instance.new("Folder")
 	folder.Name = "BattleVisuals"
 	folder.Parent = Workspace
@@ -908,7 +929,7 @@ local function updateTower(view: TowerView, tower: BattleTypes.TowerSnapshot)
 		end
 	end
 
-	local top = worldPosition(view.Spot.X, view.Spot.Y, if view.Spot.IsKing then KING_TOWER_TOP else SIDE_TOWER_TOP)
+	local top = worldPosition(view.Spot.X, view.Spot.Y, towerTop(view.Spot.IsKing))
 	if view.Hp >= 0 and tower.hp < view.Hp and tower.alive then
 		local damage = view.Hp - tower.hp
 		Effects.text(
