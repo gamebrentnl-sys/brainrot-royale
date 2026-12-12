@@ -100,6 +100,11 @@ end
 remotes.ChestOpened.OnClientEvent:Connect(function(reward: BattleTypes.ChestReward)
 	LobbyUI.playChest(reward)
 end)
+remotes.RewardClaimed.OnClientEvent:Connect(function(result: BattleTypes.RewardResult)
+	if lobbyOk then
+		LobbyUI.rewardClaimed(result)
+	end
+end)
 remotes.Notice.OnClientEvent:Connect(function(text: string)
 	if typeof(text) == "string" then
 		LobbyUI.toast(text)

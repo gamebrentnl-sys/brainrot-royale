@@ -15,6 +15,7 @@ ProfileClient.Changed = changed.Event
 
 local data: Progression.ProfileData? = nil
 local timeOffset = 0
+local receivedAt = 0
 local actionRemote: RemoteEvent? = nil
 
 function ProfileClient.init(remotes: { [string]: RemoteEvent })
@@ -24,6 +25,7 @@ function ProfileClient.init(remotes: { [string]: RemoteEvent })
 		if typeof(serverTime) == "number" then
 			timeOffset = serverTime - Workspace:GetServerTimeNow()
 		end
+		receivedAt = Workspace:GetServerTimeNow() + timeOffset
 		changed:Fire(newData)
 	end)
 end
@@ -35,6 +37,54 @@ end
 -- De tijd van de server in hele seconden (zelfde klok als os.time() op de server).
 function ProfileClient.now(): number
 	return Workspace:GetServerTimeNow() + timeOffset
+end
+
+-- Speeltijd van vandaag in seconden, ook tussen twee profielen in (de server telt door en stuurt
+-- alleen een nieuw profiel als er een cadeau klaar is).
+function ProfileClient.playSeconds(): number
+	local d = data
+	if not d then
+		return 0
+	end
+	local now = ProfileClient.now()
+	if d.PlayDay ~= Progression.dayIndex(now) then
+		return now - Progression.nextDayAt(now) + Progression.scaled(Progression.DayLength)
+	end
+	return d.PlaySeconds + math.max(0, now - receivedAt)
+end
+
+-- Speeltijd-cadeaus: hoeveel er klaarliggen, welk cadeau het volgende is (nil = alles gepakt)
+-- en hoeveel seconden je nog moet spelen tot het volgende cadeau klaar is.
+function ProfileClient.giftStatus(): (number, number?, number)
+	local d = data
+	if not d then
+		return 0, nil, 0
+	end
+	local now = ProfileClient.now()
+	local claimed = if d.PlayDay == Progression.dayIndex(now) then d.PlayClaimed else 0
+	local played = ProfileClient.playSeconds()
+	local ready = 0
+	local nextIndex: number? = nil
+	local left = 0
+	for i = claimed + 1, #Progression.PlaytimeGifts do
+		local need = Progression.giftSeconds(i)
+		if played >= need then
+			ready += 1
+		elseif not nextIndex then
+			nextIndex = i
+			left = need - played
+		end
+	end
+	if ready > 0 then
+		nextIndex = claimed + 1
+	end
+	return ready, nextIndex, left
+end
+
+-- Kan de dagelijkse beloning vandaag nog gepakt worden?
+function ProfileClient.dailyReady(): boolean
+	local d = data
+	return d ~= nil and d.DailyDay ~= Progression.dayIndex(ProfileClient.now())
 end
 
 function ProfileClient.send(action: string, a: any?, b: any?)

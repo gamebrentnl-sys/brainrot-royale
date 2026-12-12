@@ -88,6 +88,8 @@ function Progress.refresh(data: ProfileData, now: number)
 		end
 	end
 
+	Progress.rollPlayDay(data, now)
+
 	-- Kroonkist: na de wachttijd begin je weer bij 0 kronen.
 	if data.CrownChestAt > 0 and now >= data.CrownChestAt then
 		data.CrownChestAt = 0
@@ -482,6 +484,107 @@ function Progress.claimCrown(data: ProfileData, now: number, rng: Random): (Ches
 	local reward = Progress.rollChest("Crown", Progression.arenaFor(data.Trophies).Index, rng)
 	Progress.giveChest(data, reward)
 	return reward, nil
+end
+
+----------------------------------------------------------------------------------------------------
+-- Dagelijkse beloning en speeltijd-cadeaus
+-- De server bepaalt de tijd (os.time); wat de klok van de speler zegt telt niet.
+----------------------------------------------------------------------------------------------------
+
+type RewardResult = BattleTypes.RewardResult
+
+-- Geeft een beloning uit Progression (goud, gems of een kist die meteen opengaat).
+local function giveReward(
+	data: ProfileData,
+	reward: Progression.Reward,
+	source: string,
+	index: number,
+	rng: Random
+): RewardResult
+	local arena = Progression.arenaFor(data.Trophies).Index
+	local result: RewardResult = { source = source, index = index, kind = reward.Kind, amount = 0 }
+	if reward.Kind == "Chest" then
+		local chest = Progress.rollChest(reward.Chest or "Snack", arena, rng)
+		Progress.giveChest(data, chest)
+		result.chest = chest
+	elseif reward.Kind == "Gems" then
+		result.amount = Progression.rewardAmount(reward, arena)
+		data.Gems += result.amount
+	else
+		result.amount = Progression.rewardAmount(reward, arena)
+		data.Gold += result.amount
+	end
+	return result
+end
+
+-- Nieuwe dag? Dan begint je speeltijd weer bij 0. Geeft true als er iets veranderde.
+function Progress.rollPlayDay(data: ProfileData, now: number): boolean
+	local today = Progression.dayIndex(now)
+	if data.PlayDay ~= today then
+		data.PlayDay = today
+		data.PlaySeconds = 0
+		data.PlayClaimed = 0
+		return true
+	end
+	return false
+end
+
+-- Kan de dagelijkse beloning vandaag nog gepakt worden?
+function Progress.dailyReady(data: ProfileData, now: number): boolean
+	-- "~=" en niet "<": een profiel uit Studio (waar dagen korter zijn) mag nooit vastlopen.
+	return data.DailyDay ~= Progression.dayIndex(now)
+end
+
+function Progress.claimDaily(data: ProfileData, now: number, rng: Random): (RewardResult?, string?)
+	if not Progress.dailyReady(data, now) then
+		return nil, "Je hebt de beloning van vandaag al. Kom morgen terug!"
+	end
+	local index = Progression.dailySlot(data.DailyStep)
+	data.DailyDay = Progression.dayIndex(now)
+	data.DailyStep += 1
+	return giveReward(data, Progression.DailyRewards[index], "Daily", index, rng), nil
+end
+
+-- Telt speeltijd op (de server roept dit elke seconde aan voor iedereen die online is).
+-- Geeft true als er net een cadeau klaar kwam of een nieuwe dag begon (dan moet het profiel naar de speler).
+function Progress.addPlaytime(data: ProfileData, seconds: number, now: number): boolean
+	local changed = Progress.rollPlayDay(data, now)
+	local before = data.PlaySeconds
+	-- Na het laatste cadeau hoeft er niet verder geteld te worden.
+	local cap = Progression.giftSeconds(#Progression.PlaytimeGifts)
+	data.PlaySeconds = math.min(cap, before + seconds)
+	for i = 1, #Progression.PlaytimeGifts do
+		local need = Progression.giftSeconds(i)
+		if before < need and data.PlaySeconds >= need then
+			changed = true
+		end
+	end
+	return changed
+end
+
+-- Hoeveel cadeaus er nu klaarliggen om te pakken.
+function Progress.giftsReady(data: ProfileData): number
+	local ready = 0
+	for i = data.PlayClaimed + 1, #Progression.PlaytimeGifts do
+		if data.PlaySeconds >= Progression.giftSeconds(i) then
+			ready += 1
+		end
+	end
+	return ready
+end
+
+function Progress.claimGift(data: ProfileData, now: number, rng: Random): (RewardResult?, string?)
+	Progress.rollPlayDay(data, now)
+	local index = data.PlayClaimed + 1
+	local gift = Progression.PlaytimeGifts[index]
+	if not gift then
+		return nil, "Je hebt alle cadeaus van vandaag al. Morgen zijn er nieuwe!"
+	end
+	if data.PlaySeconds < Progression.giftSeconds(index) then
+		return nil, "Dit cadeau is nog niet klaar"
+	end
+	data.PlayClaimed = index
+	return giveReward(data, gift.Reward, "Gift", index, rng), nil
 end
 
 ----------------------------------------------------------------------------------------------------

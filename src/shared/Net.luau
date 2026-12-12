@@ -28,6 +28,8 @@ local names: { [string]: string } = {
 	ProfileData = "ProfileData",
 	-- server -> client: (beloning) als er een kist opengaat
 	ChestOpened = "ChestOpened",
+	-- server -> client: (RewardResult) dagelijkse beloning of speeltijd-cadeau gepakt
+	RewardClaimed = "RewardClaimed",
 	-- server -> client: (tekst) korte melding, bijv. "Te weinig goud"
 	Notice = "Notice",
 	-- server -> client: ({ { Name, Trophies, UserId } }) de ranglijst

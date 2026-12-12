@@ -171,6 +171,18 @@ Je begint in de **lobby**. Onderin staan drie tabbladen: **Kaarten**, **Gevecht*
 
 **Voortgang opslaan:** dat gebeurt automatisch met ProfileStore (`src/server/PlayerData.luau`). In Studio onthoudt hij je voortgang alleen als je **Game Settings > Security > Enable Studio Access to API Services** aanzet; anders begin je na elke Stop opnieuw (handig om te testen).
 
+### Dagelijkse beloning en speeltijd-cadeaus
+
+Links naast de arena op het homescherm staan twee knoppen:
+
+- **Dagelijks:** elke dag één beloning, 7 dagen lang, daarna begint week 2: 50 goud, 5 gems, Snack Box, 120 goud, 10 gems, Golden Lunchbox en op dag 7 een Magic Pizza Box (minstens één epische kaart). Mis je een dag, dan ga je gewoon verder waar je was. De eerste keer per dag dat je in de lobby komt, springt de pop-up vanzelf open.
+- **Cadeau:** hoe langer je die dag speelt, hoe meer cadeaus: na 5 min, 15 min, 30 min, 1 uur, 1,5 uur en 2 uur. De knop telt af tot het volgende cadeau.
+- Een nieuwe dag begint om middernacht UTC (01:00 in de winter, 02:00 in de zomer in Nederland). Goud wordt meer in hogere arena's. Kisten uit beloningen gaan meteen open.
+- De server houdt de tijd en je speeltijd bij; je eigen klok verzetten helpt niet. In Studio duurt een "dag" 24 minuten en een cadeau van 5 minuten 5 seconden.
+- Beloningen en tijden aanpassen: `DailyRewards` en `PlaytimeGifts` in `src/shared/Progression.luau`.
+
+**Eenmalig:** upload `assets/ui/ui_atlas_rewards.png` (Asset Manager > Bulk Import), kopieer het **Image-ID** en zet het in `src/client/Hud.luau` bij `Hud.RewardAtlas = "rbxassetid://..."`, of stuur het ID naar Claude. Zonder dat ID werken de knoppen wel, maar zie je de kalender, het cadeau en de knoppen in de pop-ups niet.
+
 ### Nieuwe kaarten testen
 
 Wil je in Studio een kaart testen die je nog niet hebt? Zet in `src/shared/GameConfig.luau` **TestDeckInStudio** op `true` en zet 8 kaart-Id's in `PlayerDeck`. Dan speel je in Studio met dat deck in plaats van je eigen deck. Het deck van de bot komt uit je arena; `BotDeck` wordt alleen gebruikt als er te weinig kaarten zijn.
@@ -191,6 +203,7 @@ Alle 32 kaarten zitten nu in het spel; je vindt ze in kisten en via nieuwe arena
 | Levens, schade, snelheid en kosten van kaarten | `src/shared/Cards.luau` |
 | Speeltijd, Aura-snelheid, torens en het startdeck | `src/shared/GameConfig.luau` |
 | Trofeeën, arena's, kisten, kaartlevels en goud | `src/shared/Progression.luau` |
+| Dagelijkse beloning en speeltijd-cadeaus (pop-ups) | `src/client/RewardsUI.luau` (regels: `src/server/Progress.luau`) |
 | De lobby (tabbladen, kisten, deck, ranglijst) | `src/client/LobbyUI.luau`, `DeckPage.luau`, `ChestReveal.luau`, `LobbyArt.luau` |
 | Hoe de poppetjes eruitzien | `src/client/CharacterModels.luau` (nieuwe kaarten: `src/client/CardDesigns.luau`) |
 | De eigen gimmick ("twist") van een kaart | `src/server/Twists.luau` |

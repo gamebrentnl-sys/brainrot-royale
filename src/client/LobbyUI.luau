@@ -24,6 +24,7 @@ local LobbyArt = require(script.Parent.LobbyArt)
 local LobbyScene = require(script.Parent.LobbyScene)
 local MenuScreens = require(script.Parent.MenuScreens)
 local ProfileClient = require(script.Parent.ProfileClient)
+local RewardsUI = require(script.Parent.RewardsUI)
 local UIKit = require(script.Parent.UIKit)
 
 local C = UIKit.Colors
@@ -559,10 +560,13 @@ function LobbyUI.init(playerGui: PlayerGui, battleCallback: () -> ())
 		onShop = function()
 			LobbyUI.toast("De winkel komt binnenkort!")
 		end,
+		onDaily = RewardsUI.openDaily,
+		onGift = RewardsUI.openGift,
 		onSettings = MenuScreens.openSettings,
 		onProfile = MenuScreens.openOwnProfile,
 	})
 	MenuScreens.build(column)
+	RewardsUI.init(column)
 
 	overlay = UIKit.frame(overlayCanvas, "Overlay", UDim2.fromScale(1, 1), UDim2.fromScale(0, 0))
 	overlay.ZIndex = 50
@@ -632,6 +636,9 @@ function LobbyUI.init(playerGui: PlayerGui, battleCallback: () -> ())
 
 	ProfileClient.Changed:Connect(function(data)
 		refresh(data)
+		if visible and not pendingRewards then
+			RewardsUI.autoShow()
+		end
 	end)
 	local existing = ProfileClient.get()
 	if existing then
@@ -650,6 +657,7 @@ function LobbyUI.init(playerGui: PlayerGui, battleCallback: () -> ())
 			local data = ProfileClient.get()
 			if data then
 				HomeScreen.updateTimers(data)
+				RewardsUI.update()
 			end
 		end
 		DeckPage.step(dt)
@@ -675,6 +683,14 @@ function LobbyUI.show(rewards: BattleTypes.BattleRewards?)
 			celebrateArena(r.newArena, r.newCards)
 		end)
 	end
+	-- Eerste keer vandaag in de lobby: de dagelijkse beloning komt vanzelf (niet bovenop een nieuwe arena).
+	if not (r and r.newArena > 0) then
+		task.delay(0.6, function()
+			if visible then
+				RewardsUI.autoShow()
+			end
+		end)
+	end
 	-- Nieuwe kist in je kistplekken: even laten stuiteren.
 	if r and r.chest ~= "" then
 		local data = ProfileClient.get()
@@ -694,6 +710,7 @@ function LobbyUI.hide()
 	visible = false
 	gui.Enabled = false
 	LobbyScene.hide()
+	RewardsUI.close()
 	MenuScreens.close()
 	for _, child in overlay:GetChildren() do
 		child:Destroy()
@@ -702,6 +719,11 @@ end
 
 function LobbyUI.isVisible(): boolean
 	return visible
+end
+
+-- Dagelijkse beloning of speeltijd-cadeau gepakt (bericht van de server).
+function LobbyUI.rewardClaimed(result: BattleTypes.RewardResult)
+	RewardsUI.claimed(result)
 end
 
 -- Profiel van een andere speler (antwoord van de server).
