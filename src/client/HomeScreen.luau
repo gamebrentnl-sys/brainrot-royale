@@ -1,44 +1,51 @@
 --!strict
 -- Homescherm v3 (Supercell-achtige stijl), precies volgens de goedgekeurde mockup
--- (/mnt/project-files/ui-v3/mockup-home-1080x1920.png, tekenscript tools/ui_v3/kit.js).
+-- (/mnt/project-files/ui-v3/mockup-home-v3-1080x1920.png, tekenscripts in tools/ui_v3).
 -- Alle maten zijn mockup-pixels (scherm 1080 breed), net als de gevechts-HUD (Hud.luau).
+-- Kisten, munt, gem, trofee, schild en tab-iconen zijn 3D-renders (tools/ui_v3/render3d).
 --
 -- Lagen in de kolom:
 --  * TopBar (altijd): level-schild met XP, naam, goud en gems.
---  * Home (schuift mee met de tabbladen): trofeeën, arena-lint, trofeeënweg, Gevecht!-knop,
---    gratis box, kroonbox en de 4 kistvakken.
+--  * Home (schuift mee met de tabbladen): achtergrond, arena-lint, 3D-arena, trofeeënweg,
+--    Gevecht!-knop, gratis box, kroonbox en de 4 kistvakken.
 --  * Nav (altijd): onderbalk met 3 tabbladen, het actieve tabblad is opgetild.
 -- LobbyUI regelt de rest (kaartenpagina, ranglijst, pop-ups) en geeft de klikken door.
 
-local TweenService = game:GetService("TweenService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
 
 local Progression = require(ReplicatedStorage.Shared.Progression)
 local Hud = require(script.Parent.Hud)
+local LobbyAtlas = require(script.Parent.LobbyAtlas)
 local ProfileClient = require(script.Parent.ProfileClient)
 
 local HomeScreen = {}
 
 local W = 1080
-local TOP_H = 140
-local HOME_TOP_H = 380
-local HOME_BOTTOM_H = 960 -- mockup y 960..1920
-local NAV_H = 244 -- mockup y 1676..1920
-HomeScreen.NavHeight = 220 -- zichtbare hoogte van de onderbalk (zonder het opgetilde tabblad)
-HomeScreen.TopHeight = 130
+local TOP_H = 130
+local HOME_TOP_H = 290 -- mockup y 0..290: arena-lint
+local HERO_Y, HERO_H = 290, 720 -- 3D-arena
+local BOTTOM_Y = 990 -- vanaf hier vast aan de onderkant
+local HOME_BOTTOM_H = 1920 - BOTTOM_Y
+local NAV_Y = 1672
+local NAV_H = 1920 - NAV_Y
+HomeScreen.NavHeight = 216 -- zichtbare hoogte van de onderbalk (zonder het opgetilde tabblad)
+HomeScreen.TopHeight = TOP_H
 
-local CREAM = Hud.Cream
+local LABEL = Color3.fromRGB(255, 246, 216)
 local INK_GOLD = Color3.fromRGB(58, 26, 4)
 local INK_GREEN = Color3.fromRGB(18, 61, 16)
 local INK_ORANGE = Color3.fromRGB(90, 35, 6)
-local GOLD_TEXT = Color3.fromRGB(255, 230, 128)
-local MUTED = Color3.fromRGB(138, 134, 184)
+local OPEN_GREEN = Color3.fromRGB(170, 255, 140)
+local MUTED = Color3.fromRGB(79, 92, 176)
+local MUTED_INK = Color3.fromRGB(10, 14, 54)
+local DIM = Color3.fromRGB(217, 217, 217)
 
 local TABS = { "Kaarten", "Gevecht", "Ranglijst" }
 local NAV_ICONS = { "nav_cards", "nav_battle", "nav_rank" }
 
--- Kist uit het profiel -> plaatje in de atlas.
+-- Kist uit het profiel -> 3D-plaatje in de atlas.
 local CHEST_ART: { [string]: string } = {
 	Snack = "chest_snack",
 	Golden = "chest_golden",
@@ -47,12 +54,7 @@ local CHEST_ART: { [string]: string } = {
 	Crown = "chest_crown",
 	Free = "chest_free",
 }
-local CHEST_SLOT: { [string]: string } = {
-	Snack = "slotBlue",
-	Golden = "slotGold",
-	Giant = "slotOrange",
-	Magic = "slotPurple",
-}
+HomeScreen.ChestArt = CHEST_ART
 
 export type Callbacks = {
 	onTab: (index: number) -> (),
@@ -65,20 +67,18 @@ export type Callbacks = {
 }
 
 type SlotView = {
-	Root: Frame,
 	Face: Frame,
 	Rays: ImageLabel,
 	Plate: ImageLabel,
-	ChestHolder: Frame,
+	ChestBox: Frame,
 	Chest: ImageLabel,
 	Ribbon: ImageLabel,
 	OpenText: Hud.Text,
 	Timer: Hud.Text,
-	CostPill: ImageLabel,
+	Pill: ImageLabel,
 	CostGem: ImageLabel,
 	Cost: Hud.Text,
 	Name: Hud.Text,
-	TimePill: ImageLabel,
 	Time: Hud.Text,
 	Empty: Hud.Text,
 	Kind: string,
@@ -89,6 +89,7 @@ local cb: Callbacks
 local topCanvas: Frame
 local homeLayer: Frame
 local homeTop: Frame
+local hero: Frame
 local navCanvas: Frame
 local currentTab = 2
 
@@ -97,17 +98,14 @@ local xpFill: ImageLabel
 local xpText: Hud.Text
 local goldText: Hud.Text
 local gemText: Hud.Text
-local trophyText: Hud.Text
 local arenaNumber: Hud.Text
 local arenaName: Hud.Text
 local roadFill: ImageLabel
 local roadText: Hud.Text
-local roadNext: Hud.Text
 local battleFace: Frame
 local slots: { SlotView } = {}
-local free: { Face: Frame, Chest: ImageLabel, Sub: Hud.Text, Badge: ImageLabel, BadgeText: Hud.Text, Ready: boolean }
+local free: { Chest: ImageLabel, Sub: Hud.Text, Badge: ImageLabel, BadgeText: Hud.Text, Ready: boolean }
 local crown: {
-	Face: Frame,
 	Chest: ImageLabel,
 	Sub: Hud.Text,
 	Bar: Frame,
@@ -132,7 +130,7 @@ local function tween(
 	goal: { [string]: any },
 	style: Enum.EasingStyle?,
 	dir: Enum.EasingDirection?
-)
+): Tween
 	local t = TweenService:Create(
 		object,
 		TweenInfo.new(time, style or Enum.EasingStyle.Quad, dir or Enum.EasingDirection.Out),
@@ -142,7 +140,7 @@ local function tween(
 	return t
 end
 
--- Vlak dat altijd de verhouding w:h houdt en aan de boven- of onderkant van de kolom vastzit.
+-- Vlak dat altijd de verhouding W:h houdt en aan de boven- of onderkant van de kolom vastzit.
 local function canvas(parent: Instance, name: string, h: number, anchorY: number, z: number): Frame
 	local f = Instance.new("Frame")
 	f.Name = name
@@ -173,6 +171,22 @@ local function image(
 	local img = Hud.image(parent, piece, x, y, w, h, detail)
 	img.ZIndex = z or 1
 	return img
+end
+
+local function fit(parent: Instance, piece: string, x: number, y: number, w: number, h: number, z: number?): ImageLabel
+	local img = Hud.imageFit(parent, piece, x, y, w, h)
+	img.ZIndex = z or 2
+	return img
+end
+
+-- Ander 3D-plaatje op een "fit"-plaatje zetten (verhouding mee aanpassen).
+local function setFitPiece(img: ImageLabel, piece: string)
+	Hud.apply(img, piece)
+	local aspect = img:FindFirstChildOfClass("UIAspectRatioConstraint")
+	local p = LobbyAtlas.Pieces[piece]
+	if aspect and p then
+		aspect.AspectRatio = p.Rect[3] / p.Rect[4]
+	end
 end
 
 local function text(
@@ -234,10 +248,12 @@ local function pressable(
 	return face
 end
 
--- Kort "plop": 0 -> 1,15 -> 1 (Back Out).
+-- Kort "plop": klein -> 1,15 -> 1 (Back Out).
 local function pop(object: GuiObject, from: number?)
-	object.Size = UDim2.fromScale(from or 0.3, from or 0.3)
-	tween(object, 0.3, { Size = UDim2.fromScale(1, 1) }, Enum.EasingStyle.Back)
+	local goal = object.Size
+	local k = from or 0.3
+	object.Size = UDim2.new(goal.X.Scale * k, 0, goal.Y.Scale * k, 0)
+	tween(object, 0.35, { Size = goal }, Enum.EasingStyle.Back)
 end
 
 -- 1250 -> "1.250"
@@ -250,8 +266,8 @@ local function thousands(n: number): string
 	return out
 end
 
--- Teller die optelt naar een nieuw getal (Quad Out, 0,6 s).
-local function counter(t: Hud.Text, format: (number) -> string)
+-- Teller die optelt naar een nieuw getal (Quad Out, 0,7 s).
+local function counter(t: Hud.Text, format: (number) -> string): (number) -> ()
 	local value = Instance.new("NumberValue")
 	local first = true
 	value.Changed:Connect(function(v)
@@ -273,14 +289,12 @@ end
 
 local setGold: (number) -> ()
 local setGems: (number) -> ()
-local setTrophies: (number) -> ()
 
 -- Balk vullen: de vulling is een 9-slice die korter wordt. Heel kort = verbergen.
 local function setFill(fill: ImageLabel, x: number, y: number, fullW: number, h: number, frac: number)
 	local w = math.max(0, math.min(1, frac)) * fullW
 	fill.Visible = w >= h * 0.7
-	local parent = fill.Parent :: Instance
-	Hud.place(fill, parent, x, y, math.max(w, 1), h)
+	Hud.place(fill, fill.Parent :: Instance, x, y, math.max(w, 1), h)
 end
 
 ---------------------------------------------------------------------------
@@ -289,16 +303,28 @@ end
 
 local function buildTop(column: Frame)
 	topCanvas = canvas(column, "HomeTopBar", TOP_H, 0, 3)
-	image(topCanvas, "shieldBig", 20, 14, 100, 118)
-	levelText = text(topCanvas, "1", 70, 40, 52, { Align = 0.5, Ink = Hud.Inks.Blue })
-	text(topCanvas, Players.LocalPlayer.DisplayName, 136, 16, 40)
-	image(topCanvas, "barTrack", 136, 70, 230, 34, 0.95)
-	xpFill = image(topCanvas, "barGreen", 139, 73, 224, 28, 1, 2)
-	xpText = text(topCanvas, "0/0", 251, 74, 22, { Align = 0.5 })
+	local shade = Instance.new("Frame")
+	shade.Name = "Shade"
+	shade.BorderSizePixel = 0
+	shade.BackgroundColor3 = Color3.fromRGB(11, 18, 80)
+	shade.Size = UDim2.fromScale(1, 1)
+	shade.ZIndex = 0
+	local fade = Instance.new("UIGradient")
+	fade.Rotation = 90
+	fade.Transparency = NumberSequence.new(0.2, 1)
+	fade.Parent = shade
+	shade.Parent = topCanvas
 
-	local function currency(x: number, pillW: number, icon: string, iw: number, ih: number, iconX: number): Hud.Text
+	fit(topCanvas, "shieldBig", 16, 10, 104, 120)
+	levelText = text(topCanvas, "1", 68, 40, 54, { Align = 0.5, Ink = Hud.Inks.Blue })
+	text(topCanvas, Players.LocalPlayer.DisplayName, 136, 14, 40)
+	image(topCanvas, "barTrack", 136, 68, 230, 34, 0.95)
+	xpFill = image(topCanvas, "barGreen", 139, 71, 224, 28, 1, 2)
+	xpText = text(topCanvas, "0/0", 251, 72, 22, { Align = 0.5 })
+
+	local function currency(x: number, pillW: number, icon: string, box: { number }): Hud.Text
 		image(topCanvas, "pill", x, 30, pillW, 64)
-		image(topCanvas, icon, iconX, 20 + (84 - ih) / 2, iw, ih, nil, 3)
+		fit(topCanvas, icon, box[1], box[2], box[3], box[4], 3)
 		local t = text(topCanvas, "0", x + pillW - 26, 42, 40, { Align = 1 })
 		local plus = pressable(topCanvas, "Plus", x + pillW - 20, 34, 56, 58, function()
 			cb.onShop()
@@ -306,62 +332,82 @@ local function buildTop(column: Frame)
 		image(plus, "plus", 0, 0, 56, 58)
 		return t
 	end
-	goldText = currency(578, 200, "coin", 80, 80, 540)
-	gemText = currency(842, 170, "gem", 76, 84, 806)
+	goldText = currency(578, 200, "coin", { 536, 18, 86, 86 })
+	gemText = currency(862, 170, "gem", { 822, 18, 84, 86 })
 	setGold = counter(goldText, thousands)
 	setGems = counter(gemText, thousands)
 end
 
 local function buildChestSlot(parent: Frame, index: number, x: number, y: number): SlotView
-	local face = pressable(parent, "ChestSlot" .. index, x, y, 232, 268, function()
+	local face = pressable(parent, "ChestSlot" .. index, x, y, 240, 290, function()
 		cb.onSlot(index)
 	end)
-	local rays = image(face, "rays", -60, -50, 352, 368, nil, 0)
-	rays.ImageColor3 = Color3.fromRGB(255, 216, 74)
-	local plate = image(face, "slot", 0, 0, 232, 268, 1, 1)
-	local holder = Hud.frame(face, "ChestHolder", 31, 22, 170, 150)
-	holder.ZIndex = 2
-	local chest = Instance.new("ImageLabel")
-	chest.Name = "Chest"
-	chest.BackgroundTransparency = 1
-	chest.AnchorPoint = Vector2.new(0.5, 0.5)
-	chest.Position = UDim2.fromScale(0.5, 0.5)
-	chest.Size = UDim2.fromScale(1, 1)
-	chest.ZIndex = 2
-	Hud.setDesign(chest, 170, 150)
-	chest.Parent = holder
-	Hud.apply(chest, "chest_snack")
+	local rays = image(face, "rays", -70, -60, 380, 410, nil, 0)
+	rays.ImageColor3 = Color3.fromRGB(255, 242, 160)
+	rays.ImageTransparency = 0.2
+	local plate = image(face, "slotEmpty", 0, 0, 240, 290, 1, 1)
+	local chestBox = Hud.frame(face, "ChestBox", 26, 58, 188, 160)
+	chestBox.ZIndex = 2
+	local chest = fit(chestBox, "chest_snack", 0, 0, 188, 160, 2)
 
-	local ribbon = image(face, "ribbonGreen", 16, 196, 200, 60, 0.57, 3)
-	local openText = text(face, "Open!", 116, 200, 34, { Align = 0.5, Ink = INK_GREEN }, 6)
-	local timer = text(face, "", 116, 166, 38, { Align = 0.5 }, 6)
-	local costPill = image(face, "pill", 46, 212, 140, 44, 0.7, 3)
-	local costGem = image(face, "gem", 40, 206, 48, 54, nil, 4)
-	local cost = text(face, "", 140, 218, 30, { Align = 0.5 }, 6)
-	local name = text(face, "", 116, 172, 22, { Align = 0.5, Color = CREAM }, 6)
-	local timePill = image(face, "pill", 56, 202, 120, 46, 0.72, 3)
-	local time = text(face, "", 116, 208, 32, { Align = 0.5 }, 6)
-	local empty = text(face, "Leeg", 116, 116, 32, { Align = 0.5, Color = MUTED }, 6)
+	local ribbon = image(face, "ribbonGreen", 20, 206, 200, 67, 0.56, 3)
+	local openText = text(face, "Open!", 120, 210, 34, { Align = 0.5, Ink = INK_GREEN }, 6)
+	local timer = text(face, "", 120, 18, 36, { Align = 0.5 }, 6)
+	local name = text(face, "", 120, 18, 26, { Align = 0.5, Color = LABEL }, 6)
+	local pill = image(face, "pill", 50, 222, 140, 48, 0.75, 3)
+	local costGem = fit(face, "gem", 40, 214, 56, 60, 4)
+	local cost = text(face, "", 146, 230, 30, { Align = 0.5 }, 6)
+	local time = text(face, "", 120, 230, 32, { Align = 0.5 }, 6)
+	local empty = text(face, "Kistvak", 120, 124, 28, { Align = 0.5, Color = MUTED, Ink = MUTED_INK }, 6)
 	return {
-		Root = face.Parent :: Frame,
 		Face = face,
 		Rays = rays,
 		Plate = plate,
-		ChestHolder = holder,
+		ChestBox = chestBox,
 		Chest = chest,
 		Ribbon = ribbon,
 		OpenText = openText,
 		Timer = timer,
-		CostPill = costPill,
+		Pill = pill,
 		CostGem = costGem,
 		Cost = cost,
 		Name = name,
-		TimePill = timePill,
 		Time = time,
 		Empty = empty,
 		Kind = "?",
 		State = "?",
 	}
+end
+
+local function buildBackground()
+	local bg = Instance.new("Frame")
+	bg.Name = "Background"
+	bg.BorderSizePixel = 0
+	bg.BackgroundColor3 = Color3.new(1, 1, 1)
+	bg.Size = UDim2.fromScale(1, 1)
+	bg.ZIndex = 0
+	local g = Instance.new("UIGradient")
+	g.Rotation = 90
+	g.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, Color3.fromRGB(20, 48, 126)),
+		ColorSequenceKeypoint.new(0.4, Color3.fromRGB(44, 98, 214)),
+		ColorSequenceKeypoint.new(0.75, Color3.fromRGB(31, 63, 166)),
+		ColorSequenceKeypoint.new(1, Color3.fromRGB(16, 26, 90)),
+	})
+	g.Parent = bg
+	bg.Parent = homeLayer
+	-- Lichtgloed achter de arena.
+	local glow = Instance.new("ImageLabel")
+	glow.Name = "Glow"
+	glow.BackgroundTransparency = 1
+	glow.AnchorPoint = Vector2.new(0.5, 0.5)
+	glow.Position = UDim2.fromScale(0.5, 0.34)
+	glow.Size = UDim2.fromScale(1.24, 0.6)
+	glow.ImageColor3 = Color3.fromRGB(168, 220, 255)
+	glow.ImageTransparency = 0.45
+	glow.ZIndex = 0
+	glow.Parent = homeLayer
+	Hud.apply(glow, "glow")
 end
 
 local function buildHome(column: Frame)
@@ -371,82 +417,85 @@ local function buildHome(column: Frame)
 	homeLayer.Size = UDim2.fromScale(1, 1)
 	homeLayer.ZIndex = 2
 	homeLayer.Parent = column
+	buildBackground()
 
-	-- Donkere banden boven en onder, zodat het midden (de 3D-arena) het podium is.
-	local function band(name: string, y: number, h: number, from: number, to: number)
-		local f = Instance.new("Frame")
-		f.Name = name
-		f.BorderSizePixel = 0
-		f.BackgroundColor3 = Color3.fromRGB(20, 18, 56)
-		f.Position = UDim2.fromScale(0, y)
-		f.Size = UDim2.fromScale(1, h)
-		f.ZIndex = 0
-		local g = Instance.new("UIGradient")
-		g.Rotation = 90
-		g.Transparency = NumberSequence.new(from, to)
-		g.Parent = f
-		f.Parent = homeLayer
-	end
-	band("TopShade", 0, 0.2, 0.07, 1)
-	band("BottomShade", 0.61, 0.39, 1, 0.2)
-
-	-- Bovenin: trofeeën en arena-lint.
+	-- Bovenin: arena-lint.
 	homeTop = canvas(homeLayer, "HomeTop", HOME_TOP_H, 0, 1)
-	local trophies = pressable(homeTop, "Trophies", 12, 136, 248, 88, cb.onArena)
-	image(trophies, "pill", 8, 14, 236, 66)
-	image(trophies, "trophy", 0, 2, 80, 84, nil, 2)
-	trophyText = text(trophies, "0", 88, 28, 40, { Color = GOLD_TEXT })
-	setTrophies = counter(trophyText, tostring)
-
-	local ribbon = pressable(homeTop, "Arena", 200, 250, 680, 120, cb.onArena)
-	image(ribbon, "ribbonRare", 0, 0, 680, 120, 1.13)
+	local ribbon = pressable(homeTop, "Arena", 170, 150, 740, 149, cb.onArena)
+	image(ribbon, "ribbonRare", 0, 0, 740, 149, 1.24)
 	arenaNumber =
-		text(ribbon, "Arena 1", 340, 12, 26, { Align = 0.5, Color = Color3.fromRGB(255, 240, 208), Ink = INK_ORANGE })
-	arenaName = text(ribbon, "", 340, 44, 52, { Align = 0.5 })
+		text(ribbon, "Arena 1", 370, 13, 26, { Align = 0.5, Color = Color3.fromRGB(255, 240, 208), Ink = INK_ORANGE })
+	arenaName = text(ribbon, "", 370, 46, 56, { Align = 0.5 })
 
-	-- Onderin (mockup-y min 960).
+	-- Midden: de 3D-arena (eigen plaatje), met een zachte schaduw eronder. Plek wordt in fit() gezet.
+	hero = Instance.new("Frame")
+	hero.Name = "Hero"
+	hero.BackgroundTransparency = 1
+	hero.AnchorPoint = Vector2.new(0.5, 0.5)
+	hero.ZIndex = 1
+	Hud.setDesign(hero, 780, HERO_H)
+	hero.Parent = homeLayer
+	local shadow = image(hero, "glow", 20, 610, 740, 120, nil, 1)
+	shadow.ImageColor3 = Color3.new(0, 0, 0)
+	shadow.ImageTransparency = 0.6
+	local arenaImage = Instance.new("ImageLabel")
+	arenaImage.Name = "Arena"
+	arenaImage.BackgroundTransparency = 1
+	arenaImage.Image = Hud.HomeArena
+	arenaImage.AnchorPoint = Vector2.new(0.5, 0.5)
+	arenaImage.Position = UDim2.fromScale(0.5, 0.5)
+	arenaImage.Size = UDim2.fromScale(1, 1)
+	arenaImage.ZIndex = 2
+	local aspect = Instance.new("UIAspectRatioConstraint")
+	aspect.AspectRatio = LobbyAtlas.ArenaSize.X / LobbyAtlas.ArenaSize.Y
+	aspect.Parent = arenaImage
+	arenaImage.Parent = hero
+	local heroHit = Instance.new("TextButton")
+	heroHit.Name = "Hit"
+	heroHit.Text = ""
+	heroHit.BackgroundTransparency = 1
+	heroHit.Size = UDim2.fromScale(1, 1)
+	heroHit.ZIndex = 10
+	heroHit.Parent = hero
+	heroHit.Activated:Connect(cb.onArena)
+
+	-- Onderin (mockup-y min 990).
 	local bottom = canvas(homeLayer, "HomeBottom", HOME_BOTTOM_H, 1, 1)
-	local road = pressable(bottom, "TrophyRoad", 112, 0, 816, 100, cb.onArena)
-	image(road, "barTrack", 48, 20, 760, 48, 1.33)
-	roadFill = image(road, "barGold", 52, 24, 752, 40, 1.4, 2)
-	image(road, "trophy", 8, 2, 80, 84, nil, 3)
-	roadText = text(road, "", 428, 30, 30, { Align = 0.5 })
-	roadNext = text(road, "", 428, 76, 24, { Align = 0.5, Color = CREAM })
+	local function by(y: number): number
+		return y - BOTTOM_Y
+	end
+	local road = pressable(bottom, "TrophyRoad", 110, by(990), 810, 100, cb.onArena)
+	image(road, "barTrack", 60, 22, 740, 54, 1.5)
+	roadFill = image(road, "barGold", 64, 26, 732, 46, 1.64, 2)
+	fit(road, "trophy", 8, 0, 92, 96, 3)
+	roadText = text(road, "", 430, 33, 32, { Align = 0.5 })
 
-	battleFace = pressable(bottom, "BattleButton", 270, 160, 540, 190, cb.onBattle)
-	image(battleFace, "buttonBigGold", 0, 0, 540, 190, 1.55)
-	text(battleFace, "Gevecht!", 270, 46, 80, { Align = 0.5, Ink = INK_GOLD })
+	battleFace = pressable(bottom, "BattleButton", 276, by(1100), 528, 196, cb.onBattle)
+	image(battleFace, "buttonBigGold", 0, 0, 528, 196, 1.5)
+	text(battleFace, "Gevecht!", 264, 48, 84, { Align = 0.5, Ink = INK_GOLD })
 
-	local function sideBox(x: number, kind: string, title: string, onClick: () -> ())
-		local face = pressable(bottom, kind .. "Box", x, 166, 232, 176, onClick)
-		image(face, "slot", 0, 0, 232, 176, 1)
-		local chest = image(face, "chest_" .. kind, 50, -4, 132, 118, nil, 2)
-		text(face, title, 116, 100, 26, { Align = 0.5, Color = CREAM })
+	local function sideBox(x: number, kind: string, title: string, onClick: () -> ()): (Frame, ImageLabel)
+		local face = pressable(bottom, kind .. "Box", x, by(1110), 236, 186, onClick)
+		image(face, "panelBlue", 0, 0, 236, 186, 1)
+		local chest = fit(face, "chest_" .. kind, 48, -20, 140, 120, 2)
+		text(face, title, 118, 96, 26, { Align = 0.5, Color = LABEL })
 		return face, chest
 	end
-	local freeFace, freeChest = sideBox(22, "free", "Gratis box", cb.onFree)
-	local freeSub = text(freeFace, "", 116, 132, 30, { Align = 0.5 })
-	local freeBadge = image(freeFace, "badge", 196, -14, 52, 52, nil, 7)
-	local freeBadgeText = text(freeFace, "1", 222, -8, 30, { Align = 0.5 }, 8)
-	free = {
-		Face = freeFace,
-		Chest = freeChest,
-		Sub = freeSub,
-		Badge = freeBadge,
-		BadgeText = freeBadgeText,
-		Ready = false,
-	}
+	local freeFace, freeChest = sideBox(20, "free", "Gratis box", cb.onFree)
+	local freeSub = text(freeFace, "", 118, 128, 30, { Align = 0.5 })
+	local freeBadge = image(freeFace, "badge", 194, -16, 52, 52, nil, 7)
+	local freeBadgeText = text(freeFace, "1", 220, -10, 30, { Align = 0.5 }, 8)
+	free = { Chest = freeChest, Sub = freeSub, Badge = freeBadge, BadgeText = freeBadgeText, Ready = false }
 
-	local crownFace, crownChest = sideBox(826, "crown", "Kroonbox", cb.onCrown)
-	local barFrame = Hud.frame(crownFace, "Bar", 30, 138, 172, 26)
+	local crownFace, crownChest = sideBox(824, "crown", "Kroonbox", cb.onCrown)
+	local barFrame = Hud.frame(crownFace, "Bar", 30, 134, 176, 28)
 	barFrame.ZIndex = 3
-	image(barFrame, "barTrack", 0, 0, 172, 26, 0.72)
-	local crownFill = image(barFrame, "barPink", 3, 3, 166, 20, 0.7, 2)
-	local crownBarText = text(crownFace, "", 116, 136, 22, { Align = 0.5 }, 6)
-	local crownSub = text(crownFace, "", 116, 132, 30, { Align = 0.5 })
-	local crownBadge = image(crownFace, "badge", 196, -14, 52, 52, nil, 7)
+	image(barFrame, "barTrack", 0, 0, 176, 28, 0.78)
+	local crownFill = image(barFrame, "barGold", 3, 3, 170, 22, 0.79, 2)
+	local crownBarText = text(crownFace, "", 118, 133, 22, { Align = 0.5 }, 6)
+	local crownSub = text(crownFace, "", 118, 128, 30, { Align = 0.5 })
+	local crownBadge = image(crownFace, "badge", 194, -16, 52, 52, nil, 7)
 	crown = {
-		Face = crownFace,
 		Chest = crownChest,
 		Sub = crownSub,
 		Bar = barFrame,
@@ -456,10 +505,17 @@ local function buildHome(column: Frame)
 		Ready = false,
 	}
 
-	image(bottom, "well", 20, 396, 1040, 300, 1)
-	for i, sx in { 34, 294, 554, 814 } do
+	-- Donkere bak achter de kistvakken.
+	local tray = Hud.frame(bottom, "Tray", 10, by(1340), 1060, 334)
+	tray.BackgroundTransparency = 0.45
+	tray.BackgroundColor3 = Color3.fromRGB(10, 17, 80)
+	tray.ZIndex = 0
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0.084, 0)
+	corner.Parent = tray
+	for i, sx in { 24, 288, 552, 816 } do
 		if i <= Progression.ChestSlots then
-			slots[i] = buildChestSlot(bottom, i, sx, 412)
+			slots[i] = buildChestSlot(bottom, i, sx, by(1360))
 		end
 	end
 end
@@ -470,11 +526,16 @@ end
 
 local function buildNav(column: Frame)
 	navCanvas = canvas(column, "HomeNav", NAV_H, 1, 3)
-	image(navCanvas, "navBar", 0, 24, 1080, 220, 1)
-	navActive = image(navCanvas, "navActive", navX(2) - 190, 0, 380, 244, 1.2, 2)
+	image(navCanvas, "navBar", 0, 1704 - NAV_Y, 1080, 216, 1)
+	for _, x in { 358, 718 } do
+		local line = Hud.frame(navCanvas, "Separator", x, 52, 4, 180)
+		line.BackgroundTransparency = 0.4
+		line.BackgroundColor3 = Color3.fromRGB(11, 15, 58)
+		line.ZIndex = 1
+	end
+	navActive = image(navCanvas, "navActive", navX(2) - 180, 0, 360, 248, 1.2, 2)
 	for i = 1, #TABS do
-		local icon = image(navCanvas, NAV_ICONS[i], navX(i) - 75, 60, 150, 150, nil, 3)
-		navIcons[i] = icon
+		navIcons[i] = fit(navCanvas, NAV_ICONS[i], navX(i) - 75, 80, 150, 124, 3)
 		local hit = Instance.new("TextButton")
 		hit.Name = "Tab" .. i
 		hit.Text = ""
@@ -485,9 +546,9 @@ local function buildNav(column: Frame)
 			cb.onTab(i)
 		end)
 	end
-	navLabel = text(navCanvas, "Gevecht", navX(2), 162, 36, { Align = 0.5 }, 6)
-	deckBadge = image(navCanvas, "badge", navX(1) + 42, 48, 50, 50, nil, 7)
-	deckBadgeText = text(navCanvas, "", navX(1) + 67, 54, 30, { Align = 0.5 }, 8)
+	navLabel = text(navCanvas, "Gevecht", navX(2), 168, 38, { Align = 0.5 }, 6)
+	deckBadge = image(navCanvas, "badge", navX(1) + 42, 58, 50, 50, nil, 7)
+	deckBadgeText = text(navCanvas, "", navX(1) + 67, 64, 30, { Align = 0.5 }, 8)
 end
 
 function HomeScreen.build(column: Frame, callbacks: Callbacks)
@@ -510,24 +571,23 @@ function HomeScreen.selectTab(index: number, instant: boolean?)
 	else
 		tween(homeLayer, 0.28, { Position = goal }, Enum.EasingStyle.Quint)
 	end
-	local function placeIcon(i: number, active: boolean)
+	for i = 1, #TABS do
 		local icon = navIcons[i]
-		local size = if active then 150 else 130
-		local y = if active then 14 else 66
-		local pw, ph = W, NAV_H
-		local goalPos = UDim2.fromScale((navX(i) - size / 2) / pw, y / ph)
-		local goalSize = UDim2.fromScale(size / pw, size / ph)
-		icon.ImageColor3 = if active then Color3.new(1, 1, 1) else Color3.fromRGB(190, 190, 205)
+		local active = i == index
+		-- Actief: groter en hoger (170x150 vanaf y 18), anders 150x124 vanaf y 80.
+		local w = if active then 170 else 150
+		local h = if active then 150 else 124
+		local y = if active then 18 else 80
+		local goalPos = UDim2.fromScale(navX(i) / W, (y + h / 2) / NAV_H)
+		local goalSize = UDim2.fromScale(w / W, h / NAV_H)
+		icon.ImageColor3 = if active then Color3.new(1, 1, 1) else DIM
 		if instant then
 			icon.Position, icon.Size = goalPos, goalSize
 		else
 			tween(icon, 0.25, { Position = goalPos, Size = goalSize }, Enum.EasingStyle.Back)
 		end
 	end
-	for i = 1, #TABS do
-		placeIcon(i, i == index)
-	end
-	local activePos = UDim2.fromScale((navX(index) - 190) / W, 0)
+	local activePos = UDim2.fromScale((navX(index) - 180) / W, 0)
 	if instant then
 		navActive.Position = activePos
 	else
@@ -535,13 +595,22 @@ function HomeScreen.selectTab(index: number, instant: boolean?)
 	end
 	-- Hud.text plaatst zichzelf bij het maken; opnieuw maken is simpeler dan verschuiven.
 	navLabel.Frame:Destroy()
-	navLabel = text(navCanvas, TABS[index], navX(index), 162, 36, { Align = 0.5 }, 6)
+	navLabel = text(navCanvas, TABS[index], navX(index), 168, 38, { Align = 0.5 }, 6)
 end
 
--- `inset` = schermpixels die de Roblox-knoppen bovenin innemen (telefoon), anders 0.
-function HomeScreen.setInset(inset: number)
+-- Kolommaat in schermpixels en de ruimte die de Roblox-knoppen bovenin innemen (telefoon), anders 0.
+-- De arena komt midden tussen het lint en de trofeeënweg, en krimpt als daar te weinig plek is.
+function HomeScreen.fit(width: number, height: number, inset: number)
 	topCanvas.Position = UDim2.new(0, 0, 0, inset)
 	homeTop.Position = UDim2.new(0, 0, 0, inset)
+	local s = width / W
+	local top = inset + HERO_Y * s
+	local bottom = height - (1920 - BOTTOM_Y) * s
+	local room = math.max(0, bottom - top)
+	local h = math.min(HERO_H * s, room)
+	local k = h / math.max(1e-3, HERO_H * s)
+	hero.Position = UDim2.new(0.5, 0, 0, (top + bottom) / 2)
+	hero.Size = UDim2.new(0, 780 * s * k, 0, h)
 end
 
 ---------------------------------------------------------------------------
@@ -563,35 +632,41 @@ local function showSlot(view: SlotView, slot: Progression.ChestSlot?, now: numbe
 	local state = slotState(slot, now)
 	local kind = if slot then slot.Kind else ""
 	if kind ~= view.Kind then
-		local wasEmpty = view.Kind == "" or view.Kind == "?"
+		local wasSet = view.Kind ~= "?"
 		view.Kind = kind
 		if kind ~= "" then
-			Hud.apply(view.Chest, CHEST_ART[kind] or "chest_snack")
-			if not wasEmpty then
+			setFitPiece(view.Chest, CHEST_ART[kind] or "chest_snack")
+			if wasSet then
 				pop(view.Chest)
 			end
 		end
 	end
 	if state ~= view.State then
 		view.State = state
+		local ready = state == "ready"
 		view.Chest.Visible = state ~= "empty"
-		view.Rays.Visible = state == "ready"
-		view.Ribbon.Visible = state == "ready"
-		view.OpenText:setVisible(state == "ready")
+		view.Rays.Visible = ready
+		view.Ribbon.Visible = ready
+		view.OpenText:setVisible(ready)
 		view.Timer:setVisible(state == "opening")
-		view.CostPill.Visible = state == "opening"
 		view.CostGem.Visible = state == "opening"
 		view.Cost:setVisible(state == "opening")
 		view.Name:setVisible(state == "locked")
-		view.TimePill.Visible = state == "locked"
 		view.Time:setVisible(state == "locked")
+		view.Pill.Visible = state == "opening" or state == "locked"
 		view.Empty:setVisible(state == "empty")
-		local plate = if state == "ready"
-			then "slotGold"
-			elseif state == "opening" then "slotOrange"
-			elseif state == "locked" then CHEST_SLOT[kind] or "slotBlue"
-			else "slot"
+		local plate = if ready
+			then "panelGold"
+			elseif state == "opening" then "panelBlue"
+			elseif state == "locked" then "panelSteel"
+			else "slotEmpty"
 		Hud.apply(view.Plate, plate, 1)
+		-- Een klare kist staat groter en hoger in het vak.
+		if ready then
+			Hud.place(view.ChestBox, view.Face, 22, 22, 196, 170)
+		else
+			Hud.place(view.ChestBox, view.Face, 26, 58, 188, 160)
+		end
 		view.Chest.Rotation = 0
 	end
 	if not slot then
@@ -620,7 +695,7 @@ function HomeScreen.updateTimers(data: Progression.ProfileData)
 	free.BadgeText:setVisible(free.Ready)
 	if free.Ready then
 		free.Sub:set("Open!")
-		free.Sub:setColor(Color3.fromRGB(170, 255, 140), INK_GREEN)
+		free.Sub:setColor(OPEN_GREEN, INK_GREEN)
 		free.BadgeText:set(tostring(data.FreeChests))
 	else
 		free.Sub:set(ProfileClient.formatLeft(data.FreeChestAt - now))
@@ -639,9 +714,9 @@ function HomeScreen.updateTimers(data: Progression.ProfileData)
 		crown.Sub:setColor(Hud.TextColor, Hud.Inks.Default)
 	elseif crown.Ready then
 		crown.Sub:set("Open!")
-		crown.Sub:setColor(Color3.fromRGB(170, 255, 140), INK_GREEN)
+		crown.Sub:setColor(OPEN_GREEN, INK_GREEN)
 	else
-		setFill(crown.Fill, 3, 3, 166, 20, data.CrownCount / need)
+		setFill(crown.Fill, 3, 3, 170, 22, data.CrownCount / need)
 		crown.BarText:set(`{data.CrownCount}/{need}`)
 	end
 end
@@ -650,15 +725,14 @@ function HomeScreen.refresh(data: Progression.ProfileData, badgeCount: number)
 	levelText:set(tostring(data.KingLevel))
 	local xpNeeded = Progression.KingXp[data.KingLevel]
 	if xpNeeded then
-		setFill(xpFill, 139, 73, 224, 28, data.Xp / xpNeeded)
+		setFill(xpFill, 139, 71, 224, 28, data.Xp / xpNeeded)
 		xpText:set(`{data.Xp}/{xpNeeded}`)
 	else
-		setFill(xpFill, 139, 73, 224, 28, 1)
+		setFill(xpFill, 139, 71, 224, 28, 1)
 		xpText:set("Max")
 	end
 	setGold(data.Gold)
 	setGems(data.Gems)
-	setTrophies(data.Trophies)
 
 	local arena = Progression.arenaFor(data.Trophies)
 	arenaNumber:set(`Arena {arena.Index}`)
@@ -666,13 +740,11 @@ function HomeScreen.refresh(data: Progression.ProfileData, badgeCount: number)
 	local nextArena = Progression.Arenas[arena.Index + 1]
 	if nextArena then
 		local span = nextArena.Trophies - arena.Trophies
-		setFill(roadFill, 52, 24, 752, 40, (data.Trophies - arena.Trophies) / span)
+		setFill(roadFill, 64, 26, 732, 46, (data.Trophies - arena.Trophies) / span)
 		roadText:set(`{data.Trophies} / {nextArena.Trophies}`)
-		roadNext:set(`Volgende arena: {nextArena.Name}`)
 	else
-		setFill(roadFill, 52, 24, 752, 40, 1)
+		setFill(roadFill, 64, 26, 732, 46, 1)
 		roadText:set(tostring(data.Trophies))
-		roadNext:set("Hoogste arena!")
 	end
 
 	deckBadge.Visible = badgeCount > 0
@@ -695,22 +767,24 @@ end
 
 -- Wiebel: elke 2 s een kort schudden dat uitdooft.
 local function wobble(t: number, phase: number): number
-	local local_t = (t + phase) % 2
-	if local_t > 0.5 then
+	local u = (t + phase) % 2
+	if u > 0.5 then
 		return 0
 	end
-	return math.sin(local_t * 40) * 7 * (1 - local_t / 0.5)
+	return math.sin(u * 40) * 7 * (1 - u / 0.5)
 end
 
 function HomeScreen.step(_dt: number)
-	local t = os.clock()
 	if currentTab ~= 2 then
 		return
 	end
+	local t = os.clock()
 	if not battleFace:GetAttribute("Pressed") then
 		local s = 1 + math.sin(t * 3) * 0.02
 		battleFace.Size = UDim2.fromScale(s, s)
 	end
+	-- De arena wiegt heel zachtjes.
+	hero.Rotation = math.sin(t * 0.8) * 0.6
 	for i, view in slots do
 		if view.State == "ready" then
 			view.Rays.Rotation = (t * 25) % 360

@@ -18,7 +18,6 @@ local CameraController = require(script.Parent.CameraController)
 local LobbyUI = require(script.Parent.LobbyUI)
 local Placement = require(script.Parent.Placement)
 local ProfileClient = require(script.Parent.ProfileClient)
-local ResultRewards = require(script.Parent.ResultRewards)
 local SceneLighting = require(script.Parent.SceneLighting)
 local UIAssets = require(script.Parent.UIAssets)
 
@@ -123,7 +122,7 @@ remotes.BattleEvent.OnClientEvent:Connect(function(event: BattleTypes.BattleEven
 		BattleUI.showResult(event.result or "draw", event.crowns or { 0, 0 })
 		BattleAudio.showResult(event.result or "draw")
 		lastRewards = event.rewards
-		ResultRewards.show(BattleUI.getGui(), event.rewards)
+		BattleUI.showRewards(event.rewards)
 	end
 end)
 

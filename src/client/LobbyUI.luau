@@ -31,7 +31,7 @@ local L = LobbyArt.Colors
 local LobbyUI = {}
 
 local WIDTH = 420 -- ontwerpbreedte; alles schaalt mee met de kolom
-local TAB_HEIGHT = 86 -- onderbalk (HomeScreen.NavHeight) in 420-breed-maten
+local TAB_HEIGHT = 84 -- onderbalk (HomeScreen.NavHeight = 216 mockup-px) in 420-breed-maten
 local TABS = { "Kaarten", "Gevecht", "Ranglijst" }
 
 local gui: ScreenGui
@@ -580,7 +580,7 @@ function LobbyUI.init(playerGui: PlayerGui, battleCallback: () -> ())
 		-- Op een telefoon staan de Roblox-knoppen linksboven over de kolom: schuif de bovenbalk eronder.
 		local inset = GuiService:GetGuiInset().Y
 		insetTop = if spare < 60 then inset / s else 0
-		HomeScreen.setInset(if spare < 60 then inset else 0)
+		HomeScreen.fit(width, size.Y, if spare < 60 then inset else 0)
 		for _, page in pages do
 			for _, child in page:GetChildren() do
 				local base = child:GetAttribute("BaseY")

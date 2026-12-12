@@ -14,42 +14,47 @@ const OUT_LUAU = path.join(ROOT, 'src', 'client', 'LobbyAtlas.luau');
 const SHEET = 1024;
 const P = K.PAL;
 
-// [naam, breedte, hoogte, svg, 9-slice-marges (links, boven, rechts, onder) of null]
+const R3D = path.join(__dirname, 'render3d', 'out');
+// 3D-gerenderd icoon (tools/ui_v3/render3d), past binnen max x max met behoud van verhouding.
+function png(name, max) {
+  const file = path.join(R3D, name + '.png');
+  const buf = fs.readFileSync(file);
+  const w0 = buf.readUInt32BE(16), h0 = buf.readUInt32BE(20);
+  const k = Math.min(max / w0, max / h0);
+  const w = Math.round(w0 * k), h = Math.round(h0 * k);
+  const data = 'data:image/png;base64,' + buf.toString('base64');
+  return [name, w, h, `<img src="${data}" style="width:${w}px;height:${h}px;display:block">`, null];
+}
+
+// [naam, breedte, hoogte, svg/html, 9-slice-marges (links, boven, rechts, onder) of null]
+const PAL3 = K.PAL3;
 const pieces = [
-  // kisten
-  ...['snack', 'golden', 'fridge', 'pizza', 'crown', 'free'].map((k) => ['chest_' + k, 180, 160, K.chest(k, 180, 160), null]),
-  ['rays', 300, 300, K.rays(300, 300, '#ffffff'), null],
-  // iconen
-  ['coin', 80, 80, K.coin(80, 80), null],
-  ['gem', 76, 84, K.gem(76, 84), null],
-  ['trophy', 80, 84, K.trophy(80, 84), null],
+  // 3D-iconen
+  ...['chest_golden', 'chest_snack', 'chest_fridge', 'chest_pizza', 'chest_crown', 'chest_free'].map((n) => png(n, 200)),
+  png('crownBigOn', 140), png('crownBigOff', 140),
+  png('coin', 104), png('gem', 92), png('trophy', 112), png('shieldBig', 120),
+  png('nav_cards', 160), png('nav_battle', 170), png('nav_rank', 150),
+  ['rays', 256, 256, K.rays(256, 256, '#ffffff'), null],
+  ['glow', 128, 128, K.svg(128, 128, '<defs><radialGradient id="gl"><stop offset="0" stop-color="#fff" stop-opacity="1"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient></defs><circle cx="64" cy="64" r="64" fill="url(#gl)"/>'), null],
   ['plus', 56, 58, K.plusButton(56, 58), null],
   ['badge', 52, 52, K.badge(52, 52), null],
-  ['shieldBig', 100, 118, K.shield2(100, 118, P.blue, K.INK_BLUE), null],
-  ['crownBigOn', 120, 104, K.crown(120, 104, true), null],
-  ['crownBigOff', 120, 104, K.crown(120, 104, false), null],
-  ['nav_cards', 150, 150, K.navIcon('cards', 150, 150), null],
-  ['nav_battle', 150, 150, K.navIcon('battle', 150, 150), null],
-  ['nav_rank', 150, 150, K.navIcon('rank', 150, 150), null],
   // 9-slices
-  ['pill', 96, 64, K.pill(96, 64), [31, 30, 31, 30]],
-  ['ribbonRare', 300, 106, K.ribbon(300, 100, P.rare), [62, 34, 62, 34]],
-  ['ribbonGold', 300, 106, K.ribbon(300, 100, P.gold), [62, 34, 62, 34]],
-  ['ribbonGreen', 300, 106, K.ribbon(300, 100, P.green), [62, 34, 62, 34]],
-  ['buttonBigGold', 160, 120, K.bigButton(160, 120, P.gold), [44, 40, 44, 44]],
-  ['buttonBigBlue', 160, 120, K.bigButton(160, 120, P.blue), [44, 40, 44, 44]],
-  ['buttonBigGreen', 160, 120, K.bigButton(160, 120, P.green), [44, 40, 44, 44]],
-  ['slot', 96, 96, K.slot(96, 96), [32, 32, 32, 32]],
-  ['slotGold', 96, 96, K.slot(96, 96, '#ffd23a'), [32, 32, 32, 32]],
-  ['slotOrange', 96, 96, K.slot(96, 96, '#ff8a50'), [32, 32, 32, 32]],
-  ['slotBlue', 96, 96, K.slot(96, 96, '#6d9cc8'), [32, 32, 32, 32]],
-  ['slotPurple', 96, 96, K.slot(96, 96, '#b064ff'), [32, 32, 32, 32]],
-  ['navBar', 64, 120, K.navBar(64, 120), [4, 16, 4, 4]],
-  ['navActive', 120, 140, K.navActive(120, 140), [34, 30, 34, 30]],
+  ['pill', 96, 64, K.pill3(96, 64), [31, 30, 31, 30]],
+  ['ribbonRare', 300, 120, K.ribbon3(300, 100, P.rare), [70, 40, 70, 50]],
+  ['ribbonGold', 300, 120, K.ribbon3(300, 100, P.gold), [70, 40, 70, 50]],
+  ['ribbonGreen', 300, 120, K.ribbon3(300, 100, P.green), [70, 40, 70, 50]],
+  ['buttonBigGold', 160, 130, K.bigButton3(160, 130, P.gold), [46, 54, 46, 50]],
+  ['buttonBigBlue', 160, 130, K.bigButton3(160, 130, P.blue), [46, 54, 46, 50]],
+  ['panelBlue', 96, 96, K.panel3(96, 96, PAL3.slot), [34, 36, 34, 34]],
+  ['panelGold', 96, 96, K.panel3(96, 96, PAL3.slotGold), [34, 36, 34, 34]],
+  ['panelSteel', 96, 96, K.panel3(96, 96, PAL3.slotSteel), [34, 36, 34, 34]],
+  ['panelDark', 96, 96, K.panel3(96, 96, PAL3.slotDark, 30), [40, 40, 40, 40]],
+  ['slotEmpty', 96, 96, K.slotEmpty3(96, 96), [32, 32, 32, 32]],
+  ['navBar', 64, 120, K.navBar3(64, 120), [4, 16, 4, 4]],
+  ['navActive', 120, 140, K.navActive3(120, 140), [36, 32, 36, 30]],
   ['barTrack', 48, 36, K.barTrack2(48, 36, K.INK), [14, 14, 14, 14]],
   ['barGreen', 48, 28, K.barFill2(48, 28, '#a8f07a', '#4fc23a', '#2a7a1f'), [10, 12, 10, 12]],
   ['barGold', 48, 28, K.barFill2(48, 28, '#ffe680', '#ffb820', '#b86a08'), [10, 12, 10, 12]],
-  ['barPink', 48, 28, K.barFill2(48, 28, '#ff9bb0', '#ff4a6e', '#9c1838'), [10, 12, 10, 12]],
 ];
 
 function pack(items) {
@@ -92,7 +97,13 @@ function pack(items) {
   for (const it of items) {
     lua += `\t${it.name} = { Rect = { ${it.x}, ${it.y}, ${it.w}, ${it.h} }${it.slice ? `, Slice = { ${it.slice.join(', ')} }` : ''} },\n`;
   }
-  lua += `} :: { [string]: Piece }\n\nreturn LobbyAtlas\n`;
+  lua += `} :: { [string]: Piece }\n\n`;
+  // De 3D-arena (blikvanger op het homescherm) is een eigen plaatje: assets/ui/ui_home_arena.png.
+  const arenaSrc = path.join(R3D, 'arena_hero.png');
+  const arenaOut = path.join(ROOT, 'assets', 'ui', 'ui_home_arena.png');
+  fs.copyFileSync(arenaSrc, arenaOut);
+  const ab = fs.readFileSync(arenaOut);
+  lua += `-- Maat van assets/ui/ui_home_arena.png (de 3D-arena op het homescherm).\nLobbyAtlas.ArenaSize = Vector2.new(${ab.readUInt32BE(16)}, ${ab.readUInt32BE(20)})\n\nreturn LobbyAtlas\n`;
   fs.writeFileSync(OUT_LUAU, lua);
   console.log('ok', OUT_PNG, SHEET + 'x' + used, items.length, 'onderdelen');
 })();

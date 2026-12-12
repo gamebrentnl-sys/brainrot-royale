@@ -16,6 +16,8 @@ local Hud = {}
 Hud.Atlas = "rbxassetid://102740545374262"
 -- Asset-ID van ui_atlas4.png (homescherm en eindscherm: kisten, munten, knoppen, linten). Image-ID.
 Hud.LobbyAtlas = ""
+-- Asset-ID van ui_home_arena.png (de 3D-arena midden op het homescherm). Image-ID.
+Hud.HomeArena = ""
 
 Hud.DesignWidth = 1080
 
@@ -96,7 +98,13 @@ end
 -- Laadt het plaatje vooraf en zet een duidelijke melding in de Output als dat niet lukt
 -- (meestal: een Decal-ID ingevuld in plaats van het Image-ID).
 function Hud.preload()
-	for _, entry in { { Hud.Atlas, "ui_atlas3.png", "Atlas" }, { Hud.LobbyAtlas, "ui_atlas4.png", "LobbyAtlas" } } do
+	for _, entry in
+		{
+			{ Hud.Atlas, "ui_atlas3.png", "Atlas" },
+			{ Hud.LobbyAtlas, "ui_atlas4.png", "LobbyAtlas" },
+			{ Hud.HomeArena, "ui_home_arena.png", "HomeArena" },
+		}
+	do
 		local id, file, field = entry[1], entry[2], entry[3]
 		if id == "" then
 			warn(`[Hud] Hud.{field} is leeg: upload assets/ui/{file} en zet het Image-ID in src/client/Hud.luau.`)
@@ -160,6 +168,24 @@ function Hud.image(
 	image.BorderSizePixel = 0
 	Hud.place(image, parent, x, y, w, h)
 	Hud.apply(image, piece, detail)
+	return image
+end
+
+-- Plaatje dat in het vak (x, y, w, h) past met behoud van verhouding, in het midden ervan
+-- (zoals "object-fit: contain" in de mockup). Voor de 3D-iconen.
+function Hud.imageFit(parent: Instance, piece: string, x: number, y: number, w: number, h: number): ImageLabel
+	local image = Hud.image(parent, piece, x, y, w, h)
+	local p = HudAtlas.Pieces[piece] or LobbyAtlas.Pieces[piece]
+	image.AnchorPoint = Vector2.new(0.5, 0.5)
+	image.Position = UDim2.new(
+		image.Position.X.Scale + image.Size.X.Scale / 2,
+		0,
+		image.Position.Y.Scale + image.Size.Y.Scale / 2,
+		0
+	)
+	local aspect = Instance.new("UIAspectRatioConstraint")
+	aspect.AspectRatio = p.Rect[3] / p.Rect[4]
+	aspect.Parent = image
 	return image
 end
 
