@@ -75,8 +75,8 @@ local Sounds: { [string]: SoundDef } = {
 	Draw = { Id = "rbxassetid://110126007436342", Group = "Music", Volume = 0.8, Voices = 1 },
 
 	-- Noten in C (de code stemt ze naar andere toonhoogtes, voor toonladders en beloningen)
-	NoteMarimba = { Id = "rbxassetid://140048543216812", Group = "SFX", Volume = 0.5, Voices = 6, Gap = 0.02 },
-	NoteBell = { Id = "rbxassetid://100893802874982", Group = "SFX", Volume = 0.4, Voices = 6, Gap = 0.02 },
+	NoteMarimba = { Id = "rbxassetid://140048543216812", Group = "SFX", Volume = 0.28, Voices = 6, Gap = 0.02 },
+	NoteBell = { Id = "rbxassetid://100893802874982", Group = "SFX", Volume = 0.22, Voices = 6, Gap = 0.02 },
 
 	-- Personages (set v3, tools/audio/creatures.py), geüpload door de eigenaar op 12-12-2026.
 	-- Stemmen: korte lettergrepen die BattleAudio per kaart tot een eigen "zinnetje" rijgt.
