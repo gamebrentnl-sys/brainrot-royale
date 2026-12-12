@@ -21,7 +21,7 @@ Hud.LobbyAtlas = "rbxassetid://109950093105998"
 -- Asset-ID van ui_home_arena.png (de 3D-arena midden op het homescherm). Image-ID.
 Hud.HomeArena = "rbxassetid://108165797289345"
 -- Asset-ID van ui_atlas_rewards.png (dagelijkse beloning en speeltijd-cadeaus). Image-ID.
-Hud.RewardAtlas = ""
+Hud.RewardAtlas = "rbxassetid://79462775822580"
 -- Asset-ID van ui_atlas5.png (instellingen en profiel: tandwiel, schuifjes, schakelaars, pop-up). Image-ID.
 Hud.MenuAtlas = "rbxassetid://127466555309922"
 
