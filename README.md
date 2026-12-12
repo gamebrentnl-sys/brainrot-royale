@@ -1,6 +1,7 @@
-# Brainrot Royale
+# Aura Royale (werktitel)
 
-Een real-time 1v1 torengevecht op Roblox met eigen brainrot-karakters. De resource heet **Aura**.
+Een real-time 1v1 torengevecht op Roblox met eigen anime-helden. De resource heet **Aura**.
+(De repo en de place heten nog `brainrot-royale` / Brainrot Royale; dat is alleen een technische naam.)
 
 Deze repo bevat de **code** van de game. Modellen, de map en de UI-art bouw je in Roblox Studio en sla je op in de Roblox-cloud. **Rojo** is de brug: het zet de code uit deze map live in Studio.
 
@@ -183,17 +184,17 @@ Links naast de arena op het homescherm staan twee knoppen:
 
 **Eenmalig:** upload `assets/ui/ui_atlas_rewards.png` (Asset Manager > Bulk Import), kopieer het **Image-ID** en zet het in `src/client/Hud.luau` bij `Hud.RewardAtlas = "rbxassetid://..."`, of stuur het ID naar Claude. Zonder dat ID werken de knoppen wel, maar zie je de kalender, het cadeau en de knoppen in de pop-ups niet.
 
-### Seizoenspas (battle pass)
+### Aura Pass (seizoenspas / battle pass)
 
-Rechts naast de arena staat de knop **Seizoen** (met een rood bolletje als er beloningen klaarliggen).
+Rechts naast de arena staat de knop **Aura Pass** (met een rood bolletje als er beloningen klaarliggen). Ook het tabblad Aura Pass in de winkel opent dit scherm: een pad dat je opzij scrolt, met de gratis rij boven, de premium rij onder en je huidige tier in het midden oplichtend. Tik op een gouden tegel om hem te pakken.
 
 - Een seizoen duurt **30 dagen** en heeft een thema (Sakura Season, Neon Night, Moonlit Shrine, Summer Festival, Frost Temple, Thunder Dojo, daarna weer van voren). Seizoen 1 begon op 1 december 2026. Het volgende seizoen start vanzelf.
-- **30 tiers**, elke tier kost 200 XP. XP krijg je door te spelen: winst +40, gelijk +20, verlies +15, +5 per kroon, +40 voor je eerste gevecht van de dag, en elke dag **3 uitdagingen** (bijv. "Win 2 gevechten", "Speel 20 minuten") voor 40 tot 80 XP. Bij normaal spelen is dat ongeveer 1 tier per dag. Op het eindscherm zie je hoeveel pas-XP je kreeg.
-- **Gratis track** (boven): goud, gems, kaarten en kisten. **Premium track** (onder): kost **500 gems** en geeft alleen vaste beloningen: extra goud en gems, vaste kaarten van het seizoen, 2 skins, 4 emotes en op tier 30 een gegarandeerde legendarische kaart.
-- Met **+1 tier** koop je een tier voor 60 gems. Die knop is verborgen in landen waar betaalde willekeurige items verboden zijn (zoals Nederland en België), omdat de gratis track kisten bevat. Roblox vertelt de server dat via PolicyService.
+- **30 tiers**, elke tier kost 200 XP. XP krijg je door te spelen: winst +40, gelijk +20, verlies +15, +5 per kroon, +40 voor je eerste gevecht van de dag, +30 per dagelijkse missie en +100 per wekelijkse missie. VIP krijgt 25% meer XP uit gevechten. Bij normaal spelen is dat ongeveer 1 tier per dag. Op het eindscherm zie je hoeveel XP je kreeg.
+- **Gratis rij**: goud, gems, kaarten en kisten. **Premium rij**: koop je voor **500 gems** of met Robux (`PassProduct`), en geeft alleen vaste beloningen: extra goud en gems, vaste kaarten van het seizoen, 2 skins, 4 emotes en op tier 30 een gegarandeerde legendarische kaart. Niets in de premium rij is willekeurig.
+- Met **+1 tier** koop je een tier voor 60 gems. Die knop is verborgen in landen waar betaalde willekeurige items verboden zijn (zoals Nederland en België), omdat de gratis rij kisten bevat. Roblox vertelt de server dat via PolicyService.
 - Aan het einde van het seizoen **vervalt** alles wat je niet gepakt hebt, ook premium. Skins en emotes die je wel pakte houd je voor altijd.
 - In Studio duurt een seizoen 12 uur en een dag 24 minuten (alles 60x sneller, net als de kisten).
-- Aanpassen: alle getallen, thema's, beloningen en uitdagingen staan in `src/shared/Season.luau`. Skins en emotes worden al bewaard in je profiel, maar zijn nog niet te zien in het gevecht.
+- Aanpassen: alle getallen, thema's en beloningen staan in `src/shared/Season.luau`. Skins en emotes worden al bewaard in je profiel, maar zijn nog niet te zien in het gevecht.
 
 ### Nieuwe kaarten testen
 
@@ -216,7 +217,7 @@ Alle 32 kaarten zitten nu in het spel; je vindt ze in kisten en via nieuwe arena
 | Speeltijd, Aura-snelheid, torens en het startdeck | `src/shared/GameConfig.luau` |
 | Trofeeën, arena's, kisten, kaartlevels en goud | `src/shared/Progression.luau` |
 | Dagelijkse beloning en speeltijd-cadeaus (pop-ups) | `src/client/RewardsUI.luau` (regels: `src/server/Progress.luau`) |
-| Seizoenspas: beloningen, XP, uitdagingen, thema's | `src/shared/Season.luau` (scherm: `src/client/BattlePassUI.luau`, regels: `src/server/BattlePass.luau`) |
+| Aura Pass: beloningen, XP, thema's | `src/shared/Season.luau` (scherm: `src/client/BattlePassUI.luau`, regels: `src/server/BattlePass.luau`) |
 | De lobby (tabbladen, kisten, deck, ranglijst) | `src/client/LobbyUI.luau`, `DeckPage.luau`, `ChestReveal.luau`, `LobbyArt.luau` |
 | Hoe de poppetjes eruitzien | `src/client/CharacterModels.luau` (nieuwe kaarten: `src/client/CardDesigns.luau`) |
 | De eigen gimmick ("twist") van een kaart | `src/server/Twists.luau` |
@@ -227,6 +228,38 @@ Alle 32 kaarten zitten nu in het spel; je vindt ze in kisten en via nieuwe arena
 | Arena, torens en decoratie | `src/client/ArenaBuilder.luau` |
 
 Sla het bestand op in VS Code terwijl `rojo serve` draait, stop het testen in Studio en druk weer op **Play**.
+
+## De winkel en de Aura Pass
+
+Rechts naast de arena op het homescherm staan twee knoppen: **Winkel** en **Aura Pass**. De **+** naast je goud en gems opent ook de winkel. Alle regels en prijzen staan in `src/shared/Shop.luau`.
+
+- **Dagelijkse deals**: elke dag (01:00 's nachts) zes nieuwe kaartaanbiedingen, de eerste is gratis.
+- **Kisten** voor gems, **goud** voor gems, **gems** voor Robux, een eenmalig **starterspakket** en **VIP** (2x goud na winst, kisten 25% sneller, +25% pas-XP).
+- **Aura Pass**: zie het stukje Aura Pass hierboven. Premium koop je met Robux (product hieronder) of 500 gems.
+- **Nederland en België**: Roblox verbiedt daar betaalde willekeurige items. Die spelers zien in de winkel een *open kist*: precies wat erin zit, vóór ze kopen. Andere spelers zien de kansen.
+- **Skins**: de opslag en de winkelplek staan klaar, ze staan op "Binnenkort" tot ze in het gevecht te zien zijn.
+
+### Robux-producten aanmaken (eenmalig, als de game gepubliceerd is)
+
+1. Ga naar [create.roblox.com](https://create.roblox.com) > jouw game > **Monetization** > **Developer Products**.
+2. Maak deze producten (naam mag je zelf kiezen, prijs zoals hier):
+
+   | In `Shop.luau` | Prijs |
+   |---|---|
+   | `Gems1` (80 gems) | 49 |
+   | `Gems2` (500 gems) | 249 |
+   | `Gems3` (1.200 gems) | 499 |
+   | `Gems4` (2.500 gems) | 999 |
+   | `Gems5` (6.500 gems) | 2499 |
+   | `Gems6` (14.000 gems) | 4999 |
+   | `StarterPack` | 99 |
+   | `PassProduct` (Aura Pass Premium) | 399 |
+
+3. Kopieer bij elk product het **Product ID** en zet het in `src/shared/Shop.luau` bij `ProductId = 0` van dat product.
+4. Ga naar **Monetization** > **Passes**, maak een pas "VIP" voor 299 Robux, zet hem **On Sale** en zet het Pass ID bij `VIP.PassId`.
+5. Zet in Studio **Game Settings > Security > Enable Studio Access to API Services** aan.
+
+Zolang een ID nog `0` is, staat er in het echte spel "Binnenkort". **In Studio kun je alles al testen**: kopen geeft het meteen, zonder Robux (nep-aankoop, werkt alleen in Studio).
 
 ## UI-plaatjes aanzetten (eenmalig)
 

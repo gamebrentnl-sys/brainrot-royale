@@ -1,7 +1,7 @@
 --!strict
--- Seizoenspas (battle pass) op de server: XP geven, tiers bijhouden, beloningen geven, premium kopen.
+-- Aura Pass (seizoenspas) op de server: XP geven, tiers bijhouden, beloningen geven, premium kopen.
 -- Alle getallen staan in Shared/Season.luau. De client vraagt alleen ("pak tier 5 gratis") en de server
--- controleert alles zelf: de client kan liegen.
+-- controleert alles zelf: de client kan liegen. Premium kopen met Robux zit in ShopServer (PassProduct).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -12,7 +12,6 @@ local Season = require(ReplicatedStorage.Shared.Season)
 local Progress = require(script.Parent.Progress)
 
 type ProfileData = Progression.ProfileData
-type PassData = Progression.PassData
 type PassClaim = BattleTypes.PassClaim
 
 local BattlePass = {}
@@ -23,117 +22,62 @@ local RARITY_ORDER = { "Common", "Rare", "Epic", "Legendary" }
 -- Onderhoud
 ----------------------------------------------------------------------------------------------------
 
--- Zorgt dat de pas bij het huidige seizoen en de huidige dag hoort. Nieuw seizoen = alles opnieuw
--- (niet gepakte beloningen vervallen, premium moet opnieuw gekocht worden).
+-- Zorgt dat de pas bij het huidige seizoen hoort. Nieuw seizoen = alles opnieuw: niet gepakte
+-- beloningen vervallen en premium moet opnieuw gekocht worden. Skins en emotes houd je.
 -- Geeft true als er iets veranderde (dan moet het profiel naar de speler).
 function BattlePass.refresh(data: ProfileData, now: number): boolean
-	local changed = false
-	local number = Season.number(now)
-	local pass = data.Pass
-	if type(pass) ~= "table" or pass.Season ~= number then
-		data.Pass = Progression.emptyPass(number)
-		pass = data.Pass
-		changed = true
-	end
-	if type(data.Cosmetics) ~= "table" then
-		data.Cosmetics = { Skins = {}, Emotes = {} }
-	end
-	data.Cosmetics.Skins = data.Cosmetics.Skins or {}
-	data.Cosmetics.Emotes = data.Cosmetics.Emotes or {}
-
-	local today = Progression.dayIndex(now)
-	if pass.ChallengeDay ~= today then
-		pass.ChallengeDay = today
-		pass.ChallengeProgress = table.create(Season.ChallengesPerDay, 0)
-		pass.ChallengeDone = 0
-		changed = true
-	end
-	return changed
-end
-
-local function addXp(data: ProfileData, amount: number)
-	-- Na de laatste tier telt XP niet meer door (zo blijft de balk netjes vol).
-	local cap = Season.Tiers * Season.XpPerTier
-	data.Pass.Xp = math.min(cap, data.Pass.Xp + math.max(0, math.floor(amount)))
-end
-
--- Telt `amount` op bij elke uitdaging van vandaag die `stat` meet. Geeft de XP van uitdagingen die
--- daardoor klaar zijn.
-local function progressStat(data: ProfileData, stat: string, amount: number): number
-	if amount <= 0 then
-		return 0
-	end
-	local pass = data.Pass
-	local gained = 0
-	for i, challenge in Season.challengesFor(pass.ChallengeDay) do
-		if challenge.Stat == stat and not bit32.btest(pass.ChallengeDone, bit32.lshift(1, i - 1)) then
-			local goal = Season.challengeGoal(challenge)
-			pass.ChallengeProgress[i] = math.min(goal, (pass.ChallengeProgress[i] or 0) + amount)
-			if pass.ChallengeProgress[i] >= goal then
-				pass.ChallengeDone = bit32.bor(pass.ChallengeDone, bit32.lshift(1, i - 1))
-				gained += challenge.Xp
-			end
+	local d = data :: any
+	for _, key in { "PassFree", "PassPaid", "Skins", "EquippedSkins", "Emotes" } do
+		if type(d[key]) ~= "table" then
+			d[key] = {}
 		end
 	end
-	addXp(data, gained)
-	return gained
+	for _, key in { "PassSeason", "PassXp" } do
+		if type(d[key]) ~= "number" then
+			d[key] = 0
+		end
+	end
+	if type(d.PassBattleDay) ~= "number" then
+		d.PassBattleDay = -1
+	end
+	if type(d.PassPremium) ~= "boolean" then
+		d.PassPremium = false
+	end
+
+	local number = Season.number(now)
+	if data.PassSeason ~= number then
+		data.PassSeason = number
+		data.PassXp = 0
+		data.PassPremium = false
+		data.PassFree = {}
+		data.PassPaid = {}
+		return true
+	end
+	return false
 end
 
-----------------------------------------------------------------------------------------------------
--- XP verdienen
-----------------------------------------------------------------------------------------------------
+-- Telt XP op (na de laatste tier telt XP niet meer door, zo blijft de balk netjes vol).
+function BattlePass.addXp(data: ProfileData, amount: number)
+	local cap = Season.Tiers * Season.XpPerTier
+	data.PassXp = math.min(cap, data.PassXp + math.max(0, math.floor(amount)))
+end
 
--- Na een gevecht: XP voor de uitslag, kronen, het eerste gevecht van de dag en uitdagingen.
--- Geeft het totaal aan XP dat je kreeg.
-function BattlePass.onBattle(
-	data: ProfileData,
-	result: string,
-	crowns: number,
-	plays: { [string]: number },
-	now: number
-): number
+-- Na een gevecht: XP voor de uitslag, kronen en het eerste gevecht van de dag (VIP: bonus).
+-- Geeft het aantal XP dat je kreeg (voor het eindscherm).
+function BattlePass.onBattle(data: ProfileData, result: string, crowns: number, vip: boolean, now: number): number
 	BattlePass.refresh(data, now)
-	local pass = data.Pass
 	local xp = if result == "win" then Season.Xp.Win elseif result == "draw" then Season.Xp.Draw else Season.Xp.Lose
 	xp += crowns * Season.Xp.Crown
 	local today = Progression.dayIndex(now)
-	if pass.BattleDay ~= today then
-		pass.BattleDay = today
+	if data.PassBattleDay ~= today then
+		data.PassBattleDay = today
 		xp += Season.Xp.FirstBattle
 	end
-	addXp(data, xp)
-
-	local cardsPlayed, spells = 0, 0
-	for id, n in plays do
-		local card = Cards.get(id)
-		if card then
-			cardsPlayed += n
-			if card.Spell then
-				spells += n
-			end
-		end
+	if vip then
+		xp = math.floor(xp * (1 + Season.Xp.VipBonus) + 0.5)
 	end
-	xp += progressStat(data, "Battles", 1)
-	xp += progressStat(data, "Crowns", crowns)
-	xp += progressStat(data, "Cards", cardsPlayed)
-	xp += progressStat(data, "Spells", spells)
-	if result == "win" then
-		xp += progressStat(data, "Wins", 1)
-		if crowns >= 3 then
-			xp += progressStat(data, "ThreeCrowns", 1)
-		end
-	end
+	BattlePass.addXp(data, xp)
 	return xp
-end
-
--- Speeltijd (elke seconde vanuit Main). Geeft true als het profiel naar de speler moet
--- (nieuwe dag, nieuw seizoen of een uitdaging klaar).
-function BattlePass.addPlaytime(data: ProfileData, seconds: number, now: number): boolean
-	local changed = BattlePass.refresh(data, now)
-	if progressStat(data, "Minutes", seconds) > 0 then
-		changed = true
-	end
-	return changed
 end
 
 ----------------------------------------------------------------------------------------------------
@@ -163,7 +107,7 @@ local function giveCards(data: ProfileData, id: string, count: number)
 end
 
 -- Geeft de beloning van `track` ("Free" of "Premium") op `tier`.
--- Geeft (claim, kist) terug: bij een kist zit de inhoud in het tweede antwoord.
+-- Geeft (claim, kist, fout): bij een kist zit de inhoud in het tweede antwoord.
 function BattlePass.claim(
 	data: ProfileData,
 	track: string,
@@ -172,31 +116,34 @@ function BattlePass.claim(
 	rng: Random
 ): (PassClaim?, BattleTypes.ChestReward?, string?)
 	BattlePass.refresh(data, now)
-	local pass = data.Pass
 	if tier % 1 ~= 0 or tier < 1 or tier > Season.Tiers then
 		return nil, nil, "Deze tier bestaat niet"
 	end
 	local isPremium = track == "Premium"
 	if not isPremium and track ~= "Free" then
-		return nil, nil, "Onbekende track"
+		return nil, nil, "Onbekende rij"
 	end
-	if isPremium and not pass.Premium then
-		return nil, nil, "Koop eerst de premium pas"
+	if isPremium and not data.PassPremium then
+		return nil, nil, "Koop eerst Aura Pass Premium"
 	end
-	local reached = Season.tierFor(pass.Xp)
-	if tier > reached then
+	if tier > Season.tierFor(data.PassXp) then
 		return nil, nil, "Deze tier heb je nog niet gehaald"
 	end
-	local mask = if isPremium then pass.PremiumClaimed else pass.FreeClaimed
-	if Season.isClaimed(mask, tier) then
+	local claimed = if isPremium then data.PassPaid else data.PassFree
+	local key = tostring(tier)
+	if claimed[key] then
 		return nil, nil, "Deze beloning heb je al"
 	end
 	local reward = (if isPremium then Season.Premium else Season.Free)[tier]
 	if not reward then
 		return nil, nil, "Deze tier bestaat niet"
 	end
+	-- Premium is altijd vast: nooit een kist of willekeurige kaarten (regels NL/BE).
+	if isPremium and (reward.Kind == "Chest" or reward.Kind == "Cards") then
+		return nil, nil, "Deze beloning bestaat niet"
+	end
 
-	local theme = Season.theme(pass.Season)
+	local theme = Season.theme(data.PassSeason)
 	local arena = Progression.arenaFor(data.Trophies).Index
 	local claim: PassClaim = { track = track, tier = tier, kind = reward.Kind, amount = 0, id = "" }
 	local chestReward: BattleTypes.ChestReward? = nil
@@ -208,18 +155,11 @@ function BattlePass.claim(
 		claim.amount = reward.Amount or 0
 		data.Gems += claim.amount
 	elseif reward.Kind == "Chest" then
-		if isPremium then
-			-- Nooit: betaalde kisten zijn niet toegestaan (zie Season.luau).
-			return nil, nil, "Deze beloning bestaat niet"
-		end
 		local rolled = Progress.rollChest(reward.Chest or "Snack", arena, rng)
 		Progress.giveChest(data, rolled)
 		chestReward = rolled
 		claim.id = rolled.chest
 	elseif reward.Kind == "Cards" then
-		if isPremium then
-			return nil, nil, "Deze beloning bestaat niet"
-		end
 		local list = cardsOfRarity(arena, reward.Rarity or "Common")
 		local card = list[rng:NextInteger(1, #list)]
 		claim.id = card.Id
@@ -233,22 +173,17 @@ function BattlePass.claim(
 	elseif reward.Kind == "Skin" then
 		local skin = theme.Skins[reward.Index or 1]
 		if skin then
-			data.Cosmetics.Skins[skin.Id] = true
+			data.Skins[skin.Id] = true
 			claim.id = skin.Id
 		end
 	elseif reward.Kind == "Emote" then
 		local emote = theme.Emotes[reward.Index or 1]
 		if emote then
-			data.Cosmetics.Emotes[emote.Id] = true
+			data.Emotes[emote.Id] = true
 			claim.id = emote.Id
 		end
 	end
-
-	if isPremium then
-		pass.PremiumClaimed = Season.markClaimed(pass.PremiumClaimed, tier)
-	else
-		pass.FreeClaimed = Season.markClaimed(pass.FreeClaimed, tier)
-	end
+	claimed[key] = true
 	return claim, chestReward, nil
 end
 
@@ -258,33 +193,32 @@ end
 
 function BattlePass.buyPremium(data: ProfileData, now: number): (boolean, string?)
 	BattlePass.refresh(data, now)
-	if data.Pass.Premium then
-		return false, "Je hebt de premium pas al"
+	if data.PassPremium then
+		return false, "Je hebt Aura Pass Premium al"
 	end
 	if data.Gems < Season.PremiumCost then
 		return false, "Te weinig gems"
 	end
 	data.Gems -= Season.PremiumCost
-	data.Pass.Premium = true
+	data.PassPremium = true
 	return true, nil
 end
 
 -- Koop één tier met gems. Niet toegestaan waar betaalde willekeurige items verboden zijn (NL/BE):
--- de gratis track bevat kisten, dus een gekochte tier zou een betaalde kist kunnen openen.
+-- de gratis rij bevat kisten, dus een gekochte tier zou een betaalde kist kunnen openen.
 function BattlePass.buyTier(data: ProfileData, now: number, restricted: boolean): (boolean, string?)
 	BattlePass.refresh(data, now)
 	if restricted then
 		return false, "Tiers kopen kan niet in jouw land"
 	end
-	local tier = Season.tierFor(data.Pass.Xp)
-	if tier >= Season.Tiers then
+	if Season.tierFor(data.PassXp) >= Season.Tiers then
 		return false, "Je hebt alle tiers al"
 	end
 	if data.Gems < Season.TierSkipCost then
 		return false, "Te weinig gems"
 	end
 	data.Gems -= Season.TierSkipCost
-	addXp(data, Season.XpPerTier)
+	BattlePass.addXp(data, Season.XpPerTier)
 	return true, nil
 end
 

@@ -1,13 +1,14 @@
 --!strict
--- Battle pass ("Seizoenspas"): seizoenen van 30 dagen met een gratis en een premium track van 30 tiers.
--- Alle getallen staan hier, zodat je ze makkelijk kunt aanpassen. Server (src/server/BattlePass.luau)
--- en client (src/client/BattlePassUI.luau) gebruiken allebei deze module.
+-- Aura Pass (battle pass / seizoenspas): seizoenen van 30 dagen met een gratis en een premium rij van
+-- 30 tiers. Alle getallen staan hier, zodat je ze makkelijk kunt aanpassen. Server (src/server/BattlePass.luau)
+-- en client (src/client/BattlePassUI.luau) gebruiken allebei deze module. Opslag: Pass*-velden in het profiel.
 --
 -- Regels:
 -- * Een seizoen duurt 30 dagen. Het volgende seizoen begint vanzelf, met een nieuw thema.
--- * Je verdient pas-XP met gevechten, de eerste gevecht van de dag en dagelijkse uitdagingen.
+-- * Je verdient pas-XP met gevechten, je eerste gevecht van de dag en missies (Shared/Challenges.luau).
 --   Elke 200 XP is een tier. Bij normaal spelen haal je ongeveer 1 tier per dag.
--- * Gratis track: voor iedereen. Premium track: koop je met gems (Season.PremiumCost).
+-- * Gratis rij: voor iedereen. Premium rij: koop je met gems (Season.PremiumCost) of met Robux
+--   (Shop.PassProduct).
 -- * Aan het einde van het seizoen vervalt alles wat je niet gepakt hebt.
 -- * Premium-beloningen zijn altijd VAST (nooit een kist of iets willekeurigs): je koopt met gems dus
 --   nooit een "loot box". Dat is belangrijk voor de regels in Nederland en België.
@@ -22,6 +23,7 @@ local Season = {}
 ----------------------------------------------------------------------------------------------------
 
 -- Seizoen 1 begon op 1 december 2026, 00:00 UTC (01:00 in Nederland).
+Season.Name = "Aura Pass"
 Season.Epoch = 1796083200
 Season.LengthDays = 30
 Season.Tiers = 30
@@ -51,7 +53,7 @@ end
 -- Thema's (lopen rond: na het laatste thema komt het eerste weer)
 ----------------------------------------------------------------------------------------------------
 
-export type Skin = { Id: string, CardId: string, Name: string, Tint: Color3 }
+export type Skin = { Id: string, Card: string, Name: string, Tint: Color3 }
 export type Emote = { Id: string, Name: string, Icon: string }
 
 export type Theme = {
@@ -65,7 +67,7 @@ export type Theme = {
 }
 
 local function skin(id: string, cardId: string, name: string, tint: Color3): Skin
-	return { Id = id, CardId = cardId, Name = name, Tint = tint }
+	return { Id = id, Card = cardId, Name = name, Tint = tint }
 end
 
 local function emote(id: string, name: string, icon: string): Emote
@@ -319,6 +321,9 @@ Season.Xp = {
 	Lose = 15,
 	Crown = 5, -- per kroon die je pakt
 	FirstBattle = 40, -- eerste gevecht van de dag (ook bij verlies)
+	DailyMission = 30, -- per gepakte dagelijkse missie
+	WeeklyMission = 100, -- per gepakte wekelijkse missie
+	VipBonus = 0.25, -- VIP: +25% XP uit gevechten
 }
 
 -- Op welke tier je zit (0 = nog niets, Season.Tiers = alles vrijgespeeld) en hoeveel XP in de huidige tier.
@@ -329,73 +334,42 @@ function Season.tierFor(xp: number): (number, number)
 end
 
 ----------------------------------------------------------------------------------------------------
--- Dagelijkse uitdagingen: elke dag 3, voor iedereen dezelfde (gekozen met de dag als "seed").
+-- Opslag in het profiel (PassSeason, PassXp, PassPremium, PassFree, PassPaid)
 ----------------------------------------------------------------------------------------------------
 
--- Stat: wat er geteld wordt. "Wins", "Battles", "Crowns", "Cards" (kaarten gespeeld), "Spells",
--- "ThreeCrowns" (winst met 3 kronen) of "Minutes" (minuten gespeeld).
-export type Challenge = { Id: string, Stat: string, Goal: number, Xp: number, Text: string }
+-- De pas-gegevens van een profiel zoals ze NU gelden: hoort het profiel nog bij een vorig seizoen
+-- (de server zet dat zo recht), dan tellen we het als een lege pas van het nieuwe seizoen.
+export type PassView = {
+	Season: number,
+	Xp: number,
+	Premium: boolean,
+	Free: { [string]: boolean },
+	Paid: { [string]: boolean },
+}
 
-Season.ChallengePool = {
-	{ Id = "Win2", Stat = "Wins", Goal = 2, Xp = 60, Text = "Win 2 gevechten" },
-	{ Id = "Win3", Stat = "Wins", Goal = 3, Xp = 80, Text = "Win 3 gevechten" },
-	{ Id = "Play3", Stat = "Battles", Goal = 3, Xp = 50, Text = "Speel 3 gevechten" },
-	{ Id = "Crowns6", Stat = "Crowns", Goal = 6, Xp = 50, Text = "Pak 6 kronen" },
-	{ Id = "Cards30", Stat = "Cards", Goal = 30, Xp = 40, Text = "Speel 30 kaarten" },
-	{ Id = "Spells6", Stat = "Spells", Goal = 6, Xp = 40, Text = "Gebruik 6 spreuken" },
-	{ Id = "Three1", Stat = "ThreeCrowns", Goal = 1, Xp = 70, Text = "Win met 3 kronen" },
-	{ Id = "Minutes20", Stat = "Minutes", Goal = 20, Xp = 40, Text = "Speel 20 minuten" },
-} :: { Challenge }
-
-Season.ChallengesPerDay = 3
-
--- De uitdagingen van dag `day` (Progression.dayIndex). Nooit twee met dezelfde Stat.
-function Season.challengesFor(day: number): { Challenge }
-	local rng = Random.new(day * 7919 + 17)
-	local pool = table.clone(Season.ChallengePool)
-	local picked: { Challenge } = {}
-	local stats: { [string]: boolean } = {}
-	while #picked < Season.ChallengesPerDay and #pool > 0 do
-		local c = table.remove(pool, rng:NextInteger(1, #pool)) :: Challenge
-		if not stats[c.Stat] then
-			stats[c.Stat] = true
-			table.insert(picked, c)
-		end
+function Season.view(data: Progression.ProfileData, now: number): PassView
+	local number = Season.number(now)
+	if data.PassSeason ~= number then
+		return { Season = number, Xp = 0, Premium = false, Free = {}, Paid = {} }
 	end
-	return picked
-end
-
--- Het doel in de eenheid waarin de server telt ("Minutes" telt in seconden; in Studio 60x sneller).
-function Season.challengeGoal(challenge: Challenge): number
-	if challenge.Stat == "Minutes" then
-		return Progression.scaled(challenge.Goal * 60)
-	end
-	return challenge.Goal
-end
-
-----------------------------------------------------------------------------------------------------
--- Opslag in het profiel (ProfileData.Pass)
-----------------------------------------------------------------------------------------------------
-
-export type PassData = Progression.PassData
-
-function Season.isClaimed(mask: number, tier: number): boolean
-	return bit32.btest(mask, bit32.lshift(1, tier - 1))
-end
-
-function Season.markClaimed(mask: number, tier: number): number
-	return bit32.bor(mask, bit32.lshift(1, tier - 1))
+	return {
+		Season = number,
+		Xp = data.PassXp or 0,
+		Premium = data.PassPremium == true,
+		Free = data.PassFree or {},
+		Paid = data.PassPaid or {},
+	}
 end
 
 -- Hoeveel beloningen je nu kunt pakken (voor het rode bolletje op de knop).
-function Season.claimable(pass: PassData): number
+function Season.claimable(pass: PassView): number
 	local tier = Season.tierFor(pass.Xp)
 	local n = 0
 	for t = 1, tier do
-		if not Season.isClaimed(pass.FreeClaimed, t) then
+		if not pass.Free[tostring(t)] then
 			n += 1
 		end
-		if pass.Premium and not Season.isClaimed(pass.PremiumClaimed, t) then
+		if pass.Premium and not pass.Paid[tostring(t)] then
 			n += 1
 		end
 	end

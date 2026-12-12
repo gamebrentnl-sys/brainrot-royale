@@ -1,13 +1,12 @@
 --!strict
--- Seizoenspas-scherm (battle pass): een horizontaal scrollbaar pad met 30 tiers. Gratis beloningen
+-- Aura Pass-scherm (battle pass): een horizontaal scrollbaar pad met 30 tiers. Gratis beloningen
 -- boven, premium beloningen onder, het pad met tier-nummers en je voortgang in het midden.
--- Daaronder de 3 uitdagingen van vandaag en de knoppen om premium (of een tier) te kopen.
+-- Daaronder hoe je XP verdient (met een knop naar de missies) en de knoppen om premium te kopen.
 --
 -- Maten in mockup-pixels (1080x1920), net als Hud.luau en RewardsUI.luau, met alleen onderdelen uit de
 -- bestaande atlassen (geen nieuwe upload nodig). De server beslist alles: dit scherm laat het profiel
 -- zien en stuurt "PassClaim", "PassBuy" of "PassTier".
 
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
@@ -15,12 +14,15 @@ local BattleTypes = require(ReplicatedStorage.Shared.BattleTypes)
 local Cards = require(ReplicatedStorage.Shared.Cards)
 local Progression = require(ReplicatedStorage.Shared.Progression)
 local Season = require(ReplicatedStorage.Shared.Season)
+local Shop = require(ReplicatedStorage.Shared.Shop)
 local Audio = require(script.Parent.Audio)
 local CharacterModels = require(script.Parent.CharacterModels)
 local HomeScreen = require(script.Parent.HomeScreen)
 local Hud = require(script.Parent.Hud)
 local LobbyArt = require(script.Parent.LobbyArt)
 local ProfileClient = require(script.Parent.ProfileClient)
+local RewardsUI = require(script.Parent.RewardsUI)
+local ShopUI = require(script.Parent.ShopUI)
 
 local BattlePassUI = {}
 
@@ -47,7 +49,6 @@ type View = {
 	Content: Frame?,
 	Scroll: ScrollingFrame?,
 	Timer: Hud.Text?,
-	ResetTimer: Hud.Text?,
 	Tiles: { [string]: Frame }, -- "Free5" / "Premium5" -> tegel
 	State: string,
 	Waiting: boolean,
@@ -133,19 +134,13 @@ local function formatLong(seconds: number): string
 	return ProfileClient.formatLeft(s)
 end
 
--- De pas zoals hij nu is. Hoort hij nog bij een vorig seizoen (de server stuurt zo een nieuwe), dan
--- laten we alvast een lege pas van het nieuwe seizoen zien.
-local function passNow(data: Progression.ProfileData): (Progression.PassData, number)
-	local number = Season.number(ProfileClient.now())
-	local pass = data.Pass
-	if type(pass) ~= "table" or pass.Season ~= number then
-		return Progression.emptyPass(number), number
-	end
-	return pass, number
+local function passNow(data: Progression.ProfileData): Season.PassView
+	return Season.view(data, ProfileClient.now())
 end
 
+-- Mogen we tiers voor gems verkopen? Niet waar betaalde willekeurige items verboden zijn (NL/BE).
 local function restricted(): boolean
-	return Players.LocalPlayer:GetAttribute("PaidRandomRestricted") ~= false
+	return ShopUI.getInfo().Restricted ~= false
 end
 
 ---------------------------------------------------------------------------
@@ -198,7 +193,7 @@ local function rewardIcon(
 		local tint: Color3? = nil
 		if reward.Kind == "Skin" then
 			local skin = theme.Skins[reward.Index or 1]
-			cardId = if skin then skin.CardId else theme.Rare
+			cardId = if skin then skin.Card else theme.Rare
 			tint = if skin then skin.Tint else nil
 		else
 			cardId = Season.featuredCard(theme, reward.Featured or "Rare")
@@ -280,7 +275,6 @@ local function shell(): View
 		Content = nil,
 		Scroll = nil,
 		Timer = nil,
-		ResetTimer = nil,
 		Tiles = {},
 		State = "",
 		Waiting = false,
@@ -391,8 +385,8 @@ local function passTile(
 	end)
 end
 
-local function buildTrack(view: View, content: Frame, pass: Progression.PassData, number: number)
-	local theme = Season.theme(number)
+local function buildTrack(view: View, content: Frame, pass: Season.PassView)
+	local theme = Season.theme(pass.Season)
 	local tier, into = Season.tierFor(pass.Xp)
 
 	local scroll = Instance.new("ScrollingFrame")
@@ -462,8 +456,8 @@ local function buildTrack(view: View, content: Frame, pass: Progression.PassData
 			if reached then { Align = 0.5, Ink = INK_GOLD } else { Align = 0.5 }
 		)
 
-		local freeClaimed = Season.isClaimed(pass.FreeClaimed, t)
-		local premiumClaimed = Season.isClaimed(pass.PremiumClaimed, t)
+		local freeClaimed = pass.Free[tostring(t)] == true
+		local premiumClaimed = pass.Paid[tostring(t)] == true
 		local freeState = if freeClaimed then "claimed" elseif reached then "ready" else "future"
 		local premiumState = if not pass.Premium
 			then "locked"
@@ -490,68 +484,38 @@ end
 -- Uitdagingen en knoppen
 ---------------------------------------------------------------------------
 
-local function buildChallenges(view: View, content: Frame, pass: Progression.PassData)
+local function buildEarn(view: View, content: Frame, data: Progression.ProfileData, pass: Season.PassView)
 	local y0 = VIEW_Y + VIEW_H + 20
-	image(content, "panelDark", 40, y0, 1000, 318, 1)
-	text(content, "Uitdagingen van vandaag", 70, y0 + 22, 36, { Color = GOLD_TEXT })
-	view.ResetTimer = text(content, "", 1010, y0 + 28, 26, { Align = 1, Color = SOFT })
-
-	local today = Progression.dayIndex(ProfileClient.now())
-	local fresh = pass.ChallengeDay ~= today
-	for i, challenge in Season.challengesFor(today) do
-		local y = y0 + 80 + (i - 1) * 76
-		local done = not fresh and bit32.btest(pass.ChallengeDone, bit32.lshift(1, i - 1))
-		local raw = if fresh then 0 else (pass.ChallengeProgress[i] or 0)
-		local shown = if challenge.Stat == "Minutes" then math.floor(raw / Progression.scaled(60)) else raw
-		shown = math.min(challenge.Goal, shown)
-		text(content, challenge.Text, 70, y + 10, 30, { Color = if done then SOFT else CREAM })
-		local barX, barW = 560, 280
-		image(content, "barTrack", barX, y + 4, barW, 46, 1)
-		local frac = if done then 1 else shown / challenge.Goal
-		if frac > 0.08 then
-			image(content, if done then "barGreen" else "barGold", barX + 4, y + 8, (barW - 8) * frac, 38, 1)
-		end
-		text(content, `{shown}/{challenge.Goal}`, barX + barW / 2, y + 12, 26, { Align = 0.5 })
-		if done then
-			image(content, "check", 870, y - 4, 60, 60)
-		else
-			text(content, `+{challenge.Xp} XP`, 1010, y + 12, 28, { Align = 1, Color = GREEN_TEXT, Ink = INK_GREEN })
-		end
+	image(content, "panelDark", 40, y0, 1000, 330, 1)
+	text(content, "Zo verdien je XP", 70, y0 + 22, 36, { Color = GOLD_TEXT })
+	local xp = Season.Xp
+	local lines = {
+		{ "Gevecht winnen", `+{xp.Win} XP` },
+		{ "Per kroon", `+{xp.Crown} XP` },
+		{ "Eerste gevecht van de dag", `+{xp.FirstBattle} XP` },
+		{ "Missie (dag / week)", `+{xp.DailyMission} / +{xp.WeeklyMission} XP` },
+	}
+	for i, line in lines do
+		local y = y0 + 78 + (i - 1) * 46
+		text(content, line[1], 70, y, 28, { Color = CREAM })
+		text(content, line[2], 620, y, 28, { Align = 1, Color = GREEN_TEXT, Ink = INK_GREEN })
 	end
-end
 
-local function buildButtons(view: View, content: Frame, data: Progression.ProfileData, pass: Progression.PassData)
-	local y = 1690
+	-- Rechts: naar de missies, en (waar het mag) een tier kopen.
+	local missions = group(content, "Missions", 660, y0 + 70, 350, 116)
+	image(missions, "buttonBigGreen", 0, 0, 350, 116, 0.9)
+	text(missions, "Missies", 175, 30, 46, { Align = 0.5, Ink = INK_GREEN })
+	makePressable(missions, function()
+		BattlePassUI.close()
+		RewardsUI.openChallenges()
+	end)
+
 	local tier = Season.tierFor(pass.Xp)
-	local canSkip = tier < Season.Tiers and not restricted()
-	if not pass.Premium then
-		local w = if canSkip then 560 else 700
-		local x = if canSkip then 50 else (W - w) / 2
-		local buy = group(content, "BuyPremium", x, y, w, 170)
-		image(buy, "buttonBigGold", 0, 0, w, 170, 1.3)
-		text(buy, "Premium pas", w / 2, 26, 50, { Align = 0.5, Ink = INK_GOLD })
-		Hud.imageFit(buy, "gem", w / 2 - 100, 92, 64, 54)
-		text(buy, tostring(Season.PremiumCost), w / 2 - 28, 96, 44, { Align = 0, Ink = INK_GOLD })
-		makePressable(buy, function()
-			if data.Gems < Season.PremiumCost then
-				toast(`Je hebt {Season.PremiumCost} gems nodig voor de premium pas`)
-				return
-			end
-			send(view, "PassBuy")
-		end)
-	else
-		local w = if canSkip then 560 else 700
-		local x = if canSkip then 50 else (W - w) / 2
-		local badge = group(content, "PremiumActive", x, y + 10, w, 150)
-		image(badge, "ribbonGreen", 0, 0, w, 150, 1.1)
-		text(badge, "Premium actief!", w / 2, 30, 50, { Align = 0.5, Ink = INK_GREEN })
-	end
-	if canSkip then
-		local skip = group(content, "BuyTier", 640, y, 390, 170)
-		image(skip, "buttonBigBlue", 0, 0, 390, 170, 1.3)
-		text(skip, "+1 tier", 195, 26, 50, { Align = 0.5 })
-		Hud.imageFit(skip, "gem", 110, 92, 64, 54)
-		text(skip, tostring(Season.TierSkipCost), 184, 96, 44, { Align = 0 })
+	if tier < Season.Tiers and not restricted() then
+		local skip = group(content, "BuyTier", 660, y0 + 196, 350, 116)
+		image(skip, "buttonBigBlue", 0, 0, 350, 116, 0.9)
+		text(skip, "+1 tier", 120, 32, 42, { Align = 0.5 })
+		ShopUI.price(skip, "Gems", Season.TierSkipCost, 270, 34, 38, 3)
 		makePressable(skip, function()
 			if data.Gems < Season.TierSkipCost then
 				toast(`Je hebt {Season.TierSkipCost} gems nodig voor een tier`)
@@ -560,6 +524,35 @@ local function buildButtons(view: View, content: Frame, data: Progression.Profil
 			send(view, "PassTier")
 		end)
 	end
+end
+
+local function buildButtons(view: View, content: Frame, data: Progression.ProfileData, pass: Season.PassView)
+	local y = 1700
+	if pass.Premium then
+		local badge = group(content, "PremiumActive", 190, y, 700, 150)
+		image(badge, "ribbonGreen", 0, 0, 700, 150, 1.1)
+		text(badge, "Premium actief!", 350, 30, 50, { Align = 0.5, Ink = INK_GREEN })
+		return
+	end
+	text(content, "Aura Pass Premium", 540, y - 50, 38, { Align = 0.5, Color = EPIC_TEXT, Ink = INK_EPIC })
+	-- Met gems...
+	local gems = group(content, "BuyPremiumGems", 50, y, 480, 160)
+	image(gems, "buttonBigGold", 0, 0, 480, 160, 1.2)
+	ShopUI.price(gems, "Gems", Season.PremiumCost, 240, 44, 64, 3)
+	makePressable(gems, function()
+		if data.Gems < Season.PremiumCost then
+			toast(`Je hebt {Season.PremiumCost} gems nodig voor Aura Pass Premium`)
+			return
+		end
+		send(view, "PassBuy")
+	end)
+	-- ...of met Robux.
+	local robux = group(content, "BuyPremiumRobux", 550, y, 480, 160)
+	image(robux, "buttonBigGreen", 0, 0, 480, 160, 1.2)
+	ShopUI.price(robux, "Robux", ShopUI.robuxPrice(Shop.PassProduct.Id), 240, 44, 64, 3)
+	makePressable(robux, function()
+		ShopUI.buyRobux(Shop.PassProduct.Id)
+	end)
 end
 
 ---------------------------------------------------------------------------
@@ -571,11 +564,14 @@ local function render(view: View)
 	if not data then
 		return
 	end
-	local pass, number = passNow(data)
-	local today = Progression.dayIndex(ProfileClient.now())
-	local progress = table.concat(pass.ChallengeProgress or {}, ",")
-	local state = `{number}/{pass.Xp}/{pass.Premium}/{pass.FreeClaimed}/{pass.PremiumClaimed}/{pass.ChallengeDay}`
-		.. `/{pass.ChallengeDone}/{progress}/{today}/{data.Gems}/{restricted()}`
+	local pass = passNow(data)
+	local number = pass.Season
+	local claimedKeys = {}
+	for t = 1, Season.Tiers do
+		local key = tostring(t)
+		table.insert(claimedKeys, (if pass.Free[key] then "f" else "-") .. (if pass.Paid[key] then "p" else "-"))
+	end
+	local state = `{number}/{pass.Xp}/{pass.Premium}/{table.concat(claimedKeys)}/{data.Gems}/{restricted()}`
 	if state == view.State then
 		return
 	end
@@ -599,7 +595,7 @@ local function render(view: View)
 	local ribbon = group(content, "Title", 130, 40, 820, 190)
 	local ribbonImage = image(ribbon, "ribbonRare", 0, 0, 820, 190, 1.4)
 	ribbonImage.ImageColor3 = theme.Color:Lerp(Color3.new(1, 1, 1), 0.35)
-	text(ribbon, `Seizoen {number}`, 410, 18, 30, { Align = 0.5, Color = CREAM })
+	text(ribbon, `{Season.Name} - Seizoen {number}`, 410, 18, 30, { Align = 0.5, Color = CREAM })
 	text(ribbon, theme.Name, 410, 54, 62, { Align = 0.5 })
 	pop(ribbon, 0.4, 0.35)
 
@@ -638,8 +634,8 @@ local function render(view: View)
 		{ Align = 0.5, Color = SOFT }
 	)
 
-	buildTrack(view, content, pass, number)
-	buildChallenges(view, content, pass)
+	buildTrack(view, content, pass)
+	buildEarn(view, content, data, pass)
 	buildButtons(view, content, data, pass)
 
 	local scroll = view.Scroll
@@ -685,12 +681,8 @@ function BattlePassUI.update()
 		return
 	end
 	local now = ProfileClient.now()
-	local _, number = passNow(data)
 	if view.Timer then
-		view.Timer:set(`Eindigt over {formatLong(Season.endsAt(number) - now)}`)
-	end
-	if view.ResetTimer then
-		view.ResetTimer:set(`Nieuw over {ProfileClient.formatLeft(Progression.nextDayAt(now) - now)}`)
+		view.Timer:set(`Eindigt over {formatLong(Season.endsAt(Season.number(now)) - now)}`)
 	end
 end
 
@@ -760,8 +752,13 @@ function BattlePassUI.readyCount(): number
 	if not data then
 		return 0
 	end
-	local pass = passNow(data)
-	return Season.claimable(pass)
+	return Season.claimable(passNow(data))
+end
+
+-- XP van de pas van dit seizoen (0 als het profiel nog bij een vorig seizoen hoort).
+function BattlePassUI.passXp(): number
+	local data = ProfileClient.get()
+	return if data then passNow(data).Xp else 0
 end
 
 function BattlePassUI.init(columnFrame: Frame, showToast: (string) -> ())

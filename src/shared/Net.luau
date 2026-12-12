@@ -21,6 +21,9 @@ local names: { [string]: string } = {
 	-- server -> client: begin en einde van een gevecht
 	BattleEvent = "BattleEvent",
 
+	-- client -> server: speluitleg ("start", opnieuw?) / ("next", stapnummer) / ("skip")
+	TutorialAction = "TutorialAction",
+
 	-- Lobby
 	-- client -> server: (actie, argument1, argument2), bijv. ("Upgrade", "Sokkolino")
 	LobbyAction = "LobbyAction",
@@ -36,6 +39,10 @@ local names: { [string]: string } = {
 	Notice = "Notice",
 	-- server -> client: ({ { Name, Trophies, UserId } }) de ranglijst
 	LeaderboardData = "LeaderboardData",
+	-- server -> client: (Shop.ShopInfo) winkelinstellingen voor deze speler (NL/BE-regels, VIP, prijzen)
+	ShopInfo = "ShopInfo",
+	-- server -> client: (Shop.ShopResult) iets gekocht of een pas-beloning gepakt
+	ShopResult = "ShopResult",
 	-- server -> client: (PublicProfile of nil) profiel van een andere speler (na "ViewProfile")
 	PublicProfile = "PublicProfile",
 }

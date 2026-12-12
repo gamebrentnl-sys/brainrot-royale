@@ -4,8 +4,8 @@
 -- Wil je het gevecht sneller, langer of anders? Pas dan de getallen hieronder aan.
 
 local GameConfig = {
-	GameName = "Brainrot Royale",
-	Version = "0.4.0",
+	GameName = "Aura Royale", -- werktitel (anime-thema); "Anime Royale" is al bezet op Roblox
+	Version = "0.5.0",
 	ResourceName = "Aura",
 
 	Battle = {
@@ -25,6 +25,22 @@ local GameConfig = {
 		HandSize = 4,
 		-- Hoe lang een troep stilstaat na het neerzetten.
 		DeployTime = 1,
+	},
+
+	-- Speluitleg (tutorial) voor nieuwe spelers: een oefengevecht met uitleg stap voor stap.
+	Tutorial = {
+		-- false = nieuwe spelers beginnen meteen in de lobby.
+		Enabled = true,
+		-- Torens van de oefenbot: levens en schade (1 = normaal, 0.5 = de helft).
+		EnemyTowerHp = 0.7,
+		EnemyTowerDamage = 0.5,
+		-- De oefenbot speelt pas na zoveel seconden vrij spel een held, daarna om de zoveel seconden.
+		BotFirstDelay = 6,
+		BotInterval = 12,
+		-- Duurste kaart die de oefenbot mag spelen.
+		BotMaxCost = 3,
+		-- Kist die je krijgt als je de uitleg af hebt (of overslaat).
+		RewardChest = "Golden",
 	},
 
 	-- Online 1v1: een tegenstander zoeken met ongeveer evenveel trofeeën.

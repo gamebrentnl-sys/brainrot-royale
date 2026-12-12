@@ -1,5 +1,5 @@
 --!strict
--- Homescherm v3 (Supercell-achtige stijl), precies volgens de goedgekeurde mockup
+-- Homescherm v3 (Supercell-achtige stijl, anime-thema), volgens de goedgekeurde mockup
 -- (/mnt/project-files/ui-v3/mockup-home-v3-1080x1920.png, tekenscripts in tools/ui_v3).
 -- Alle maten zijn mockup-pixels (scherm 1080 breed), net als de gevechts-HUD (Hud.luau).
 -- Kisten, munt, gem, trofee, schild en tab-iconen zijn 3D-renders (tools/ui_v3/render3d).
@@ -15,11 +15,13 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
 
+local Challenges = require(ReplicatedStorage.Shared.Challenges)
 local Progression = require(ReplicatedStorage.Shared.Progression)
-local Season = require(ReplicatedStorage.Shared.Season)
 local Hud = require(script.Parent.Hud)
 local LobbyAtlas = require(script.Parent.LobbyAtlas)
 local ProfileClient = require(script.Parent.ProfileClient)
+local Theme = require(script.Parent.Theme)
+local Petals = require(script.Parent.Petals)
 
 local HomeScreen = {}
 
@@ -37,10 +39,10 @@ HomeScreen.TopHeight = TOP_H
 local LABEL = Color3.fromRGB(255, 246, 216)
 local INK_GOLD = Color3.fromRGB(58, 26, 4)
 local INK_GREEN = Color3.fromRGB(18, 61, 16)
-local INK_ORANGE = Color3.fromRGB(90, 35, 6)
+local INK_ORANGE = Theme.InkVermilion -- inkt op het vermiljoen arena-lint
 local OPEN_GREEN = Color3.fromRGB(170, 255, 140)
-local MUTED = Color3.fromRGB(79, 92, 176)
-local MUTED_INK = Color3.fromRGB(10, 14, 54)
+local MUTED = Color3.fromRGB(122, 98, 196)
+local MUTED_INK = Color3.fromRGB(22, 10, 54)
 local DIM = Color3.fromRGB(217, 217, 217)
 
 local TABS = { "Kaarten", "Gevecht", "Ranglijst" }
@@ -65,9 +67,10 @@ export type Callbacks = {
 	onCrown: () -> (),
 	onSlot: (index: number) -> (),
 	onShop: () -> (),
+	onPass: () -> (),
 	onDaily: () -> (),
 	onGift: () -> (),
-	onPass: () -> (),
+	onChallenges: () -> (),
 	onSettings: () -> (),
 	onProfile: () -> (),
 }
@@ -108,6 +111,9 @@ local arenaNumber: Hud.Text
 local arenaName: Hud.Text
 local roadFill: ImageLabel
 local roadText: Hud.Text
+local roadBadge: ImageLabel
+local roadBadgeText: Hud.Text
+local roadTrophy: ImageLabel
 local battleFace: Frame
 local slots: { SlotView } = {}
 local free: { Chest: ImageLabel, Sub: Hud.Text, Badge: ImageLabel, BadgeText: Hud.Text, Ready: boolean }
@@ -139,6 +145,9 @@ type SideButton = {
 local sideCanvas: Frame
 local dailyButton: SideButton
 local giftButton: SideButton
+local challengeButton: SideButton
+-- Rechts naast de arena: winkel en Aura Pass.
+local shopButton: SideButton
 local passButton: SideButton
 
 ---------------------------------------------------------------------------
@@ -327,7 +336,7 @@ local function buildTop(column: Frame)
 	local shade = Instance.new("Frame")
 	shade.Name = "Shade"
 	shade.BorderSizePixel = 0
-	shade.BackgroundColor3 = Color3.fromRGB(11, 18, 80)
+	shade.BackgroundColor3 = Theme.Night
 	shade.Size = UDim2.fromScale(1, 1)
 	shade.ZIndex = 0
 	local fade = Instance.new("UIGradient")
@@ -409,12 +418,7 @@ local function buildBackground()
 	bg.ZIndex = 0
 	local g = Instance.new("UIGradient")
 	g.Rotation = 90
-	g.Color = ColorSequence.new({
-		ColorSequenceKeypoint.new(0, Color3.fromRGB(20, 48, 126)),
-		ColorSequenceKeypoint.new(0.4, Color3.fromRGB(44, 98, 214)),
-		ColorSequenceKeypoint.new(0.75, Color3.fromRGB(31, 63, 166)),
-		ColorSequenceKeypoint.new(1, Color3.fromRGB(16, 26, 90)),
-	})
+	g.Color = Theme.HomeSky
 	g.Parent = bg
 	bg.Parent = homeLayer
 	-- Lichtgloed achter de arena.
@@ -424,11 +428,31 @@ local function buildBackground()
 	glow.AnchorPoint = Vector2.new(0.5, 0.5)
 	glow.Position = UDim2.fromScale(0.5, 0.34)
 	glow.Size = UDim2.fromScale(1.24, 0.6)
-	glow.ImageColor3 = Color3.fromRGB(168, 220, 255)
-	glow.ImageTransparency = 0.45
+	glow.ImageColor3 = Theme.HomeGlow
+	glow.ImageTransparency = 0.4
 	glow.ZIndex = 0
 	glow.Parent = homeLayer
 	Hud.apply(glow, "glow")
+	if Hud.hasAnime() then
+		-- Heel zachte seigaiha-golfjes (Japans patroon) onderin, en dwarrelende sakura-blaadjes.
+		local waves = Instance.new("ImageLabel")
+		waves.Name = "Waves"
+		waves.BackgroundTransparency = 1
+		waves.AnchorPoint = Vector2.new(0, 1)
+		waves.Position = UDim2.fromScale(0, 1)
+		waves.Size = UDim2.fromScale(1, 0.55)
+		waves.ImageTransparency = 0.94
+		waves.ZIndex = 0
+		Hud.apply(waves, "waveTile")
+		waves.ScaleType = Enum.ScaleType.Tile
+		waves.TileSize = UDim2.fromScale(0.12, 0.12 * 1080 / (1920 * 0.55))
+		local fade = Instance.new("UIGradient")
+		fade.Rotation = 90
+		fade.Transparency = NumberSequence.new(1, 0)
+		fade.Parent = waves
+		waves.Parent = homeLayer
+		Petals.start(homeLayer, { Count = 14, ZIndex = 1, Size = 0.03 })
+	end
 end
 
 -- Ronde knop met 3D-icoon, label en een pil eronder (mockup-beloningen.png, links naast de arena).
@@ -459,8 +483,11 @@ local function buildSideButtons()
 	sideCanvas = canvas(homeLayer, "SideButtons", 800, 0, 2)
 	dailyButton = buildSideButton(336, "DailyButton", "calendar", "Dagelijks", cb.onDaily)
 	giftButton = buildSideButton(566, "GiftButton", "gift", "Cadeau", cb.onGift)
-	-- Rechts, gespiegeld tegenover de dagelijkse beloning: de seizoenspas.
-	passButton = buildSideButton(336, "PassButton", "crownBigOn", "Seizoen", cb.onPass, W - 22 - 150)
+	-- Rechts naast de arena: dagelijkse en wekelijkse challenges.
+	challengeButton = buildSideButton(336, "ChallengeButton", "medal", "Missies", cb.onChallenges, W - 22 - 150)
+	-- Daaronder: winkel en Aura Pass.
+	shopButton = buildSideButton(566, "ShopButton", "gem_pile", "Winkel", cb.onShop, W - 22 - 150)
+	passButton = buildSideButton(796, "PassButton", "crownBigOn", "Aura Pass", cb.onPass, W - 22 - 150)
 end
 
 local function buildHome(column: Frame)
@@ -476,8 +503,7 @@ local function buildHome(column: Frame)
 	homeTop = canvas(homeLayer, "HomeTop", HOME_TOP_H, 0, 1)
 	local ribbon = pressable(homeTop, "Arena", 170, 150, 740, 149, cb.onArena)
 	image(ribbon, "ribbonRare", 0, 0, 740, 149, 1.24)
-	arenaNumber =
-		text(ribbon, "Arena 1", 370, 13, 26, { Align = 0.5, Color = Color3.fromRGB(255, 240, 208), Ink = INK_ORANGE })
+	arenaNumber = text(ribbon, "Arena 1", 370, 13, 26, { Align = 0.5, Color = Theme.SakuraLight, Ink = INK_ORANGE })
 	arenaName = text(ribbon, "", 370, 46, 56, { Align = 0.5 })
 
 	-- Midden: de 3D-arena (eigen plaatje), met een zachte schaduw eronder. Plek wordt in fit() gezet.
@@ -520,8 +546,11 @@ local function buildHome(column: Frame)
 	local road = pressable(bottom, "TrophyRoad", 110, by(990), 810, 100, cb.onArena)
 	image(road, "barTrack", 60, 22, 740, 54, 1.5)
 	roadFill = image(road, "barGold", 64, 26, 732, 46, 1.64, 2)
-	fit(road, "trophy", 8, 0, 92, 96, 3)
+	roadTrophy = fit(road, "trophy", 8, 0, 92, 96, 3)
 	roadText = text(road, "", 430, 33, 32, { Align = 0.5 })
+	-- Rood bolletje: zoveel beloningen liggen klaar op de trofeeënweg.
+	roadBadge = image(road, "badge", 770, -14, 52, 52, nil, 7)
+	roadBadgeText = text(road, "", 796, -8, 30, { Align = 0.5 }, 8)
 
 	battleFace = pressable(bottom, "BattleButton", 276, by(1100), 528, 196, cb.onBattle)
 	image(battleFace, "buttonBigGold", 0, 0, 528, 196, 1.5)
@@ -561,7 +590,7 @@ local function buildHome(column: Frame)
 	-- Donkere bak achter de kistvakken.
 	local tray = Hud.frame(bottom, "Tray", 10, by(1340), 1060, 334)
 	tray.BackgroundTransparency = 0.45
-	tray.BackgroundColor3 = Color3.fromRGB(10, 17, 80)
+	tray.BackgroundColor3 = Theme.NightDeep
 	tray.ZIndex = 0
 	local corner = Instance.new("UICorner")
 	corner.CornerRadius = UDim.new(0.084, 0)
@@ -584,7 +613,7 @@ local function buildNav(column: Frame)
 	for _, x in { 358, 718 } do
 		local line = Hud.frame(navCanvas, "Separator", x, 52, 4, 180)
 		line.BackgroundTransparency = 0.4
-		line.BackgroundColor3 = Color3.fromRGB(11, 15, 58)
+		line.BackgroundColor3 = Theme.NightDeep
 		line.ZIndex = 1
 	end
 	navActive = image(navCanvas, "navActive", navX(2) - 180, 0, 360, 248, 1.2, 2)
@@ -816,20 +845,6 @@ end
 -- Dagelijkse beloning en speeltijd-cadeau op de zijknoppen (aftellen of "Pak!").
 function HomeScreen.updateRewards()
 	local now = ProfileClient.now()
-	local data = ProfileClient.get()
-	if data then
-		local number = Season.number(now)
-		local pass = if type(data.Pass) == "table" and data.Pass.Season == number
-			then data.Pass
-			else Progression.emptyPass(number)
-		local claimable = Season.claimable(pass)
-		if claimable > 0 then
-			setSide(passButton, true, "Pak!", tostring(claimable))
-		else
-			local tier = Season.tierFor(pass.Xp)
-			setSide(passButton, false, `Tier {tier}`, "")
-		end
-	end
 	local tomorrow = ProfileClient.formatLeft(Progression.nextDayAt(now) - now)
 	if ProfileClient.dailyReady() then
 		setSide(dailyButton, true, "Pak!", "!")
@@ -844,6 +859,33 @@ function HomeScreen.updateRewards()
 	else
 		setSide(giftButton, false, tomorrow, "")
 	end
+	local data = ProfileClient.get()
+	local day = Progression.dayIndex(now)
+	local challenges = if data then data.Challenges else nil
+	local claimable = Challenges.readyCount(challenges, day)
+	if claimable > 0 then
+		setSide(challengeButton, true, "Pak!", tostring(claimable))
+	elseif challenges and challenges.Day == day then
+		local done = 0
+		for _, slot in challenges.Daily do
+			if slot.Claimed then
+				done += 1
+			end
+		end
+		setSide(challengeButton, false, `{done}/{#challenges.Daily}`, "")
+	else
+		setSide(challengeButton, false, "", "")
+	end
+end
+
+-- Winkel en Aura Pass op de rechter zijknoppen. `shopFree` = gratis deal ligt klaar,
+-- `passReady` = aantal pas-beloningen dat je kunt pakken.
+function HomeScreen.setShopState(shopFree: boolean, shopSub: string, passReady: number, passSub: string)
+	if not shopButton then
+		return
+	end
+	setSide(shopButton, shopFree, if shopFree then "Gratis!" else shopSub, "!")
+	setSide(passButton, passReady > 0, if passReady > 0 then "Pak!" else passSub, tostring(passReady))
 end
 
 function HomeScreen.refresh(data: Progression.ProfileData, badgeCount: number)
@@ -871,6 +913,11 @@ function HomeScreen.refresh(data: Progression.ProfileData, badgeCount: number)
 		setFill(roadFill, 64, 26, 732, 46, 1)
 		roadText:set(tostring(data.Trophies))
 	end
+
+	local roadReady = Progression.roadReady(data)
+	roadBadge.Visible = roadReady > 0
+	roadBadgeText:setVisible(roadReady > 0)
+	roadBadgeText:set(tostring(roadReady))
 
 	deckBadge.Visible = badgeCount > 0
 	deckBadgeText:setVisible(badgeCount > 0)
@@ -917,14 +964,27 @@ function HomeScreen.step(_dt: number)
 		end
 	end
 	free.Chest.Rotation = if free.Ready then wobble(t, 0.9) else 0
-	for i, side in { dailyButton, giftButton, passButton } do
+	for i, side in { dailyButton, giftButton, challengeButton, shopButton, passButton } do
 		side.Icon.Rotation = if side.Ready then wobble(t, 0.5 + i * 0.6) else 0
 		if side.Ready then
 			side.Rays.Rotation = (t * 25) % 360
 		end
 	end
 	crown.Chest.Rotation = if crown.Ready then wobble(t, 1.3) else 0
-	for _, badge in { free.Badge, crown.Badge, deckBadge, dailyButton.Badge, giftButton.Badge, passButton.Badge } do
+	roadTrophy.Rotation = if roadBadge.Visible then wobble(t, 0.2) else 0
+	for _, badge in
+		{
+			free.Badge,
+			crown.Badge,
+			deckBadge,
+			roadBadge,
+			dailyButton.Badge,
+			giftButton.Badge,
+			challengeButton.Badge,
+			shopButton.Badge,
+			passButton.Badge,
+		}
+	do
 		if badge.Visible then
 			badge.Rotation = math.sin(t * 4) * 4
 		end
