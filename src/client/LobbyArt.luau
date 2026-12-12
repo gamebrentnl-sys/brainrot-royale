@@ -573,14 +573,30 @@ end
 -- Pop-up
 ----------------------------------------------------------------------------------------------------
 
-export type Popup = { Root: Frame, Panel: Frame, Body: Frame, Title: TextLabel, Close: TextButton }
+export type Popup = { Root: TextButton, Panel: Frame, Body: Frame, Title: TextLabel, Close: TextButton }
 
 -- Donker scherm met een paneel in het midden, een titelbalk en een sluitknop.
+local currentPopup: Instance? = nil
+
 function LobbyArt.popup(parent: Instance, title: string, width: number, height: number, color: Color3?): Popup
-	local root = UIKit.frame(parent, "Popup", UDim2.fromScale(1, 1), UDim2.fromScale(0, 0), Color3.new(0, 0, 0))
+	-- Maar één popup tegelijk: een nieuwe vervangt de vorige.
+	if currentPopup and currentPopup.Parent then
+		currentPopup:Destroy()
+	end
+	-- De achtergrond is een knop: zo vangt hij alle tikken op (een Frame met
+	-- Active laat tikken op knoppen eronder soms door) en tikken naast het
+	-- paneel sluit de popup.
+	local root = Instance.new("TextButton")
+	root.Name = "Popup"
+	root.Text = ""
+	root.AutoButtonColor = false
+	root.BorderSizePixel = 0
+	root.Size = UDim2.fromScale(1, 1)
+	root.BackgroundColor3 = Color3.new(0, 0, 0)
 	root.BackgroundTransparency = 0.45
-	root.Active = true
 	root.ZIndex = 50
+	root.Parent = parent
+	currentPopup = root
 	local panel = UIKit.plate(
 		root,
 		"Panel",
@@ -595,6 +611,15 @@ function LobbyArt.popup(parent: Instance, title: string, width: number, height: 
 			child.ZIndex = 51
 		end
 	end
+	-- Onzichtbare knop onder de inhoud: tikken op het paneel zelf sluit niets.
+	local blocker = Instance.new("TextButton")
+	blocker.Name = "Blocker"
+	blocker.Text = ""
+	blocker.AutoButtonColor = false
+	blocker.BackgroundTransparency = 1
+	blocker.Size = UDim2.fromScale(1, 1)
+	blocker.ZIndex = 51
+	blocker.Parent = panel
 	local header = UIKit.frame(panel, "Header", UDim2.new(1, -12, 0, 40), UDim2.fromOffset(6, 6), C.Ink)
 	header.BackgroundTransparency = 0.6
 	header.ZIndex = 52
@@ -623,9 +648,13 @@ function LobbyArt.popup(parent: Instance, title: string, width: number, height: 
 	body.ZIndex = 52
 
 	local function dismiss()
+		if currentPopup == root then
+			currentPopup = nil
+		end
 		root:Destroy()
 	end
 	close.Activated:Connect(dismiss)
+	root.Activated:Connect(dismiss)
 	UIKit.pop(panel, 0.6, 0.3)
 	return { Root = root, Panel = panel, Body = body, Title = titleLabel, Close = close }
 end

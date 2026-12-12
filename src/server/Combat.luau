@@ -18,8 +18,23 @@ local Combat = {}
 -- Hoe lang een opgeroepen troep (uit een gebouw of bij sterven) stilstaat.
 local SPAWNED_DEPLOY_TIME = 0.4
 
+-- Torens zijn vierkant: een koningstoren is 4x4 tegels, een zijtoren 3x3.
+-- `Radius` van een toren is de halve breedte van dat vierkant.
+-- Afstand van punt (x, y) tot het vierkant van een toren (0 als het punt erin ligt).
+local function towerBoxDistance(tower: Entity, x: number, y: number): number
+	local h = tower.Radius
+	local dx = math.max(math.abs(x - tower.X) - h, 0)
+	local dy = math.max(math.abs(y - tower.Y) - h, 0)
+	return math.sqrt(dx * dx + dy * dy)
+end
+
 -- Afstand tussen de randen van twee entities.
+-- Valt een troep een toren aan, dan telt de rand van het torenvierkant
+-- (anders kan een troep die schuin bij de hoek staat er nooit bij).
 function Combat.edgeDistance(a: Entity, b: Entity): number
+	if b.IsTower and not a.IsTower then
+		return towerBoxDistance(b, a.X, a.Y) - a.Radius
+	end
 	local dx, dy = a.X - b.X, a.Y - b.Y
 	return math.sqrt(dx * dx + dy * dy) - a.Radius - b.Radius
 end
@@ -73,6 +88,136 @@ local function nextWaypoint(unit: Entity, tx: number, ty: number): (number, numb
 		return bridgeX, exitY
 	end
 	return bridgeX, entryY
+end
+
+-- Snijdt het lijnstuk van (px, py) naar (qx, qy) het vierkant rond (cx, cy) met halve breedte h?
+local function segmentHitsBox(
+	px: number,
+	py: number,
+	qx: number,
+	qy: number,
+	cx: number,
+	cy: number,
+	h: number
+): boolean
+	local tMin, tMax = 0, 1
+	local d = { qx - px, qy - py }
+	local p = { px, py }
+	local c = { cx, cy }
+	for axis = 1, 2 do
+		local lo, hi = c[axis] - h, c[axis] + h
+		if math.abs(d[axis]) < 1e-6 then
+			if p[axis] <= lo or p[axis] >= hi then
+				return false
+			end
+		else
+			local t1 = (lo - p[axis]) / d[axis]
+			local t2 = (hi - p[axis]) / d[axis]
+			if t1 > t2 then
+				t1, t2 = t2, t1
+			end
+			tMin = math.max(tMin, t1)
+			tMax = math.min(tMax, t2)
+			if tMin >= tMax then
+				return false
+			end
+		end
+	end
+	return true
+end
+
+-- Hoeveel ruimte een troep houdt rond een toren als hij eromheen loopt.
+local TOWER_CLEARANCE = 0.1
+local CORNER_MARGIN = 0.2
+
+-- Staat er een toren tussen de troep en zijn volgende punt? Dan lopen we via
+-- de handigste hoek van die toren eromheen. Vliegende troepen vliegen erover.
+local function avoidTowers(battle: Battle, unit: Entity, target: Entity, wx: number, wy: number): (number, number)
+	if unit.Flying then
+		return wx, wy
+	end
+	local blocker: Entity? = nil
+	local blockerDistance = math.huge
+	for _, e in battle.Entities do
+		if e.IsTower and e.Alive and e ~= target then
+			local h = e.Radius + unit.Radius + TOWER_CLEARANCE - 0.02
+			if segmentHitsBox(unit.X, unit.Y, wx, wy, e.X, e.Y, h) then
+				local d = towerBoxDistance(e, unit.X, unit.Y)
+				if d < blockerDistance then
+					blockerDistance = d
+					blocker = e
+				end
+			end
+		end
+	end
+	if not blocker then
+		return wx, wy
+	end
+
+	local h = blocker.Radius + unit.Radius + TOWER_CLEARANCE
+	local reach = h + CORNER_MARGIN
+	-- Staat de troep al tegen de toren aan (bijvoorbeeld klem tussen toren en rand),
+	-- dan glijdt hij langs de kant waar hij staat naar een van de twee hoeken daar.
+	local ox, oy = unit.X - blocker.X, unit.Y - blocker.Y
+	local touching = math.abs(ox) < h - 0.02 and math.abs(oy) < h - 0.02
+	local faceIsX = math.abs(ox) >= math.abs(oy)
+	local bestX, bestY = wx, wy
+	local bestCost = math.huge
+	local bestSeesGoal = false
+	for _, sx in { -1, 1 } do
+		for _, sy in { -1, 1 } do
+			local cx = math.clamp(blocker.X + sx * reach, unit.Radius, ArenaLayout.Width - unit.Radius)
+			local cy = math.clamp(blocker.Y + sy * reach, unit.Radius, ArenaLayout.Length - unit.Radius)
+			local toCorner = math.sqrt((cx - unit.X) ^ 2 + (cy - unit.Y) ^ 2)
+			local usable
+			if toCorner < 0.1 then
+				-- Hier staan we al: geen doel meer.
+				usable = false
+			elseif touching then
+				usable = if faceIsX then sx * ox > 0 else sy * oy > 0
+			else
+				-- Alleen hoeken waar we in een rechte lijn heen kunnen zonder door de toren te gaan.
+				usable = not segmentHitsBox(unit.X, unit.Y, cx, cy, blocker.X, blocker.Y, h - 0.02)
+			end
+			if usable then
+				-- Liefst een hoek van waaruit je het doel vrij ziet; anders de kortste.
+				local seesGoal = not segmentHitsBox(cx, cy, wx, wy, blocker.X, blocker.Y, h - 0.02)
+				local cost = toCorner + math.sqrt((wx - cx) ^ 2 + (wy - cy) ^ 2)
+				if (seesGoal and not bestSeesGoal) or (seesGoal == bestSeesGoal and cost < bestCost - 1e-4) then
+					bestCost = cost
+					bestSeesGoal = seesGoal
+					bestX, bestY = cx, cy
+				end
+			end
+		end
+	end
+	return bestX, bestY
+end
+
+-- Duwt een lopende troep helemaal uit het vierkant van een toren.
+local function pushOutOfTower(unit: Entity, tower: Entity)
+	local h = tower.Radius
+	local r = unit.Radius
+	local qx = math.clamp(unit.X, tower.X - h, tower.X + h)
+	local qy = math.clamp(unit.Y, tower.Y - h, tower.Y + h)
+	local dx, dy = unit.X - qx, unit.Y - qy
+	local d = math.sqrt(dx * dx + dy * dy)
+	if d > 1e-4 then
+		if d < r then
+			unit.X = qx + dx / d * r
+			unit.Y = qy + dy / d * r
+		end
+		return
+	end
+	-- Middelpunt zit in de toren: via de kortste kant eruit.
+	local ox, oy = unit.X - tower.X, unit.Y - tower.Y
+	local outX = h + r - math.abs(ox)
+	local outY = h + r - math.abs(oy)
+	if outX < outY then
+		unit.X = tower.X + (if ox < 0 then -1 else 1) * (h + r)
+	else
+		unit.Y = tower.Y + (if oy < 0 then -1 else 1) * (h + r)
+	end
 end
 
 -- Mag `unit` dit doel aanvallen?
@@ -287,6 +432,7 @@ local function updateTroop(battle: Battle, unit: Entity, dt: number)
 	speed *= slowFactor * Twists.speedFactor(battle, unit)
 
 	local wx, wy = nextWaypoint(unit, target.X, target.Y)
+	wx, wy = avoidTowers(battle, unit, target, wx, wy)
 	local dx, dy = wx - unit.X, wy - unit.Y
 	local distance = math.sqrt(dx * dx + dy * dy)
 	if distance > 0.001 then
@@ -371,7 +517,14 @@ local function separate(battle: Battle)
 		if a.Alive then
 			for j = i + 1, #entities do
 				local b = entities[j]
-				if b.Alive and a.Flying == b.Flying and not (isStatic(a) and isStatic(b)) then
+				-- Torens tegen lopende troepen gaat apart (vierkant, zie hieronder).
+				if
+					b.Alive
+					and a.Flying == b.Flying
+					and not (isStatic(a) and isStatic(b))
+					and not a.IsTower
+					and not b.IsTower
+				then
 					local dx, dy = b.X - a.X, b.Y - a.Y
 					local d = math.sqrt(dx * dx + dy * dy)
 					local overlap = a.Radius + b.Radius - d
@@ -418,6 +571,17 @@ local function separate(battle: Battle)
 				else
 					local mid = (ArenaLayout.RiverMinY + ArenaLayout.RiverMaxY) / 2
 					e.Y = if e.Y < mid then ArenaLayout.RiverMinY else ArenaLayout.RiverMaxY
+				end
+			end
+		end
+	end
+
+	-- Lopende troepen kunnen nooit door een toren heen (vliegers wel eroverheen).
+	for _, tower in entities do
+		if tower.Alive and tower.IsTower then
+			for _, e in entities do
+				if e.Alive and not e.Flying and not isStatic(e) then
+					pushOutOfTower(e, tower)
 				end
 			end
 		end
