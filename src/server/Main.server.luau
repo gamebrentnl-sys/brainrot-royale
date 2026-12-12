@@ -119,6 +119,22 @@ local function setupFor(player: Player): ServerTypes.SideSetup?
 end
 
 -- Start een gevecht. `p2` = nil betekent: tegen de bot.
+-- Welke arena ziet deze speler? Je allereerste gevecht is in de Trainingsdojo (arena 0), daarna de arena
+-- die bij je trofeeën hoort. In Studio kun je met GameConfig.StudioArena elke arena bekijken.
+local function arenaToShow(data: Progression.ProfileData?): (number, string)
+	local index = 1
+	if GameConfig.StudioArena ~= nil and RunService:IsStudio() then
+		index = GameConfig.StudioArena
+	elseif data then
+		index = if data.Battles == 0 then 0 else Progression.arenaFor(data.Trophies).Index
+	end
+	if index == 0 then
+		return 0, "Trainingsdojo"
+	end
+	local arena = Progression.Arenas[index]
+	return index, if arena then arena.Name else ""
+end
+
 local function startMatch(p1: Player, p2: Player?)
 	local data1 = PlayerData.get(p1)
 	local setup1 = setupFor(p1)
@@ -168,6 +184,7 @@ local function startMatch(p1: Player, p2: Player?)
 		sideOf[player] = side
 		local other = match.Players[3 - side]
 		local data = PlayerData.get(player)
+		local arenaIndex, arenaTitle = arenaToShow(data)
 		sendStatus(player, { state = "found", opponent = if other then other.DisplayName else "Bot" })
 		remotes.BattleEvent:FireClient(player, {
 			kind = "start",
@@ -177,7 +194,8 @@ local function startMatch(p1: Player, p2: Player?)
 			towerLevels = { setups[side].TowerLevel, setups[3 - side].TowerLevel },
 			opponentName = if other then other.DisplayName else "Bot",
 			online = match.Online,
-			arenaTitle = if data then Progression.arenaFor(data.Trophies).Name else "",
+			arenaTitle = arenaTitle,
+			arenaIndex = arenaIndex,
 		})
 	end
 	local who = if p2 then `{p1.Name} tegen {p2.Name}` else `{p1.Name} tegen de bot`

@@ -137,7 +137,7 @@ remotes.BattleEvent.OnClientEvent:Connect(function(event: BattleTypes.BattleEven
 		if battleGui then
 			battleGui.Enabled = true
 		end
-		BattleRenderer.start(origin, event.towerLevels)
+		BattleRenderer.start(origin, event.towerLevels, event.arenaIndex)
 		BattleAudio.start()
 		Placement.start(origin)
 		BattleUI.showStart(event)
