@@ -14,3 +14,9 @@ LUAU=/pad/naar/luau tools/ui_sim/run.sh mix 960
 - Niet nagebootst: 3D-held (ViewportFrame, getekend als stippelvak), blaadjes, animaties en de
   verschuiving van de glansstreep. Alleen `client/Audio`, `CharacterModels`, `Petals` en `ProfileClient`
   zijn vervangen door stubs (`stubs.luau`).
+
+## Kaartdetail-popup
+
+`tools/ui_sim/run.sh card_ready 960` (ook `card_epic`, `card_locked`) draait de echte
+`src/client/CardPopup.luau` met een voorbeeldkaart (`scen_card_*.luau`). TextLabels (beschrijving,
+sterren, stat-tekens) worden met een gewoon lettertype benaderd; in Roblox is dat FredokaOne/GothamBlack.

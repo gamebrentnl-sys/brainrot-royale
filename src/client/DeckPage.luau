@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Cards = require(ReplicatedStorage.Shared.Cards)
 local Progression = require(ReplicatedStorage.Shared.Progression)
+local CardPopup = require(script.Parent.CardPopup)
 local EmotePage = require(script.Parent.EmotePage)
 local LobbyArt = require(script.Parent.LobbyArt)
 local ProfileClient = require(script.Parent.ProfileClient)
@@ -193,135 +194,41 @@ local function openCard(cardId: string, deckSlot: number?)
 		ProfileClient.send("SeenCard", cardId)
 	end
 
-	local rarityColor = LobbyArt.RarityColors[card.Rarity] or C.White
 	local rows = statRows(card, if entry then entry.Level else 1)
 	table.insert(rows, 1, { "Kosten", `{card.Cost} Aura`, "" })
-	local CELL_W, CELL_H = 188, 38
-	local lines = math.ceil(#rows / 2)
-	-- Meer stats = iets hogere popup (bij 4 regels is hij even hoog als vroeger).
-	local height = 470 + math.max(0, lines - 4) * CELL_H
-	local popup = LobbyArt.popup(ctx.Overlay, card.Name, 392, height, LobbyArt.shade(rarityColor, 0.35))
-	local body = popup.Body
-
-	local tile = LobbyArt.cardTile(body, 130)
-	tile.Root.Position = UDim2.fromOffset(4, 6)
-	LobbyArt.setCardTile(tile, cardId, entry, false)
-
-	local rarityLabel = LobbyArt.label(
-		body,
-		LobbyArt.RarityNames[card.Rarity] or card.Rarity,
-		UDim2.fromOffset(220, 24),
-		UDim2.fromOffset(148, 6),
-		18,
-		2
-	)
-	rarityLabel.TextXAlignment = Enum.TextXAlignment.Left
-	rarityLabel.TextColor3 = rarityColor
-	local levelText = if entry then `Level {entry.Level}` else `Te vinden in {LobbyArt.arenaName(card.Arena)}`
-	local levelLabel = LobbyArt.label(body, levelText, UDim2.fromOffset(220, 22), UDim2.fromOffset(148, 32), 16)
-	levelLabel.TextXAlignment = Enum.TextXAlignment.Left
-	local typeLabel = LobbyArt.label(body, cardType(card), UDim2.fromOffset(220, 20), UDim2.fromOffset(148, 56), 15)
-	typeLabel.TextXAlignment = Enum.TextXAlignment.Left
-	typeLabel.TextColor3 = Color3.fromRGB(200, 210, 255)
-	local description =
-		LobbyArt.label(body, card.Description, UDim2.fromOffset(222, 82), UDim2.fromOffset(148, 80), 14, 1)
-	description.TextWrapped = true
-	description.TextXAlignment = Enum.TextXAlignment.Left
-	description.TextYAlignment = Enum.TextYAlignment.Top
-
-	-- Stats in twee kolommen: naam klein erboven, waarde groot eronder, met in groen wat er bij de
-	-- volgende upgrade bijkomt.
-	local stats = UIKit.frame(body, "Stats", UDim2.new(1, -8, 0, lines * CELL_H + 10), UDim2.fromOffset(4, 168), C.Ink)
-	stats.BackgroundTransparency = 0.6
-	stats.ZIndex = 53
-	UIKit.corner(stats, 6)
-	for i, row in rows do
-		local x = 12 + ((i - 1) % 2) * CELL_W
-		local y = 5 + math.floor((i - 1) / 2) * CELL_H
-		local name = LobbyArt.label(stats, row[1], UDim2.fromOffset(CELL_W - 16, 15), UDim2.fromOffset(x, y), 13)
-		name.TextXAlignment = Enum.TextXAlignment.Left
-		name.TextColor3 = Color3.fromRGB(200, 210, 255)
-		local value = LobbyArt.label(stats, row[2], UDim2.fromOffset(CELL_W - 16, 20), UDim2.fromOffset(x, y + 15), 17)
-		value.TextXAlignment = Enum.TextXAlignment.Left
-		if row[3] ~= "" and entry then
-			value.Text = `{row[2]} <font color="#5BE36A">{row[3]}</font>`
-			value.RichText = true
-		end
-	end
-	local below = 168 + lines * CELL_H + 10 + 12
-
-	if not entry then
-		local hint = LobbyArt.label(
-			body,
-			"Win gevechten en open kisten om deze kaart te vinden!",
-			UDim2.new(1, -20, 0, 44),
-			UDim2.fromOffset(10, below),
-			16
-		)
-		hint.TextWrapped = true
-		return
-	end
-
-	-- Ster: favoriete kaart (staat op je profiel).
 	local isFavorite = data.FavoriteCard == cardId
-	local star = Instance.new("TextButton")
-	star.Name = "Favorite"
-	star.AutoButtonColor = false
-	star.BackgroundColor3 = if isFavorite then C.Gold else C.Ink
-	star.BackgroundTransparency = if isFavorite then 0 else 0.35
-	star.Size = UDim2.fromOffset(40, 40)
-	star.Position = UDim2.fromOffset(102, 0)
-	star.Text = "★"
-	star.Font = Enum.Font.GothamBlack
-	star.TextSize = 26
-	star.TextColor3 = if isFavorite then C.White else Color3.fromRGB(170, 175, 200)
-	star.ZIndex = body.ZIndex + 20
-	star.Parent = body
-	UIKit.corner(star, 20)
-	UIKit.stroke(star, 2.5)
-	star.Activated:Connect(function()
-		ProfileClient.send("SetFavorite", if isFavorite then "" else cardId)
-		ctx.toast(if isFavorite then "Favoriet weggehaald" else `{card.Name} is nu je favoriete kaart!`)
-		popup.Root:Destroy()
-	end)
-
-	-- Knoppen: in je deck zetten en upgraden.
-	local inDeck = table.find(data.Deck, cardId) ~= nil
+	local inDeck = deckSlot ~= nil or table.find(data.Deck, cardId) ~= nil
 	local canUpgrade, enoughCards = LobbyArt.canUpgrade(cardId, entry, data.Gold)
-	local goldCost = Progression.goldNeeded(entry.Level)
-	if not inDeck then
-		local useButton = LobbyArt.button(
-			body,
-			"GEBRUIK",
-			L.Blue,
-			L.BlueDark,
-			UDim2.fromOffset(160, 58),
-			UDim2.new(0.25, 0, 0, below + 16),
-			20
-		)
-		useButton.Activated:Connect(function()
-			popup.Root:Destroy()
+	local goldCost = if entry then Progression.goldNeeded(entry.Level) else nil
+	local cardsNeed = if entry and entry.Level < Progression.MaxLevel
+		then Progression.copiesNeeded(card.Rarity, entry.Level)
+		else nil
+
+	-- Column = waar de lobby-schermen in hangen (de ouder van het pop-up-vlak).
+	local column = ctx.Overlay.Parent or ctx.Overlay
+	CardPopup.open(column, {
+		CardId = cardId,
+		Name = card.Name,
+		Rarity = card.Rarity,
+		RarityName = LobbyArt.RarityNames[card.Rarity] or card.Rarity,
+		TypeName = cardType(card),
+		Description = card.Description,
+		Owned = entry ~= nil,
+		Entry = entry,
+		LevelText = if entry then `Level {entry.Level}` else `Te vinden in {LobbyArt.arenaName(card.Arena)}`,
+		InDeck = inDeck,
+		Favorite = isFavorite,
+		Rows = rows,
+		CardsHave = if entry then entry.Count else 0,
+		CardsNeed = cardsNeed,
+		GoldCost = goldCost,
+		CanUpgrade = canUpgrade,
+		EnoughCards = enoughCards,
+		onUse = function()
+			CardPopup.close()
 			DeckPage.startSwap(cardId)
-		end)
-	end
-	if goldCost then
-		local upgradeButton, face, label = LobbyArt.button(
-			body,
-			"",
-			if canUpgrade then C.Green else L.Grey,
-			if canUpgrade then C.GreenDark else L.GreyDark,
-			UDim2.fromOffset(170, 58),
-			UDim2.new(if inDeck then 0.5 else 0.73, 0, 0, below + 16),
-			18
-		)
-		label.Size = UDim2.new(1, -40, 0.62, 0)
-		label.Position = UDim2.new(0, 34, 0.17, 0)
-		label.Text = if enoughCards then `UPGRADE {goldCost}` else "Meer kaarten nodig"
-		if not enoughCards then
-			UIKit.textSize(label, 14)
-		end
-		LobbyArt.coin(face, 26, UDim2.fromOffset(22, 29))
-		upgradeButton.Activated:Connect(function()
+		end,
+		onUpgrade = function()
 			if not enoughCards then
 				ctx.toast("Je hebt nog niet genoeg kaarten")
 				return
@@ -331,16 +238,14 @@ local function openCard(cardId: string, deckSlot: number?)
 				return
 			end
 			ProfileClient.send("Upgrade", cardId)
-			popup.Root:Destroy()
-		end)
-	else
-		local maxLabel =
-			LobbyArt.label(body, "Hoogste level!", UDim2.new(1, 0, 0, 30), UDim2.fromOffset(0, below), 20, 2)
-		maxLabel.TextColor3 = C.Gold
-	end
-	if deckSlot then
-		levelLabel.Text ..= "  -  in je deck"
-	end
+			CardPopup.close()
+		end,
+		onFavorite = function()
+			ProfileClient.send("SetFavorite", if isFavorite then "" else cardId)
+			ctx.toast(if isFavorite then "Favoriet weggehaald" else `{card.Name} is nu je favoriete kaart!`)
+			CardPopup.close()
+		end,
+	})
 end
 
 ----------------------------------------------------------------------------------------------------
@@ -360,6 +265,7 @@ function DeckPage.startSwap(cardId: string)
 end
 
 function DeckPage.cancelSwap()
+	CardPopup.close()
 	swapCard = nil
 	if swapBanner then
 		swapBanner.Visible = false

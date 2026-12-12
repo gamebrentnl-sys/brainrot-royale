@@ -53,7 +53,7 @@ def gradient(g,base,alpha0):
     return f'linear-gradient({g["rot"]+90}deg,{",".join(stops)})'
 def node(n,pw,ph):
     c=n['c']
-    if c not in('Frame','ImageLabel','TextButton','ViewportFrame') or not n['vis']: return ''
+    if c not in('Frame','ImageLabel','TextButton','ViewportFrame','TextLabel') or not n['vis']: return ''
     kids=n['k']
     sx,ox,sy,oy=n['size']; w=pw*sx+ox; h=ph*sy+oy
     asp=[k for k in kids if k['c']=='UIAspectRatioConstraint']
@@ -67,7 +67,7 @@ def node(n,pw,ph):
     if n['rot']: tr.append(f'rotate({n["rot"]}deg)')
     for k in kids:
         if k['c']=='UIScale' and k['scale']!=1: tr.append(f'scale({k["scale"]})')
-    if tr: st.append('transform:'+' '.join(tr))
+    if tr: st.append('transform:'+' '.join(tr)+f';transform-origin:{n["anchor"][0]*100:.0f}% {n["anchor"][1]*100:.0f}%')
     radius=''
     for k in kids:
         if k['c']=='UICorner':
@@ -100,14 +100,28 @@ def node(n,pw,ph):
                     inner+=f'<div style="position:absolute;inset:0;overflow:hidden;opacity:{op:.3f}">{im}</div>'
     elif c=='ViewportFrame':
         inner+=f'<div style="position:absolute;inset:0;border:2px dashed rgba(255,255,255,.5);border-radius:8px;color:#fff;font:11px sans-serif;display:flex;align-items:center;justify-content:center;text-align:center">3D-held<br>{n.get("card","")}</div>'
+    if c=='TextLabel':
+        sk=[k for k in kids if k['c']=='UIStroke']
+        sh=''
+        if sk:
+            t=sk[0]['th']; col=rgba(sk[0]['sc'])
+            sh='text-shadow:'+','.join(f'{dx*t:.2f}px {dy*t:.2f}px 0 {col}' for dx,dy in [(-1,-1),(1,-1),(-1,1),(1,1),(0,-1),(0,1),(-1,0),(1,0)])+';'
+        fam="'Fredoka',sans-serif" if 'Fredoka' in n['font'] else "'Arial Black',sans-serif"
+        ja={'Left':'flex-start','Right':'flex-end'}.get(n['xa'].split('.')[-1],'center')
+        va={'Top':'flex-start','Bottom':'flex-end'}.get(n['ya'].split('.')[-1],'center')
+        ta={'Left':'left','Right':'right'}.get(n['xa'].split('.')[-1],'center')
+        ws='normal' if n['wrap']=='true' or n['wrap'] is True else 'nowrap'
+        import html as H_
+        inner+=f'<div style="position:absolute;inset:0;display:flex;justify-content:{ja};align-items:{va};text-align:{ta};font-family:{fam};font-weight:700;font-size:{n["ts"]}px;line-height:1.05;color:{rgba(n["tc"])};white-space:{ws};{sh}">{H_.escape(n["text"])}</div>'
     if c in('Frame','TextButton') or (c=='ImageLabel' and not n.get('img')):
         a=1-n['bgt']
-        if c=='TextButton': a=0
+        if c=='TextButton' and n.get('n')!='Dim': a=0
         if a>0.003:
             st.append('background:'+(gradient(grad[0],n['bg'],a) if grad else rgba(n['bg'],a)))
     if radius: st.append(radius)
-    if n['clip']: st.append('overflow:hidden')
-    order=sorted([k for k in kids if k['c'] in('Frame','ImageLabel','TextButton','ViewportFrame')],key=lambda k:k['z'])
+    if n.get('clip'): st.append('overflow:hidden')
+    order=[k for k in kids if k['c'] in('Frame','ImageLabel','TextButton','ViewportFrame','TextLabel')]
+    order=sorted(order,key=lambda k:k['z'])
     for k in order: inner+=node(k,w,h)
     return f'<div data-n="{n["n"]}" style="{";".join(st)}">{inner}</div>'
 tree=json.load(open(f'{OUT}/tree_{scen}.json'))

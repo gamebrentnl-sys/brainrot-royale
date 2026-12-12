@@ -31,8 +31,12 @@ function UDim.new(s, o)
 	return typed("UDim", { Scale = s or 0, Offset = o or 0 })
 end
 UDim2 = {}
+local U2 = {}
+U2.__add = function(a, b)
+	return UDim2.new(a.X.Scale + b.X.Scale, a.X.Offset + b.X.Offset, a.Y.Scale + b.Y.Scale, a.Y.Offset + b.Y.Offset)
+end
 function UDim2.new(xs, xo, ys, yo)
-	return typed("UDim2", { X = UDim.new(xs, xo), Y = UDim.new(ys, yo) })
+	return setmetatable(typed("UDim2", { X = UDim.new(xs, xo), Y = UDim.new(ys, yo) }), U2)
 end
 function UDim2.fromScale(x, y)
 	return UDim2.new(x, 0, y, 0)
@@ -114,13 +118,15 @@ local function signal()
 	return s
 end
 
-local EVENTS = { Activated = 1, MouseButton1Down = 1, MouseButton1Up = 1, MouseLeave = 1, Changed = 1, Event = 1 }
+local EVENTS = { ChildAdded = 1, Destroying = 1, Activated = 1, MouseButton1Down = 1, MouseButton1Up = 1, MouseLeave = 1, Changed = 1, Event = 1 }
 local DEFAULTS = {
 	Visible = true,
 	ZIndex = 1,
 	Rotation = 0,
 	BackgroundTransparency = 0,
 	ImageTransparency = 0,
+	TextTransparency = 0,
+	TextStrokeTransparency = 1,
 	ClipsDescendants = false,
 	Name = "",
 	Image = "",
@@ -192,7 +198,11 @@ function Inst:IsA(c)
 		return true
 	end
 	if c == "GuiObject" then
-		return self._class == "Frame" or self._class == "ImageLabel" or self._class == "TextButton" or self._class == "ViewportFrame"
+		return self._class == "Frame"
+			or self._class == "ImageLabel"
+			or self._class == "TextButton"
+			or self._class == "TextLabel"
+			or self._class == "ViewportFrame"
 	end
 	if c == "GuiButton" then
 		return self._class == "TextButton"
