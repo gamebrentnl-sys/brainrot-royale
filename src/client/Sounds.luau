@@ -78,6 +78,37 @@ local Sounds: { [string]: SoundDef } = {
 	NoteMarimba = { Id = "rbxassetid://140048543216812", Group = "SFX", Volume = 0.5, Voices = 6, Gap = 0.02 },
 	NoteBell = { Id = "rbxassetid://100893802874982", Group = "SFX", Volume = 0.4, Voices = 6, Gap = 0.02 },
 
+	-- Personages (set v3, tools/audio/creatures.py). Leeg Id = nog niet geüpload, dan blijft het stil.
+	-- Stemmen: korte lettergrepen die BattleAudio per kaart tot een eigen "zinnetje" rijgt.
+	VoiceBa = { Id = "", Group = "SFX", Volume = 0.45, Voices = 4, Gap = 0.03 },
+	VoiceTi = { Id = "", Group = "SFX", Volume = 0.42, Voices = 4, Gap = 0.03 },
+	VoiceKo = { Id = "", Group = "SFX", Volume = 0.45, Voices = 4, Gap = 0.03 },
+	VoiceLu = { Id = "", Group = "SFX", Volume = 0.42, Voices = 4, Gap = 0.03 },
+	VoiceMe = { Id = "", Group = "SFX", Volume = 0.42, Voices = 4, Gap = 0.03 },
+	VoiceHurt = { Id = "", Group = "SFX", Volume = 0.3, Voices = 3, Gap = 0.12 },
+	VoiceDie = { Id = "", Group = "SFX", Volume = 0.35, Voices = 3, Gap = 0.12 },
+	VoiceYell = { Id = "", Group = "SFX", Volume = 0.4, Voices = 2, Gap = 0.25 },
+	VoiceLaugh = { Id = "", Group = "SFX", Volume = 0.4, Voices = 2, Gap = 0.3 },
+	-- Materialen, aanloop en bewegen
+	HitMetal = { Id = "", Group = "SFX", Volume = 0.3, Voices = 4, Gap = 0.04 },
+	HitSquish = { Id = "", Group = "SFX", Volume = 0.35, Voices = 4, Gap = 0.04 },
+	HitWood = { Id = "", Group = "SFX", Volume = 0.35, Voices = 3, Gap = 0.05 },
+	WindupWhoosh = { Id = "", Group = "SFX", Volume = 0.3, Voices = 3, Gap = 0.08 },
+	WindupBig = { Id = "", Group = "SFX", Volume = 0.4, Voices = 2, Gap = 0.15 },
+	WindupMagic = { Id = "", Group = "SFX", Volume = 0.25, Voices = 3, Gap = 0.1 },
+	StepLight = { Id = "", Group = "SFX", Volume = 0.18, Voices = 4, Gap = 0.05 },
+	StepHeavy = { Id = "", Group = "SFX", Volume = 0.35, Voices = 3, Gap = 0.12 },
+	StepWheel = { Id = "", Group = "SFX", Volume = 0.2, Voices = 2, Gap = 0.2 },
+	StepBuzz = { Id = "", Group = "SFX", Volume = 0.14, Voices = 3, Gap = 0.15 },
+	-- Spreuken, gebouwen en legendarisch
+	BuildPlace = { Id = "", Group = "SFX", Volume = 0.55, Voices = 2, Gap = 0.1 },
+	SpellFall = { Id = "", Group = "SFX", Volume = 0.45, Voices = 2, Gap = 0.1 },
+	SpellRocket = { Id = "", Group = "SFX", Volume = 0.5, Voices = 2, Gap = 0.1 },
+	SpellPop = { Id = "", Group = "SFX", Volume = 0.5, Voices = 2, Gap = 0.1 },
+	SteamHiss = { Id = "", Group = "SFX", Volume = 0.25, Voices = 3, Gap = 0.08 },
+	ShotStar = { Id = "", Group = "SFX", Volume = 0.4, Voices = 2, Gap = 0.08 },
+	LegendaryArrive = { Id = "", Group = "SFX", Volume = 0.6, Voices = 1, Gap = 0.5 },
+
 	-- Muziek, C-majeur, 128,57 BPM (1 Aura = 6 tellen). Base/Harmony/Melody zijn lagen
 	-- van hetzelfde stuk en lopen samen; Final is de laatste minuut (en overtime).
 	MusicBase = { Id = "rbxassetid://104111778641757", Group = "Music", Volume = 0.45, Looped = true },

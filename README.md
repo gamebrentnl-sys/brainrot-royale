@@ -206,8 +206,9 @@ Alle geluidseffecten en de muziek zijn **zelf gemaakt** met `tools/audio/generat
 muziek van anderen, dus geen rechtenproblemen). De bestanden staan in `assets/audio/` (`.ogg`). Waarom ze zo klinken (één toonsoort, muziek in lagen, beloningen op de tel) staat in het document [Geluidsontwerp](https://claude.ai/artifact/AxEi26SSsyrdecxZoHRoD8).
 De code staat al klaar: zolang een geluid geen ID heeft, blijft het gewoon stil.
 
-**Status:** alle 42 geluiden zijn al geüpload en de IDs staan in `src/client/Sounds.luau`. De stappen hieronder heb je
-alleen nodig voor nieuwe of aangepaste geluiden.
+**Status:** de eerste 51 geluiden zijn geüpload en de IDs staan in `src/client/Sounds.luau`. De 26 geluiden voor de
+personages (stemmen, voetstappen, aanloop, materialen; `tools/audio/creatures.py`) wachten nog op upload: die hebben nog
+`Id = ""`. Gebruik de stappen hieronder.
 
 1. Open je place in Studio en kies **Window > Asset Manager**.
 2. Klik op **Bulk Import** en selecteer alle `.ogg`-bestanden in `assets/audio/` (Ctrl+A in die map). Gratis, maar Roblox
@@ -223,8 +224,8 @@ alleen nodig voor nieuwe of aangepaste geluiden.
 5. Kopieer wat in de **Output** staat en stuur het naar Claude (of zet elk ID zelf bij `Id = ""` in
    `src/client/Sounds.luau`). Daarna mag je de Sounds in Workspace weer verwijderen.
 
-Volume aanpassen: in `src/client/Sounds.luau` heeft elk geluid een `Volume`. Welk geluid een kaart maakt staat in
-`src/client/BattleAudio.luau` (`CARD_SOUNDS`). Geluiden aanpassen: verander `tools/audio/sfx.py` of `tools/audio/music.py`,
+Volume aanpassen: in `src/client/Sounds.luau` heeft elk geluid een `Volume`. Hoe elke kaart klinkt (zijn stem-zinnetje,
+voetstappen, aanloop, klap en materiaal) staat in `src/client/CardSounds.luau`, met uitleg bovenaan. Geluiden aanpassen: verander `tools/audio/sfx.py`, `tools/audio/creatures.py` of `tools/audio/music.py`,
 draai `python tools/audio/generate.py` (nodig: Python met numpy en scipy, en ffmpeg) en upload het nieuwe bestand opnieuw.
 
 ## Problemen oplossen
