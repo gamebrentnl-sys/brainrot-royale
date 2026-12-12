@@ -18,7 +18,7 @@ local ReplicatedFirst = game:GetService("ReplicatedFirst")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
-local LOADING_ATLAS = "" -- bijv. "rbxassetid://1234567890"
+local LOADING_ATLAS = "rbxassetid://91367227784565"
 local MAX_WAIT = 30 -- seconden; daarna gaat het laadscherm altijd weg
 local MIN_SHOW = 2.5 -- seconden; zo lang zie je het minstens (anders flitst het)
 local TIP_TIME = 4.5 -- seconden per tip
