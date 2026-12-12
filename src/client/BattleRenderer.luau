@@ -15,6 +15,7 @@ local BattleTypes = require(ReplicatedStorage.Shared.BattleTypes)
 local Cards = require(ReplicatedStorage.Shared.Cards)
 local GameConfig = require(ReplicatedStorage.Shared.GameConfig)
 local ArenaBuilder = require(script.Parent.ArenaBuilder)
+local ArenaThemes = require(script.Parent.ArenaThemes)
 local CameraController = require(script.Parent.CameraController)
 local CardVFX = require(script.Parent.CardVFX)
 local CharacterModels = require(script.Parent.CharacterModels)
@@ -22,6 +23,7 @@ local ImportedModels = require(script.Parent.ImportedModels)
 local Effects = require(script.Parent.Effects)
 local Hud = require(script.Parent.Hud)
 local Juice = require(script.Parent.Juice)
+local SceneLighting = require(script.Parent.SceneLighting)
 
 local TILE = ArenaLayout.TileSize
 -- Contourkleur per team: donkerblauw of donkerrood in plaats van één zwart, zodat je ook in een
@@ -873,10 +875,12 @@ function BattleRenderer.clear()
 	Effects.setParent(nil, 0)
 end
 
-function BattleRenderer.start(newOrigin: Vector3, levels: { number }?)
+-- `arenaIndex`: welke arena (0 = Trainingsdojo, 1-6), bepaalt de look en het licht.
+function BattleRenderer.start(newOrigin: Vector3, levels: { number }?, arenaIndex: number?)
 	BattleRenderer.clear()
 	origin = newOrigin
-	arena = ArenaBuilder.build(origin, "BattleArena")
+	arena = ArenaBuilder.build(origin, "BattleArena", arenaIndex)
+	SceneLighting.setMood(ArenaThemes.get(arenaIndex).Mood)
 	local folder = Instance.new("Folder")
 	folder.Name = "BattleVisuals"
 	folder.Parent = Workspace

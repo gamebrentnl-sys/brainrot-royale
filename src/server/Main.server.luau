@@ -124,6 +124,22 @@ local function setupFor(player: Player): ServerTypes.SideSetup?
 end
 
 -- Start een gevecht. `p2` = nil betekent: tegen de bot.
+-- Welke arena ziet deze speler? De arena die bij je trofeeën hoort (de speluitleg speelt in de
+-- Trainingsdojo, arena 0). In Studio kun je met GameConfig.StudioArena elke arena bekijken.
+local function arenaToShow(data: Progression.ProfileData?): (number, string)
+	local index = 1
+	if GameConfig.StudioArena ~= nil and RunService:IsStudio() then
+		index = GameConfig.StudioArena
+	elseif data then
+		index = Progression.arenaFor(data.Trophies).Index
+	end
+	if index == 0 then
+		return 0, "Trainingsdojo"
+	end
+	local arena = Progression.Arenas[index]
+	return index, if arena then arena.Name else ""
+end
+
 local function startMatch(p1: Player, p2: Player?)
 	local data1 = PlayerData.get(p1)
 	local setup1 = setupFor(p1)
@@ -174,6 +190,7 @@ local function startMatch(p1: Player, p2: Player?)
 		sideOf[player] = side
 		local other = match.Players[3 - side]
 		local data = PlayerData.get(player)
+		local arenaIndex, arenaTitle = arenaToShow(data)
 		sendStatus(player, { state = "found", opponent = if other then other.DisplayName else "Bot" })
 		remotes.BattleEvent:FireClient(player, {
 			kind = "start",
@@ -183,7 +200,8 @@ local function startMatch(p1: Player, p2: Player?)
 			towerLevels = { setups[side].TowerLevel, setups[3 - side].TowerLevel },
 			opponentName = if other then other.DisplayName else "Bot",
 			online = match.Online,
-			arenaTitle = if data then Progression.arenaFor(data.Trophies).Name else "",
+			arenaTitle = arenaTitle,
+			arenaIndex = arenaIndex,
 		})
 	end
 	local who = if p2 then `{p1.Name} tegen {p2.Name}` else `{p1.Name} tegen de bot`
@@ -230,6 +248,7 @@ local function startTutorial(player: Player)
 		opponentName = "Oefenbot",
 		online = false,
 		arenaTitle = "Speluitleg",
+		arenaIndex = 0, -- de speluitleg speelt in de Trainingsdojo
 	})
 	print(`[{GameConfig.GameName}] Speluitleg gestart voor {player.Name} (arena {slot}).`)
 end
