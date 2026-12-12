@@ -25,6 +25,7 @@ local LobbyScene = require(script.Parent.LobbyScene)
 local MenuScreens = require(script.Parent.MenuScreens)
 local ProfileClient = require(script.Parent.ProfileClient)
 local RewardsUI = require(script.Parent.RewardsUI)
+local BattlePassUI = require(script.Parent.BattlePassUI)
 local UIKit = require(script.Parent.UIKit)
 
 local C = UIKit.Colors
@@ -562,11 +563,15 @@ function LobbyUI.init(playerGui: PlayerGui, battleCallback: () -> ())
 		end,
 		onDaily = RewardsUI.openDaily,
 		onGift = RewardsUI.openGift,
+		onPass = BattlePassUI.open,
 		onSettings = MenuScreens.openSettings,
 		onProfile = MenuScreens.openOwnProfile,
 	})
 	MenuScreens.build(column)
 	RewardsUI.init(column)
+	BattlePassUI.init(column, function(text)
+		LobbyUI.toast(text)
+	end)
 
 	overlay = UIKit.frame(overlayCanvas, "Overlay", UDim2.fromScale(1, 1), UDim2.fromScale(0, 0))
 	overlay.ZIndex = 50
@@ -658,6 +663,7 @@ function LobbyUI.init(playerGui: PlayerGui, battleCallback: () -> ())
 			if data then
 				HomeScreen.updateTimers(data)
 				RewardsUI.update()
+				BattlePassUI.update()
 			end
 		end
 		DeckPage.step(dt)
@@ -711,6 +717,7 @@ function LobbyUI.hide()
 	gui.Enabled = false
 	LobbyScene.hide()
 	RewardsUI.close()
+	BattlePassUI.close()
 	MenuScreens.close()
 	for _, child in overlay:GetChildren() do
 		child:Destroy()
@@ -724,6 +731,11 @@ end
 -- Dagelijkse beloning of speeltijd-cadeau gepakt (bericht van de server).
 function LobbyUI.rewardClaimed(result: BattleTypes.RewardResult)
 	RewardsUI.claimed(result)
+end
+
+-- Beloning uit de seizoenspas gepakt (bericht van de server).
+function LobbyUI.passClaimed(claim: BattleTypes.PassClaim)
+	BattlePassUI.claimed(claim)
 end
 
 -- Profiel van een andere speler (antwoord van de server).

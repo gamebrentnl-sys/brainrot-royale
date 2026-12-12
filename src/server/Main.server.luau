@@ -5,6 +5,7 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local PolicyService = game:GetService("PolicyService")
 local RunService = game:GetService("RunService")
 
 local GameConfig = require(ReplicatedStorage.Shared.GameConfig)
@@ -12,6 +13,7 @@ local Net = require(ReplicatedStorage.Shared.Net)
 local Progression = require(ReplicatedStorage.Shared.Progression)
 local ArtLoader = require(script.Parent.ArtLoader)
 local Battle = require(script.Parent.Battle)
+local BattlePass = require(script.Parent.BattlePass)
 local Bot = require(script.Parent.Bot)
 local BattleTypes = require(ReplicatedStorage.Shared.BattleTypes)
 local Leaderboard = require(script.Parent.Leaderboard)
@@ -207,6 +209,7 @@ local function finishSide(match: Match, side: number, player: Player, result: st
 		Deck = table.clone(sides[side].Deck),
 		OppDeck = table.clone(sides[3 - side].Deck),
 	}, sides[side].Plays)
+	rewards.passXp = BattlePass.onBattle(data, result, sides[side].Crowns, sides[side].Plays, os.time())
 	Leaderboard.submit(player, data.Trophies)
 	PlayerData.push(player)
 	return rewards
@@ -376,8 +379,20 @@ local function onArrived(player: Player)
 end
 
 local function onPlayerAdded(player: Player)
+	-- Mag deze speler betaalde willekeurige items kopen? (Niet in o.a. Nederland en België.)
+	-- Bij twijfel: nee. De client leest dit attribuut om de knop "Tier kopen" te verbergen.
+	player:SetAttribute("PaidRandomRestricted", true)
+	task.spawn(function()
+		local ok, info = pcall(function()
+			return PolicyService:GetPolicyInfoForPlayerAsync(player)
+		end)
+		if ok and type(info) == "table" and info.ArePaidRandomItemsRestricted == false then
+			player:SetAttribute("PaidRandomRestricted", false)
+		end
+	end)
 	PlayerData.load(player, function(_, data)
 		Progress.refresh(data, os.time())
+		BattlePass.refresh(data, os.time())
 		PlayerData.push(player)
 		Leaderboard.submit(player, data.Trophies)
 		onArrived(player)
@@ -436,6 +451,7 @@ remotes.LobbyAction.OnServerEvent:Connect(function(player: Player, action: unkno
 	end
 	local time = os.time()
 	Progress.refresh(data, time)
+	BattlePass.refresh(data, time)
 
 	local ok, err = true, nil :: string?
 	local reward: BattleTypes.ChestReward? = nil
@@ -482,6 +498,18 @@ remotes.LobbyAction.OnServerEvent:Connect(function(player: Player, action: unkno
 		if result then
 			remotes.RewardClaimed:FireClient(player, result)
 		end
+	elseif action == "PassClaim" then
+		if typeof(a) == "string" and typeof(b) == "number" and b == b then
+			local claim
+			claim, reward, err = BattlePass.claim(data, a, b, time, rng)
+			if claim then
+				remotes.PassClaimed:FireClient(player, claim)
+			end
+		end
+	elseif action == "PassBuy" then
+		ok, err = BattlePass.buyPremium(data, time)
+	elseif action == "PassTier" then
+		ok, err = BattlePass.buyTier(data, time, player:GetAttribute("PaidRandomRestricted") ~= false)
 	elseif action == "SetSettings" then
 		ok = Progress.setSettings(data, a)
 		if ok then
@@ -544,8 +572,13 @@ task.spawn(function()
 		local time = os.time()
 		for _, p in Players:GetPlayers() do
 			local data = PlayerData.get(p)
-			if data and Progress.addPlaytime(data, dt, time) then
-				PlayerData.push(p)
+			if data then
+				local gift = Progress.addPlaytime(data, dt, time)
+				-- Speeltijd telt ook voor de pas-uitdaging "Speel 20 minuten".
+				local pass = BattlePass.addPlaytime(data, dt, time)
+				if gift or pass then
+					PlayerData.push(p)
+				end
 			end
 		end
 	end

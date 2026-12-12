@@ -183,6 +183,18 @@ Links naast de arena op het homescherm staan twee knoppen:
 
 **Eenmalig:** upload `assets/ui/ui_atlas_rewards.png` (Asset Manager > Bulk Import), kopieer het **Image-ID** en zet het in `src/client/Hud.luau` bij `Hud.RewardAtlas = "rbxassetid://..."`, of stuur het ID naar Claude. Zonder dat ID werken de knoppen wel, maar zie je de kalender, het cadeau en de knoppen in de pop-ups niet.
 
+### Seizoenspas (battle pass)
+
+Rechts naast de arena staat de knop **Seizoen** (met een rood bolletje als er beloningen klaarliggen).
+
+- Een seizoen duurt **30 dagen** en heeft een thema (Sakura Season, Neon Night, Moonlit Shrine, Summer Festival, Frost Temple, Thunder Dojo, daarna weer van voren). Seizoen 1 begon op 1 december 2026. Het volgende seizoen start vanzelf.
+- **30 tiers**, elke tier kost 200 XP. XP krijg je door te spelen: winst +40, gelijk +20, verlies +15, +5 per kroon, +40 voor je eerste gevecht van de dag, en elke dag **3 uitdagingen** (bijv. "Win 2 gevechten", "Speel 20 minuten") voor 40 tot 80 XP. Bij normaal spelen is dat ongeveer 1 tier per dag. Op het eindscherm zie je hoeveel pas-XP je kreeg.
+- **Gratis track** (boven): goud, gems, kaarten en kisten. **Premium track** (onder): kost **500 gems** en geeft alleen vaste beloningen: extra goud en gems, vaste kaarten van het seizoen, 2 skins, 4 emotes en op tier 30 een gegarandeerde legendarische kaart.
+- Met **+1 tier** koop je een tier voor 60 gems. Die knop is verborgen in landen waar betaalde willekeurige items verboden zijn (zoals Nederland en België), omdat de gratis track kisten bevat. Roblox vertelt de server dat via PolicyService.
+- Aan het einde van het seizoen **vervalt** alles wat je niet gepakt hebt, ook premium. Skins en emotes die je wel pakte houd je voor altijd.
+- In Studio duurt een seizoen 12 uur en een dag 24 minuten (alles 60x sneller, net als de kisten).
+- Aanpassen: alle getallen, thema's, beloningen en uitdagingen staan in `src/shared/Season.luau`. Skins en emotes worden al bewaard in je profiel, maar zijn nog niet te zien in het gevecht.
+
 ### Nieuwe kaarten testen
 
 Wil je in Studio een kaart testen die je nog niet hebt? Zet in `src/shared/GameConfig.luau` **TestDeckInStudio** op `true` en zet 8 kaart-Id's in `PlayerDeck`. Dan speel je in Studio met dat deck in plaats van je eigen deck. Het deck van de bot komt uit je arena; `BotDeck` wordt alleen gebruikt als er te weinig kaarten zijn.
@@ -204,6 +216,7 @@ Alle 32 kaarten zitten nu in het spel; je vindt ze in kisten en via nieuwe arena
 | Speeltijd, Aura-snelheid, torens en het startdeck | `src/shared/GameConfig.luau` |
 | Trofeeën, arena's, kisten, kaartlevels en goud | `src/shared/Progression.luau` |
 | Dagelijkse beloning en speeltijd-cadeaus (pop-ups) | `src/client/RewardsUI.luau` (regels: `src/server/Progress.luau`) |
+| Seizoenspas: beloningen, XP, uitdagingen, thema's | `src/shared/Season.luau` (scherm: `src/client/BattlePassUI.luau`, regels: `src/server/BattlePass.luau`) |
 | De lobby (tabbladen, kisten, deck, ranglijst) | `src/client/LobbyUI.luau`, `DeckPage.luau`, `ChestReveal.luau`, `LobbyArt.luau` |
 | Hoe de poppetjes eruitzien | `src/client/CharacterModels.luau` (nieuwe kaarten: `src/client/CardDesigns.luau`) |
 | De eigen gimmick ("twist") van een kaart | `src/server/Twists.luau` |

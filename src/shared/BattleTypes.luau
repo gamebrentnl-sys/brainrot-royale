@@ -89,6 +89,7 @@ export type BattleRewards = {
 	chestsFull: boolean, -- gewonnen, maar alle kistplekken waren vol
 	newArena: number, -- index van de nieuwe arena, 0 = geen
 	newCards: { string }, -- kaarten die je met de nieuwe arena vrijspeelt
+	passXp: number?, -- XP voor de seizoenspas (uitslag, kronen, eerste gevecht, uitdagingen)
 }
 
 -- Inhoud van een geopende kist.
@@ -106,6 +107,15 @@ export type RewardResult = {
 	kind: string, -- "Gold", "Gems" of "Chest"
 	amount: number,
 	chest: ChestReward?, -- als het een kist was: wat erin zat (al gegeven)
+}
+
+-- Beloning uit de seizoenspas die net gepakt is (een kist komt via ChestOpened).
+export type PassClaim = {
+	track: string, -- "Free" of "Premium"
+	tier: number,
+	kind: string, -- "Gold", "Gems", "Chest", "Cards", "Card", "Skin" of "Emote"
+	amount: number,
+	id: string, -- kaart-, skin- of emote-id (of soort kist)
 }
 
 return {}

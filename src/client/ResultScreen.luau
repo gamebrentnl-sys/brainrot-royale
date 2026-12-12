@@ -327,6 +327,9 @@ local function applyRewards(my: number, delay: number)
 		local arena = Progression.Arenas[r.newArena]
 		note:set(`Nieuwe arena: {if arena then arena.Name else ""}!`)
 		note:setColor(GOLD_TEXT)
+	elseif (r.passXp or 0) > 0 then
+		note:set(`+{r.passXp} XP voor je seizoenspas`)
+		note:setColor(Color3.fromRGB(255, 190, 225))
 	end
 end
 

@@ -415,6 +415,39 @@ export type PublicProfile = {
 	CardLevels: { [string]: number },
 }
 
+-- Seizoenspas (battle pass), zie Shared/Season.luau.
+export type PassData = {
+	Season: number, -- welk seizoen deze gegevens horen (anders: nieuw seizoen, alles opnieuw)
+	Xp: number,
+	Premium: boolean,
+	FreeClaimed: number, -- bitmasker: bit (tier - 1) = gratis beloning van die tier gepakt
+	PremiumClaimed: number,
+	BattleDay: number, -- dag van je laatste "eerste gevecht van de dag"-bonus
+	ChallengeDay: number, -- dag waarvan ChallengeProgress is
+	ChallengeProgress: { number }, -- voortgang per uitdaging van die dag (zelfde volgorde)
+	ChallengeDone: number, -- bitmasker: uitdaging klaar (XP al gegeven)
+}
+
+function Progression.emptyPass(season: number): PassData
+	return {
+		Season = season,
+		Xp = 0,
+		Premium = false,
+		FreeClaimed = 0,
+		PremiumClaimed = 0,
+		BattleDay = -1,
+		ChallengeDay = -1,
+		ChallengeProgress = { 0, 0, 0 },
+		ChallengeDone = 0,
+	}
+end
+
+-- Wat je voor altijd houdt (ook na het seizoen): skins en emotes uit de seizoenspas.
+export type Cosmetics = {
+	Skins: { [string]: boolean },
+	Emotes: { [string]: boolean },
+}
+
 export type ProfileData = {
 	Trophies: number,
 	BestTrophies: number,
@@ -437,6 +470,8 @@ export type ProfileData = {
 	ThreeCrowns: number,
 	Battles: number,
 	ArenaReached: number,
+	Pass: PassData, -- seizoenspas van het huidige seizoen
+	Cosmetics: Cosmetics,
 	DailyDay: number, -- dag (Progression.dayIndex) waarop je de dagelijkse beloning het laatst pakte
 	DailyStep: number, -- hoeveel dagelijkse beloningen je in totaal al pakte
 	PlayDay: number, -- dag waarvan PlaySeconds de speeltijd is
@@ -478,6 +513,8 @@ function Progression.template(starterDeck: { string }): ProfileData
 		ThreeCrowns = 0,
 		Battles = 0,
 		ArenaReached = 1,
+		Pass = Progression.emptyPass(0),
+		Cosmetics = { Skins = {}, Emotes = {} },
 		DailyDay = 0,
 		DailyStep = 0,
 		PlayDay = 0,

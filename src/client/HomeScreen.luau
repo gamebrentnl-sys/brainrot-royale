@@ -16,6 +16,7 @@ local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
 
 local Progression = require(ReplicatedStorage.Shared.Progression)
+local Season = require(ReplicatedStorage.Shared.Season)
 local Hud = require(script.Parent.Hud)
 local LobbyAtlas = require(script.Parent.LobbyAtlas)
 local ProfileClient = require(script.Parent.ProfileClient)
@@ -66,6 +67,7 @@ export type Callbacks = {
 	onShop: () -> (),
 	onDaily: () -> (),
 	onGift: () -> (),
+	onPass: () -> (),
 	onSettings: () -> (),
 	onProfile: () -> (),
 }
@@ -137,6 +139,7 @@ type SideButton = {
 local sideCanvas: Frame
 local dailyButton: SideButton
 local giftButton: SideButton
+local passButton: SideButton
 
 ---------------------------------------------------------------------------
 -- Hulpjes
@@ -429,8 +432,15 @@ local function buildBackground()
 end
 
 -- Ronde knop met 3D-icoon, label en een pil eronder (mockup-beloningen.png, links naast de arena).
-local function buildSideButton(y: number, name: string, iconPiece: string, label: string, onClick: () -> ()): SideButton
-	local face = pressable(sideCanvas, name, 22, y, 150, 196, onClick)
+local function buildSideButton(
+	y: number,
+	name: string,
+	iconPiece: string,
+	label: string,
+	onClick: () -> (),
+	x: number?
+): SideButton
+	local face = pressable(sideCanvas, name, x or 22, y, 150, 196, onClick)
 	local rays = image(face, "rays", -40, -45, 230, 230, nil, 0)
 	rays.ImageColor3 = Color3.fromRGB(255, 243, 160)
 	rays.ImageTransparency = 0.3
@@ -449,6 +459,8 @@ local function buildSideButtons()
 	sideCanvas = canvas(homeLayer, "SideButtons", 800, 0, 2)
 	dailyButton = buildSideButton(336, "DailyButton", "calendar", "Dagelijks", cb.onDaily)
 	giftButton = buildSideButton(566, "GiftButton", "gift", "Cadeau", cb.onGift)
+	-- Rechts, gespiegeld tegenover de dagelijkse beloning: de seizoenspas.
+	passButton = buildSideButton(336, "PassButton", "crownBigOn", "Seizoen", cb.onPass, W - 22 - 150)
 end
 
 local function buildHome(column: Frame)
@@ -804,6 +816,20 @@ end
 -- Dagelijkse beloning en speeltijd-cadeau op de zijknoppen (aftellen of "Pak!").
 function HomeScreen.updateRewards()
 	local now = ProfileClient.now()
+	local data = ProfileClient.get()
+	if data then
+		local number = Season.number(now)
+		local pass = if type(data.Pass) == "table" and data.Pass.Season == number
+			then data.Pass
+			else Progression.emptyPass(number)
+		local claimable = Season.claimable(pass)
+		if claimable > 0 then
+			setSide(passButton, true, "Pak!", tostring(claimable))
+		else
+			local tier = Season.tierFor(pass.Xp)
+			setSide(passButton, false, `Tier {tier}`, "")
+		end
+	end
 	local tomorrow = ProfileClient.formatLeft(Progression.nextDayAt(now) - now)
 	if ProfileClient.dailyReady() then
 		setSide(dailyButton, true, "Pak!", "!")
@@ -891,14 +917,14 @@ function HomeScreen.step(_dt: number)
 		end
 	end
 	free.Chest.Rotation = if free.Ready then wobble(t, 0.9) else 0
-	for i, side in { dailyButton, giftButton } do
+	for i, side in { dailyButton, giftButton, passButton } do
 		side.Icon.Rotation = if side.Ready then wobble(t, 0.5 + i * 0.6) else 0
 		if side.Ready then
 			side.Rays.Rotation = (t * 25) % 360
 		end
 	end
 	crown.Chest.Rotation = if crown.Ready then wobble(t, 1.3) else 0
-	for _, badge in { free.Badge, crown.Badge, deckBadge, dailyButton.Badge, giftButton.Badge } do
+	for _, badge in { free.Badge, crown.Badge, deckBadge, dailyButton.Badge, giftButton.Badge, passButton.Badge } do
 		if badge.Visible then
 			badge.Rotation = math.sin(t * 4) * 4
 		end
