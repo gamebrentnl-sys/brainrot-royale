@@ -22,6 +22,7 @@ local HomeScreen = require(script.Parent.HomeScreen)
 local Hud = require(script.Parent.Hud)
 local LobbyArt = require(script.Parent.LobbyArt)
 local LobbyScene = require(script.Parent.LobbyScene)
+local MenuScreens = require(script.Parent.MenuScreens)
 local ProfileClient = require(script.Parent.ProfileClient)
 local RewardsUI = require(script.Parent.RewardsUI)
 local UIKit = require(script.Parent.UIKit)
@@ -474,6 +475,22 @@ function LobbyUI.setLeaderboard(entries: { { Name: string, Trophies: number, Use
 			LobbyArt.label(row, tostring(entry.Trophies), UDim2.fromOffset(70, 30), UDim2.new(1, -80, 0, 9), 17)
 		trophies.TextXAlignment = Enum.TextXAlignment.Left
 		trophies.TextColor3 = Color3.fromRGB(255, 230, 110)
+		-- Tik op een speler: bekijk zijn profiel.
+		local hit = Instance.new("TextButton")
+		hit.Name = "Open"
+		hit.Text = ""
+		hit.BackgroundTransparency = 1
+		hit.Size = UDim2.fromScale(1, 1)
+		hit.ZIndex = 10
+		hit.Parent = row
+		local userId = entry.UserId
+		hit.Activated:Connect(function()
+			if mine then
+				MenuScreens.openOwnProfile()
+			elseif typeof(userId) == "number" and userId > 0 then
+				ProfileClient.send("ViewProfile", userId)
+			end
+		end)
 	end
 end
 
@@ -545,7 +562,10 @@ function LobbyUI.init(playerGui: PlayerGui, battleCallback: () -> ())
 		end,
 		onDaily = RewardsUI.openDaily,
 		onGift = RewardsUI.openGift,
+		onSettings = MenuScreens.openSettings,
+		onProfile = MenuScreens.openOwnProfile,
 	})
+	MenuScreens.build(column)
 	RewardsUI.init(column)
 
 	overlay = UIKit.frame(overlayCanvas, "Overlay", UDim2.fromScale(1, 1), UDim2.fromScale(0, 0))
@@ -691,6 +711,7 @@ function LobbyUI.hide()
 	gui.Enabled = false
 	LobbyScene.hide()
 	RewardsUI.close()
+	MenuScreens.close()
 	for _, child in overlay:GetChildren() do
 		child:Destroy()
 	end
@@ -703,6 +724,18 @@ end
 -- Dagelijkse beloning of speeltijd-cadeau gepakt (bericht van de server).
 function LobbyUI.rewardClaimed(result: BattleTypes.RewardResult)
 	RewardsUI.claimed(result)
+end
+
+-- Profiel van een andere speler (antwoord van de server).
+function LobbyUI.showPublicProfile(profile: Progression.PublicProfile?)
+	if not visible then
+		return
+	end
+	if profile then
+		MenuScreens.openPublicProfile(profile)
+	else
+		LobbyUI.toast("Dit profiel kon niet geladen worden")
+	end
 end
 
 -- Een kist gaat open (bericht van de server).

@@ -146,7 +146,13 @@ function CameraController.release()
 end
 
 -- Telt trauma op (0 tot 1). Richtwaarden: ontploffende troep 0,2, spreuk 0,45, toren 0,7, koning 1.
+-- Uit te zetten in de instellingen ("Scherm schudden").
+CameraController.shakeEnabled = true
+
 function CameraController.addTrauma(amount: number)
+	if not CameraController.shakeEnabled then
+		return
+	end
 	trauma = math.clamp(trauma + amount, 0, 1)
 end
 

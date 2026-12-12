@@ -87,6 +87,24 @@ end
 -- Kaart-info
 ----------------------------------------------------------------------------------------------------
 
+-- Wat voor kaart het is, zoals onder de zeldzaamheid staat.
+local function cardType(card: Cards.Card): string
+	local troop = card.Troop
+	if card.Spell then
+		return "Spreuk"
+	elseif troop and troop.Building then
+		return "Gebouw"
+	elseif troop and troop.Flying then
+		return "Vliegende troep"
+	end
+	return "Troep"
+end
+
+local function seconds(value: number): string
+	local text = string.format("%.1f", value):gsub("%.0$", "")
+	return `{text} sec`
+end
+
 local function statRows(card: Cards.Card, level: number): { { string } }
 	local now, nextPower = Progression.power(level), Progression.power(level + 1)
 	local maxed = level >= Progression.MaxLevel
@@ -108,9 +126,25 @@ local function statRows(card: Cards.Card, level: number): { { string } }
 		if base > 0 then
 			local dmg = value(base)
 			table.insert(rows, { if troop.SplashRadius > 0 then "Schade (gebied)" else "Schade", dmg[1], dmg[2] })
+			local target = if troop.TargetsBuildingsOnly
+				then "Gebouwen"
+				elseif troop.HitsAir then "Lucht en grond"
+				else "Grond"
+			table.insert(rows, { "Doelwit", target, "" })
+			table.insert(
+				rows,
+				{ "Bereik", if troop.Range <= 1.2 then "Dichtbij" else string.format("%.1f", troop.Range), "" }
+			)
+			table.insert(rows, { "Aanval elke", seconds(troop.HitSpeed), "" })
 		end
 		if troop.Count > 1 then
 			table.insert(rows, { "Aantal", `x{troop.Count}`, "" })
+		end
+		local spawn = troop.Spawn
+		if spawn then
+			local spawned = Cards.get(spawn.CardId)
+			local spawnName = if spawned then spawned.Name else spawn.CardId
+			table.insert(rows, { "Maakt", `{spawn.Count}x {spawnName}`, "" })
 		end
 		if troop.Speed > 0 then
 			local speed = if troop.Speed >= 1.4
@@ -120,12 +154,29 @@ local function statRows(card: Cards.Card, level: number): { { string } }
 				else "Langzaam"
 			table.insert(rows, { "Snelheid", speed, "" })
 		end
+		if troop.Lifetime then
+			table.insert(rows, { "Blijft staan", seconds(troop.Lifetime), "" })
+		end
 	elseif spell then
 		if spell.Damage > 0 then
 			local dmg = value(spell.Damage)
 			table.insert(rows, { "Schade", dmg[1], dmg[2] })
+			local tower = value(spell.Damage * spell.TowerDamageMultiplier)
+			table.insert(rows, { "Torenschade", tower[1], tower[2] })
 		end
-		table.insert(rows, { "Bereik", string.format("%.1f", spell.Radius), "" })
+		table.insert(rows, { "Doelwit", "Lucht en grond", "" })
+		table.insert(rows, { "Gebied", string.format("%.1f", spell.Radius), "" })
+		if spell.FreezeTime then
+			table.insert(rows, { "Bevriest", seconds(spell.FreezeTime), "" })
+		end
+		if spell.StunTime then
+			table.insert(rows, { "Verdooft", seconds(spell.StunTime), "" })
+		end
+		if spell.SpawnCardId then
+			local spawned = Cards.get(spell.SpawnCardId)
+			local spawnName = if spawned then spawned.Name else spell.SpawnCardId
+			table.insert(rows, { "Roept op", `{spell.SpawnCount or 1}x {spawnName}`, "" })
+		end
 	end
 	return rows
 end
@@ -142,7 +193,13 @@ local function openCard(cardId: string, deckSlot: number?)
 	end
 
 	local rarityColor = LobbyArt.RarityColors[card.Rarity] or C.White
-	local popup = LobbyArt.popup(ctx.Overlay, card.Name, 392, 470, LobbyArt.shade(rarityColor, 0.35))
+	local rows = statRows(card, if entry then entry.Level else 1)
+	table.insert(rows, 1, { "Kosten", `{card.Cost} Aura`, "" })
+	local CELL_W, CELL_H = 188, 38
+	local lines = math.ceil(#rows / 2)
+	-- Meer stats = iets hogere popup (bij 4 regels is hij even hoog als vroeger).
+	local height = 470 + math.max(0, lines - 4) * CELL_H
+	local popup = LobbyArt.popup(ctx.Overlay, card.Name, 392, height, LobbyArt.shade(rarityColor, 0.35))
 	local body = popup.Body
 
 	local tile = LobbyArt.cardTile(body, 130)
@@ -162,39 +219,42 @@ local function openCard(cardId: string, deckSlot: number?)
 	local levelText = if entry then `Level {entry.Level}` else `Te vinden in arena {card.Arena}`
 	local levelLabel = LobbyArt.label(body, levelText, UDim2.fromOffset(220, 22), UDim2.fromOffset(148, 32), 16)
 	levelLabel.TextXAlignment = Enum.TextXAlignment.Left
+	local typeLabel = LobbyArt.label(body, cardType(card), UDim2.fromOffset(220, 20), UDim2.fromOffset(148, 56), 15)
+	typeLabel.TextXAlignment = Enum.TextXAlignment.Left
+	typeLabel.TextColor3 = Color3.fromRGB(200, 210, 255)
 	local description =
-		LobbyArt.label(body, card.Description, UDim2.fromOffset(222, 100), UDim2.fromOffset(148, 60), 14, 1)
+		LobbyArt.label(body, card.Description, UDim2.fromOffset(222, 82), UDim2.fromOffset(148, 80), 14, 1)
 	description.TextWrapped = true
 	description.TextXAlignment = Enum.TextXAlignment.Left
 	description.TextYAlignment = Enum.TextYAlignment.Top
 
-	-- Stats in een tabelletje, met in groen wat er bij de volgende upgrade bijkomt.
-	local stats = UIKit.frame(body, "Stats", UDim2.new(1, -8, 0, 150), UDim2.fromOffset(4, 172), C.Ink)
+	-- Stats in twee kolommen: naam klein erboven, waarde groot eronder, met in groen wat er bij de
+	-- volgende upgrade bijkomt.
+	local stats = UIKit.frame(body, "Stats", UDim2.new(1, -8, 0, lines * CELL_H + 10), UDim2.fromOffset(4, 168), C.Ink)
 	stats.BackgroundTransparency = 0.6
 	stats.ZIndex = 53
 	UIKit.corner(stats, 6)
-	local rows = statRows(card, if entry then entry.Level else 1)
-	table.insert(rows, 1, { "Kosten", `{card.Cost} Aura`, "" })
 	for i, row in rows do
-		local y = 8 + (i - 1) * 28
-		local name = LobbyArt.label(stats, row[1], UDim2.fromOffset(150, 24), UDim2.fromOffset(12, y), 15)
+		local x = 12 + ((i - 1) % 2) * CELL_W
+		local y = 5 + math.floor((i - 1) / 2) * CELL_H
+		local name = LobbyArt.label(stats, row[1], UDim2.fromOffset(CELL_W - 16, 15), UDim2.fromOffset(x, y), 13)
 		name.TextXAlignment = Enum.TextXAlignment.Left
 		name.TextColor3 = Color3.fromRGB(200, 210, 255)
-		local value = LobbyArt.label(stats, row[2], UDim2.fromOffset(120, 24), UDim2.fromOffset(160, y), 17)
-		value.TextXAlignment = Enum.TextXAlignment.Right
+		local value = LobbyArt.label(stats, row[2], UDim2.fromOffset(CELL_W - 16, 20), UDim2.fromOffset(x, y + 15), 17)
+		value.TextXAlignment = Enum.TextXAlignment.Left
 		if row[3] ~= "" and entry then
-			local plus = LobbyArt.label(stats, row[3], UDim2.fromOffset(70, 24), UDim2.fromOffset(290, y), 15)
-			plus.TextXAlignment = Enum.TextXAlignment.Left
-			plus.TextColor3 = C.Green
+			value.Text = `{row[2]} <font color="#5BE36A">{row[3]}</font>`
+			value.RichText = true
 		end
 	end
+	local below = 168 + lines * CELL_H + 10 + 12
 
 	if not entry then
 		local hint = LobbyArt.label(
 			body,
 			"Win gevechten en open kisten om deze kaart te vinden!",
 			UDim2.new(1, -20, 0, 44),
-			UDim2.fromOffset(10, 340),
+			UDim2.fromOffset(10, below),
 			16
 		)
 		hint.TextWrapped = true
@@ -212,7 +272,7 @@ local function openCard(cardId: string, deckSlot: number?)
 			L.Blue,
 			L.BlueDark,
 			UDim2.fromOffset(160, 58),
-			UDim2.new(0.25, 0, 0, 368),
+			UDim2.new(0.25, 0, 0, below + 16),
 			20
 		)
 		useButton.Activated:Connect(function()
@@ -227,7 +287,7 @@ local function openCard(cardId: string, deckSlot: number?)
 			if canUpgrade then C.Green else L.Grey,
 			if canUpgrade then C.GreenDark else L.GreyDark,
 			UDim2.fromOffset(170, 58),
-			UDim2.new(if inDeck then 0.5 else 0.73, 0, 0, 368),
+			UDim2.new(if inDeck then 0.5 else 0.73, 0, 0, below + 16),
 			18
 		)
 		label.Size = UDim2.new(1, -40, 0.62, 0)
@@ -250,7 +310,8 @@ local function openCard(cardId: string, deckSlot: number?)
 			popup.Root:Destroy()
 		end)
 	else
-		local maxLabel = LobbyArt.label(body, "Hoogste level!", UDim2.new(1, 0, 0, 30), UDim2.fromOffset(0, 352), 20, 2)
+		local maxLabel =
+			LobbyArt.label(body, "Hoogste level!", UDim2.new(1, 0, 0, 30), UDim2.fromOffset(0, below), 20, 2)
 		maxLabel.TextColor3 = C.Gold
 	end
 	if deckSlot then

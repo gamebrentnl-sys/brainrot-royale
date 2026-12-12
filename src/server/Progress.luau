@@ -50,6 +50,16 @@ local function fixDeck(data: ProfileData)
 end
 
 function Progress.refresh(data: ProfileData, now: number)
+	-- Oudere profielen: nieuwe velden aanvullen (Reconcile doet dit ook, dit is extra veilig).
+	if type(data.Settings) ~= "table" then
+		data.Settings = Progression.defaultSettings()
+	end
+	if type(data.History) ~= "table" then
+		data.History = {}
+	end
+	if type(data.CardPlays) ~= "table" then
+		data.CardPlays = {}
+	end
 	-- Startkaarten heb je altijd.
 	for _, id in GameConfig.StarterDeck do
 		if Cards.get(id) and not data.Cards[id] then
@@ -231,6 +241,71 @@ function Progress.battleResult(
 		rewards.newArena = arena.Index
 	end
 	return rewards
+end
+
+----------------------------------------------------------------------------------------------------
+-- Geschiedenis, instellingen en profiel
+----------------------------------------------------------------------------------------------------
+
+-- Zet een gevecht bovenaan je geschiedenis en telt je gespeelde kaarten op (voor je favoriete kaart).
+function Progress.recordBattle(data: ProfileData, entry: Progression.HistoryEntry, plays: { [string]: number })
+	table.insert(data.History, 1, entry)
+	while #data.History > Progression.HistorySize do
+		table.remove(data.History)
+	end
+	for id, n in plays do
+		if Cards.get(id) then
+			data.CardPlays[id] = (data.CardPlays[id] or 0) + n
+		end
+	end
+end
+
+-- Neemt instellingen van de client over, maar alleen bekende velden met geldige waarden.
+function Progress.setSettings(data: ProfileData, incoming: unknown): boolean
+	if type(incoming) ~= "table" then
+		return false
+	end
+	local t = incoming :: { [any]: any }
+	local settings = data.Settings
+	for _, key in { "Music", "Sfx", "Ui" } do
+		local v = t[key]
+		if type(v) == "number" and v == v then
+			(settings :: any)[key] = math.clamp(math.floor(v * 100 + 0.5) / 100, 0, 1)
+		end
+	end
+	for _, key in { "Muted", "Shake" } do
+		local v = t[key]
+		if type(v) == "boolean" then
+			(settings :: any)[key] = v
+		end
+	end
+	return true
+end
+
+-- Wat anderen van een profiel mogen zien.
+function Progress.publicProfile(data: ProfileData, userId: number, name: string): Progression.PublicProfile
+	local favorite, count = Progression.favoriteCard(data)
+	local levels: { [string]: number } = {}
+	for _, id in data.Deck do
+		local entry = data.Cards[id]
+		levels[id] = if entry then entry.Level else 1
+	end
+	return {
+		UserId = userId,
+		Name = name,
+		KingLevel = data.KingLevel,
+		Trophies = data.Trophies,
+		BestTrophies = data.BestTrophies,
+		Wins = data.Wins,
+		Losses = data.Losses,
+		Draws = data.Draws,
+		ThreeCrowns = data.ThreeCrowns,
+		Battles = data.Battles,
+		Favorite = favorite,
+		FavoriteCount = count,
+		Deck = table.clone(data.Deck),
+		CardLevels = levels,
+	}
 end
 
 ----------------------------------------------------------------------------------------------------

@@ -37,6 +37,8 @@ type Match = {
 	Online: boolean,
 	Slot: number,
 	Done: { [number]: boolean }, -- side -> uitslag al verwerkt
+	Names: { [number]: string }, -- side -> naam (blijft bewaard als iemand weggaat)
+	UserIds: { [number]: number }, -- side -> UserId (0 = bot)
 }
 
 local matches: { [Match]: boolean } = {}
@@ -45,6 +47,7 @@ local sideOf: { [Player]: number } = {}
 local slots: { [number]: Match } = {}
 local lastPlay: { [Player]: number } = {}
 local lastAction: { [Player]: number } = {}
+local lastView: { [Player]: number } = {}
 local rng = Random.new()
 
 -- Wedstrijd-server (na een match tussen servers): wie hier hoort en wie er al is.
@@ -147,6 +150,8 @@ local function startMatch(p1: Player, p2: Player?)
 		Online = p2 ~= nil,
 		Slot = 0,
 		Done = {},
+		Names = { [1] = p1.DisplayName, [2] = if p2 then p2.DisplayName else "Bot" },
+		UserIds = { [1] = p1.UserId, [2] = if p2 then p2.UserId else 0 },
 	}
 	if p2 then
 		match.Players[2] = p2
@@ -189,7 +194,19 @@ local function finishSide(match: Match, side: number, player: Player, result: st
 	if not data then
 		return nil
 	end
-	local rewards = Progress.battleResult(data, result, match.Battle.Sides[side].Crowns, os.time())
+	local sides = match.Battle.Sides
+	local rewards = Progress.battleResult(data, result, sides[side].Crowns, os.time())
+	Progress.recordBattle(data, {
+		Time = os.time(),
+		Result = result,
+		Opponent = match.Names[3 - side] or "Bot",
+		OpponentId = match.UserIds[3 - side] or 0,
+		Crowns = sides[side].Crowns,
+		OppCrowns = sides[3 - side].Crowns,
+		TrophyChange = rewards.trophyChange,
+		Deck = table.clone(sides[side].Deck),
+		OppDeck = table.clone(sides[3 - side].Deck),
+	}, sides[side].Plays)
 	Leaderboard.submit(player, data.Trophies)
 	PlayerData.push(player)
 	return rewards
@@ -256,6 +273,7 @@ Players.PlayerRemoving:Connect(function(player)
 	Leaderboard.flush(player)
 	PlayerData.release(player)
 	lastAction[player] = nil
+	lastView[player] = nil
 	lastPlay[player] = nil
 	local index = table.find(arrived, player)
 	if index then
@@ -464,6 +482,39 @@ remotes.LobbyAction.OnServerEvent:Connect(function(player: Player, action: unkno
 		if result then
 			remotes.RewardClaimed:FireClient(player, result)
 		end
+	elseif action == "SetSettings" then
+		ok = Progress.setSettings(data, a)
+		if ok then
+			-- Geen PlayerData.push nodig: de client heeft de nieuwe waarden al.
+			return
+		end
+	elseif action == "ViewProfile" then
+		if typeof(a) == "number" and a == a and a > 0 then
+			local userId = math.floor(a)
+			local clock = os.clock()
+			if clock - (lastView[player] or 0) < 1.5 then
+				return
+			end
+			lastView[player] = clock
+			task.spawn(function()
+				local target = Players:GetPlayerByUserId(userId)
+				local viewData = if target then PlayerData.get(target) else PlayerData.view(userId)
+				local name = if target then target.DisplayName else nil
+				if viewData and not name then
+					local okName, fetched = pcall(function()
+						return Players:GetNameFromUserIdAsync(userId)
+					end)
+					name = if okName and type(fetched) == "string" then fetched else "Speler"
+				end
+				if player.Parent then
+					remotes.PublicProfile:FireClient(
+						player,
+						if viewData then Progress.publicProfile(viewData, userId, name or "Speler") else nil
+					)
+				end
+			end)
+		end
+		return
 	elseif action == "Leaderboard" then
 		task.spawn(function()
 			remotes.LeaderboardData:FireClient(player, Leaderboard.get(onlineEntries()))

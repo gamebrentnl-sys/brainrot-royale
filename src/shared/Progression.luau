@@ -356,6 +356,65 @@ end
 export type CardEntry = { Level: number, Count: number }
 export type ChestSlot = { Kind: string, Arena: number, UnlockAt: number } -- Kind "" = lege plek; UnlockAt 0 = nog dicht
 
+-- Instellingen van de speler (volumes 0 tot 1).
+export type Settings = {
+	Music: number,
+	Sfx: number,
+	Ui: number,
+	Muted: boolean,
+	Shake: boolean,
+}
+
+-- Eén gespeeld gevecht in je geschiedenis.
+export type HistoryEntry = {
+	Time: number, -- os.time() aan het einde
+	Result: string, -- "win", "lose" of "draw"
+	Opponent: string, -- naam van de tegenstander ("Bot" tegen de bot)
+	OpponentId: number, -- UserId van de tegenstander, 0 = bot
+	Crowns: number, -- jouw kronen
+	OppCrowns: number, -- kronen van de tegenstander
+	TrophyChange: number,
+	Deck: { string },
+	OppDeck: { string },
+}
+
+-- Hoeveel gevechten je geschiedenis onthoudt.
+Progression.HistorySize = 20
+
+function Progression.defaultSettings(): Settings
+	return { Music = 1, Sfx = 1, Ui = 1, Muted = false, Shake = true }
+end
+
+-- Je favoriete kaart: de kaart die je het vaakst hebt gespeeld ("" als je nog niets speelde).
+function Progression.favoriteCard(data: ProfileData): (string, number)
+	local best, count = "", 0
+	local plays: { [string]: number } = data.CardPlays or {}
+	for id, n in plays do
+		if n > count or (n == count and id < best) then
+			best, count = id, n
+		end
+	end
+	return best, count
+end
+
+-- Wat anderen van je profiel zien (zonder geschiedenis, goud of kisten).
+export type PublicProfile = {
+	UserId: number,
+	Name: string,
+	KingLevel: number,
+	Trophies: number,
+	BestTrophies: number,
+	Wins: number,
+	Losses: number,
+	Draws: number,
+	ThreeCrowns: number,
+	Battles: number,
+	Favorite: string,
+	FavoriteCount: number,
+	Deck: { string },
+	CardLevels: { [string]: number },
+}
+
 export type ProfileData = {
 	Trophies: number,
 	BestTrophies: number,
@@ -383,6 +442,9 @@ export type ProfileData = {
 	PlayDay: number, -- dag waarvan PlaySeconds de speeltijd is
 	PlaySeconds: number, -- seconden gespeeld op die dag
 	PlayClaimed: number, -- hoeveel speeltijd-cadeaus je die dag al pakte
+	Settings: Settings,
+	History: { HistoryEntry }, -- nieuwste eerst, maximaal Progression.HistorySize
+	CardPlays: { [string]: number }, -- hoe vaak je elke kaart in een gevecht hebt gespeeld (favoriete kaart)
 }
 
 function Progression.template(starterDeck: { string }): ProfileData
@@ -421,6 +483,9 @@ function Progression.template(starterDeck: { string }): ProfileData
 		PlayDay = 0,
 		PlaySeconds = 0,
 		PlayClaimed = 0,
+		Settings = Progression.defaultSettings(),
+		History = {},
+		CardPlays = {},
 	}
 end
 

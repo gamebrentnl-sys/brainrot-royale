@@ -66,6 +66,8 @@ export type Callbacks = {
 	onShop: () -> (),
 	onDaily: () -> (),
 	onGift: () -> (),
+	onSettings: () -> (),
+	onProfile: () -> (),
 }
 
 type SlotView = {
@@ -591,11 +593,32 @@ local function buildNav(column: Frame)
 	deckBadgeText = text(navCanvas, "", navX(1) + 67, 64, 30, { Align = 0.5 }, 8)
 end
 
+-- Tandwiel (instellingen) rechts naast het arena-lint, en een onzichtbare knop over het level-schild
+-- en je naam in de bovenbalk: tikken opent je profiel.
+local function buildMenuButtons()
+	local gear = pressable(homeTop, "Settings", 950, 160, 112, 112, function()
+		cb.onSettings()
+	end)
+	image(gear, "panelBlue", 0, 0, 112, 112)
+	fit(gear, "gear", 14, 8, 84, 90, 3)
+
+	local hit = Instance.new("TextButton")
+	hit.Name = "ProfileHit"
+	hit.Text = ""
+	hit.BackgroundTransparency = 1
+	hit.ZIndex = 20
+	Hud.place(hit, topCanvas, 0, 0, 380, TOP_H)
+	hit.Activated:Connect(function()
+		cb.onProfile()
+	end)
+end
+
 function HomeScreen.build(column: Frame, callbacks: Callbacks)
 	cb = callbacks
 	buildHome(column)
 	buildTop(column)
 	buildNav(column)
+	buildMenuButtons()
 	HomeScreen.selectTab(2, true)
 end
 

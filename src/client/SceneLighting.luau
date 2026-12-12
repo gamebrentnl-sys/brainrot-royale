@@ -33,8 +33,11 @@ function SceneLighting.apply()
 		Lighting.ColorShift_Bottom = Color3.fromRGB(40, 30, 60)
 		Lighting.EnvironmentDiffuseScale = 0.45
 		Lighting.EnvironmentSpecularScale = 0.25
-		Lighting.ShadowSoftness = 0.15
-		Lighting.GlobalShadows = true
+		-- Geen echte schaduwen: die verschijnen en verdwijnen als Roblox de grafische kwaliteit automatisch
+		-- aanpast (dan "springt" het beeld). We tekenen zelf zachte ronde schaduwen onder torens en troepen,
+		-- zoals in het genre. Zo ziet het er op elke kwaliteit hetzelfde uit.
+		Lighting.ShadowSoftness = 1
+		Lighting.GlobalShadows = false
 		Lighting.ExposureCompensation = -0.25
 	end)
 	-- "Future" geeft de mooiste schaduwen en licht. Roblox staat niet altijd toe dat een script dit
@@ -60,15 +63,20 @@ function SceneLighting.apply()
 	color.Enabled = true
 
 	-- Alleen echt felle dingen (neon-effecten) gloeien op; de rest blijft scherp.
+	-- Gloed en zonnestralen staan uit: Roblox zet ze zelf aan en uit bij hogere of lagere kwaliteit.
 	local bloom = ensure("BloomEffect", "BrainrotBloom") :: BloomEffect
-	bloom.Intensity = 0.3
-	bloom.Size = 18
-	bloom.Threshold = 2.2
-	bloom.Enabled = true
-
+	bloom.Enabled = false
 	local sunRays = ensure("SunRaysEffect", "BrainrotSunRays") :: SunRaysEffect
-	sunRays.Intensity = 0.01
-	sunRays.Spread = 0.4
+	sunRays.Enabled = false
+	for _, child in Lighting:GetChildren() do
+		if
+			child:IsA("SunRaysEffect")
+			or child:IsA("DepthOfFieldEffect")
+			or child:IsA("BlurEffect") and child.Name ~= "BattleBlur"
+		then
+			(child :: PostEffect).Enabled = false
+		end
+	end
 
 	local atmosphere = Lighting:FindFirstChildOfClass("Atmosphere") or ensure("Atmosphere", "BrainrotAtmosphere")
 	local a = atmosphere :: Atmosphere

@@ -103,7 +103,9 @@ local function makePart(props: PartProps): Part
 	part.TopSurface = Enum.SurfaceType.Smooth
 	part.BottomSurface = Enum.SurfaceType.Smooth
 	part.Shape = props.Shape or Enum.PartType.Block
-	part.Material = props.Material or Enum.Material.SmoothPlastic
+	-- Altijd effen plastic: Roblox-materialen (gras, steen, zand) tonen hun structuur alleen dichtbij en op hoge
+	-- kwaliteit, waardoor de vloer van uiterlijk "springt". Effen kleur ziet er overal hetzelfde uit.
+	part.Material = Enum.Material.SmoothPlastic
 	part.Size = props.Size
 	part.CFrame = props.CFrame
 	part.Color = props.Color
@@ -696,7 +698,7 @@ function ArenaBuilder.build(origin: Vector3, name: string): Folder
 	rect(folder, "RiverBed", origin, -1, w + 1, riverMin, riverMax, -1.0, 1, COLORS.AuraBed)
 	local stream =
 		rect(folder, "River", origin, -1, w + 1, riverMin, riverMax, -0.25, 0.3, COLORS.Aura, Enum.Material.Neon)
-	stream.Transparency = 0.15
+	stream.Transparency = 0
 	stream.CastShadow = false
 	for _ = 1, 16 do
 		local x = random:NextNumber(-1, w - 1)
@@ -884,6 +886,23 @@ function ArenaBuilder.build(origin: Vector3, name: string): Folder
 	end
 
 	buildSurroundings(folder, origin)
+
+	-- Zachte ronde schaduw onder elke toren (geen echte schaduw, zie SceneLighting).
+	for _, spot in ArenaLayout.Towers do
+		local size = (if spot.IsKing then 4 else 3) * TILE
+		for k, layer in { { 1.3, 0.86 }, { 1.12, 0.78 }, { 0.95, 0.7 } } do
+			local disc = vcyl(
+				ground,
+				"TowerShadow",
+				size * layer[1],
+				0.05,
+				ArenaLayout.toWorld(origin, spot.X, spot.Y - (if spot.Side == 1 then 0.25 else -0.25), 0.16 + k * 0.01),
+				Color3.fromRGB(20, 30, 20)
+			)
+			disc.Transparency = layer[2]
+			disc.CastShadow = false
+		end
+	end
 
 	local towers = Instance.new("Folder")
 	towers.Name = "Towers"
