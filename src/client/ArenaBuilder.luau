@@ -19,7 +19,6 @@ local TILE = ArenaLayout.TileSize
 local HALF_PI = math.pi / 2
 -- Breedte van een zijtoren (voor het schalen van een echt 3D-model), zelfde als de stenen voet.
 local SIDE_TOWER_WIDTH = 9.6
-local KING_TOWER_WIDTH = 13
 
 -- Torens zijn iets groter dan hun plek in het raster, zodat ze het veld domineren (net als in het genre).
 -- Precies op hun plek in het raster (zoals in het genre): zijtoren 3x3 tegels, koningstoren 4x4 tegels.
@@ -404,10 +403,8 @@ local function buildTower(parent: Instance, origin: Vector3, spot: ArenaLayout.T
 	-- "Voorkant" van de toren: richting de tegenstander.
 	local forward = if spot.Side == 1 then -1 else 1
 
-	-- Is er een echt 3D-model voor deze toren (zie ImportedModels)? Dan gebruiken we dat.
-	-- De koningstoren heeft een onderdeel "Lid" (oogleden) dat verdwijnt als de koning wakker wordt.
-	local towerWidth = if spot.IsKing then KING_TOWER_WIDTH else SIDE_TOWER_WIDTH
-	local imported = ImportedModels.build(if spot.IsKing then "KingTower" else "SideTower", nil, towerWidth)
+	-- Is er een echt 3D-model voor de zijtoren (zie ImportedModels)? Dan gebruiken we dat.
+	local imported = if spot.IsKing then nil else ImportedModels.build("SideTower", nil, SIDE_TOWER_WIDTH)
 	if imported then
 		-- Het model kijkt naar -Z; de toren van de tegenstander draaien we om.
 		imported:PivotTo(CFrame.new(base) * CFrame.Angles(0, if forward == 1 then math.pi else 0, 0))
@@ -415,16 +412,12 @@ local function buildTower(parent: Instance, origin: Vector3, spot: ArenaLayout.T
 			child.Parent = model
 		end
 		-- Onderdelen met de naam "TeamColor" (de band en het vlaggetje) krijgen de teamkleur.
-		for _, descendant in model:GetDescendants() do
-			if descendant:IsA("BasePart") and descendant.Name == "TeamColor" then
-				descendant.Color = team
-			end
-		end
+		ImportedModels.tint(model, team)
 		imported:Destroy()
 		-- Schijf in de teamkleur onder de toren, zodat je ziet van wie hij is.
 		makePart({
 			Name = "Body",
-			Size = Vector3.new(0.4, towerWidth + 1.2, towerWidth + 1.2),
+			Size = Vector3.new(0.4, SIDE_TOWER_WIDTH + 1.2, SIDE_TOWER_WIDTH + 1.2),
 			CFrame = CFrame.new(base + Vector3.new(0, 0.2, 0)) * CFrame.Angles(0, 0, HALF_PI),
 			Color = team,
 			Shape = Enum.PartType.Cylinder,

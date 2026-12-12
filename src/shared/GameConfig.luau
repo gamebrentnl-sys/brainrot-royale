@@ -60,7 +60,7 @@ local GameConfig = {
 		-- Leeg = alleen modellen die je zelf in ArtModels hebt gezet.
 		AssetIds = {
 			SideTower = 122242576363188,
-			PolpoPizzaiolo = 101481054452590,
+			-- Anime-helden (assets/models/heroes): ID hier invullen na Importeren in de Asset Manager.
 		} :: { [string]: number },
 	},
 
