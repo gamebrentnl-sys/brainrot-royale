@@ -107,7 +107,11 @@ function ImportedModels.build(name: string, height: number?, width: number?): Mo
 	model.WorldPivot = CFrame.new(bottom)
 	model:ScaleTo(scale)
 	-- Midden-onder van het model op (0, 0, 0) zetten, eventueel gedraaid als de voorkant verkeerd staat.
-	model:PivotTo(CFrame.Angles(0, math.rad(GameConfig.ImportedModels.Yaw), 0))
+	local yawDegrees = GameConfig.ImportedModels.Yaw
+	if not string.find(name, "Tower") then
+		yawDegrees += GameConfig.ImportedModels.CharacterYaw
+	end
+	model:PivotTo(CFrame.Angles(0, math.rad(yawDegrees), 0))
 
 	local root = Instance.new("Part")
 	root.Name = "Root"
