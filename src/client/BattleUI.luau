@@ -63,6 +63,8 @@ type CardView = {
 	BackdropGradient: UIGradient,
 	Viewport: ViewportFrame,
 	Strip: UIGradient,
+	Frame: ImageLabel,
+	FrameDetail: number,
 	Drop: ImageLabel,
 	Cost: Hud.Text,
 	CardId: string,
@@ -99,6 +101,12 @@ local alarmOn = false
 local columnFrame: Frame? = nil
 
 local selectedIndex: number? = nil
+-- Speluitleg: hoeveel kaarten zichtbaar zijn (nil = alle) en of "volgende" zichtbaar is.
+local cardLimit: number? = nil
+local nextVisible = true
+local nextLabel: Hud.Text? = nil
+local auraTrack: ImageLabel? = nil
+local handWell: ImageLabel? = nil
 local selectionChanged = Instance.new("BindableEvent")
 BattleUI.SelectionChanged = selectionChanged.Event
 
@@ -229,6 +237,8 @@ local function makeCard(slot: Frame, detail: number): CardView
 		BackdropGradient = backdropGradient,
 		Viewport = viewport,
 		Strip = stripGradient,
+		Frame = frame,
+		FrameDetail = detail,
 		Drop = drop,
 		Cost = cost,
 		CardId = "",
@@ -277,6 +287,7 @@ local function setCard(view: CardView, cardId: string)
 	view.Holder.Visible = true
 	local colors = RARITY_STRIP[data.Rarity] or RARITY_STRIP.Common
 	view.Strip.Color = ColorSequence.new(colors[1], colors[2])
+	Hud.apply(view.Frame, Hud.cardFrame(data.Rarity), view.FrameDetail)
 	view.BackdropGradient.Color = ColorSequence.new(tint(data.Color, 0.35), shade(data.Color, 0.25))
 	CharacterModels.showInViewport(view.Viewport, cardId)
 	view.Cost:set(tostring(data.Cost))
@@ -284,6 +295,10 @@ end
 
 local function setSelected(index: number?)
 	if selectedIndex == index then
+		return
+	end
+	local limit = cardLimit
+	if index and limit and index > limit then
 		return
 	end
 	selectedIndex = index
@@ -413,10 +428,10 @@ local function buildBottom(column: Frame, onCardPressed: (number) -> ())
 	-- Bak: vlak en verzadigd, loopt tot de rechterrand; verzonken vak achter de kaarten.
 	local tray = Hud.image(bottom, "tray", 197, 1557 - y0, W - 197, 1920 - 1557)
 	tray.Active = true -- tikken op de bak gaan niet "door" naar het speelveld
-	Hud.image(bottom, "well", 238, 1592 - y0, 822, 254)
+	handWell = Hud.image(bottom, "well", 238, 1592 - y0, 822, 254)
 
 	-- Volgende kaart: klein, los op de arena linksonder.
-	Hud.text(bottom, "Volgende:", 48, 1756 - y0, 22)
+	nextLabel = Hud.text(bottom, "Volgende:", 48, 1756 - y0, 22)
 	local nextSlot = Hud.frame(bottom, "Next", 48, 1792 - y0, 86, 112)
 	local preview = makeCard(nextSlot, 86 / CARD_W)
 	nextCard = preview
@@ -442,7 +457,7 @@ local function buildBottom(column: Frame, onCardPressed: (number) -> ())
 
 	-- Aura-balk: donker spoor, vulling met harde tweekleur, tien vakjes, druppel links en het getal erop.
 	local bx, by, bw, bh = 248, 1856 - y0, 800, 50
-	Hud.image(bottom, "auraTrack", bx, by, bw, bh)
+	auraTrack = Hud.image(bottom, "auraTrack", bx, by, bw, bh)
 	local partial = Hud.image(bottom, "auraFill", bx + 4, by + 4, 40, bh - 8)
 	partial.ImageTransparency = 0.6
 	partial.ZIndex = 2
@@ -852,6 +867,7 @@ function BattleUI.showStart(event: BattleTypes.BattleEvent?)
 		o.Name:set(event and event.opponentName or "Bot")
 		o.Arena:set(event and event.arenaTitle or "")
 	end
+	BattleUI.setCardLimit(nil, true)
 	lastPhase = ""
 	lastDouble = false
 	lastWholeAura = -1
@@ -891,6 +907,51 @@ function BattleUI.makeCanvas(name: string, h: number, anchorY: number): Frame?
 		return nil
 	end
 	return canvas(column, name, h, anchorY)
+end
+
+-- Speluitleg: maar een paar kaarten laten zien (nil = alle 4) en "volgende kaart" wel of niet.
+-- Komt een kaart erbij, dan ploft hij even op.
+function BattleUI.setCardLimit(limit: number?, showNext: boolean)
+	local old = cardLimit
+	cardLimit = limit
+	for i, view in hand do
+		local visible = limit == nil or i <= limit
+		if visible and not view.Slot.Visible then
+			UIKit.pop(view.Holder, 0.4, 0.35)
+		end
+		view.Slot.Visible = visible
+	end
+	local preview = nextCard
+	if preview then
+		if showNext and not nextVisible then
+			UIKit.pop(preview.Holder, 0.4, 0.35)
+		end
+		preview.Slot.Visible = showNext
+	end
+	local label = nextLabel
+	if label then
+		label.Frame.Visible = showNext
+	end
+	nextVisible = showNext
+	if old ~= limit and selectedIndex and limit and selectedIndex > limit then
+		setSelected(nil)
+	end
+end
+
+-- Onderdelen van het scherm die de speluitleg kan aanwijzen.
+-- "aura" (Aura-balk), "hand" (alle kaarten), "card1".."card4", "next" (volgende kaart).
+function BattleUI.tutorialTarget(name: string): GuiObject?
+	if name == "aura" then
+		return auraTrack
+	elseif name == "hand" then
+		return handWell
+	elseif name == "next" then
+		local preview = nextCard
+		return if preview then preview.Slot else nil
+	end
+	local index = tonumber(string.match(name, "^card(%d)$"))
+	local view = if index then hand[index] else nil
+	return if view then view.Slot else nil
 end
 
 function BattleUI.getGui(): ScreenGui?

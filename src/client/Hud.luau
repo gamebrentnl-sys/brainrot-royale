@@ -12,6 +12,7 @@ local HudAtlas = require(script.Parent.HudAtlas)
 local LobbyAtlas = require(script.Parent.LobbyAtlas)
 local RewardAtlas = require(script.Parent.RewardAtlas)
 local MenuAtlas = require(script.Parent.MenuAtlas)
+local AnimeAtlas = require(script.Parent.AnimeAtlas)
 
 local Hud = {}
 
@@ -28,6 +29,9 @@ Hud.MenuAtlas = "rbxassetid://127466555309922"
 -- Asset-ID van ui_atlas_emotes.png (anime-emotes, emote-knop, ballon, mute-knop). Image-ID.
 -- Leeg = de emotes tonen een emoji als reserve tot het plaatje geüpload is.
 Hud.EmoteAtlas = ""
+-- Asset-ID van ui_atlas_anime.png (anime-extra's: kaartranden per zeldzaamheid, sakura-blaadjes,
+-- snelheidslijnen, golfjestegel). Image-ID. Leeg = die extra's worden gewoon overgeslagen.
+Hud.AnimeAtlas = ""
 
 Hud.DesignWidth = 1080
 
@@ -157,6 +161,7 @@ function Hud.preload()
 			{ Hud.RewardAtlas, "ui_atlas_rewards.png", "RewardAtlas" },
 			{ Hud.MenuAtlas, "ui_atlas5.png", "MenuAtlas" },
 			{ Hud.EmoteAtlas, "ui_atlas_emotes.png", "EmoteAtlas" },
+			{ Hud.AnimeAtlas, "ui_atlas_anime.png", "AnimeAtlas" },
 		}
 	do
 		local id, file, field = entry[1], entry[2], entry[3]
@@ -182,6 +187,21 @@ function Hud.has(): boolean
 	return Hud.Atlas ~= ""
 end
 
+-- Is het anime-extraplaatje er (kaartranden, blaadjes, snelheidslijnen)?
+function Hud.hasAnime(): boolean
+	return Hud.AnimeAtlas ~= ""
+end
+
+-- Kaartrand voor een zeldzaamheid: gekleurde rand (vanaf episch met gouden hoekbeslag) uit de anime-atlas,
+-- of de gewone donkere rand als die atlas er nog niet is.
+function Hud.cardFrame(rarity: string?): string
+	local name = "cardFrame" .. (rarity or "Common")
+	if Hud.hasAnime() and AnimeAtlas.Pieces[name] then
+		return name
+	end
+	return "cardFrame"
+end
+
 -- Zet een onderdeel op een ImageLabel. `detail` = hoeveel mockup-pixels één atlaspixel is (1 = zelfde maat).
 function Hud.apply(image: ImageLabel, piece: string, detail: number?)
 	local p = HudAtlas.Pieces[piece]
@@ -201,6 +221,10 @@ function Hud.apply(image: ImageLabel, piece: string, detail: number?)
 	if not p then
 		p = EmoteAtlas.Pieces[piece]
 		sheet = Hud.EmoteAtlas
+	end
+	if not p then
+		p = AnimeAtlas.Pieces[piece]
+		sheet = Hud.AnimeAtlas
 	end
 	assert(p, "Hud: onbekend onderdeel " .. piece)
 	image.Image = sheet
@@ -246,6 +270,7 @@ function Hud.imageFit(parent: Instance, piece: string, x: number, y: number, w: 
 		or RewardAtlas.Pieces[piece]
 		or MenuAtlas.Pieces[piece]
 		or EmoteAtlas.Pieces[piece]
+		or AnimeAtlas.Pieces[piece]
 	image.AnchorPoint = Vector2.new(0.5, 0.5)
 	image.Position = UDim2.new(
 		image.Position.X.Scale + image.Size.X.Scale / 2,

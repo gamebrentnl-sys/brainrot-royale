@@ -1,8 +1,11 @@
 --!strict
 -- Alle emotes: kleine anime-gezichtjes die je tijdens een gevecht naar je tegenstander stuurt.
 -- Je hebt een emote-deck van 8 (kies je op de Kaarten-pagina). De standaard 8 heb je gratis,
--- extra emotes koop je met gems (Winkel) of komen later uit de battle pass.
+-- extra emotes koop je met gems (Winkel) of pak je in de premium rij van de Aura Pass (Season.luau:
+-- 4 per seizoen, die komen hier vanzelf bij met Source "Battle pass").
 -- Plaatjes: assets/ui/ui_atlas_emotes.png (tools/ui_v3/build_atlas_emotes.js), onderdeel "emote_<Id>".
+
+local Season = require(script.Parent.Season)
 
 local Emotes = {}
 
@@ -35,10 +38,27 @@ Emotes.List = {
 	{ Id = "hearts", Name = "Verliefd", Emoji = "😍", Sound = "VoiceLu", Source = "Winkel", Price = 60 },
 	{ Id = "smug", Name = "Hehe", Emoji = "😏", Sound = "VoiceLaugh", Source = "Winkel", Price = 80 },
 	{ Id = "shocked", Name = "Geschrokken", Emoji = "😱", Sound = "VoiceMe", Source = "Winkel", Price = 80 },
-	{ Id = "sleepy", Name = "Slaperig", Emoji = "😴", Sound = "VoiceTi", Source = "Battle pass", Price = 0 },
-	{ Id = "thinking", Name = "Even denken", Emoji = "🤔", Sound = "VoiceKo", Source = "Battle pass", Price = 0 },
-	{ Id = "nervous", Name = "Zenuwachtig", Emoji = "😰", Sound = "VoiceHurt", Source = "Battle pass", Price = 0 },
+	{ Id = "sleepy", Name = "Slaperig", Emoji = "😴", Sound = "VoiceTi", Source = "Winkel", Price = 60 },
+	{ Id = "thinking", Name = "Even denken", Emoji = "🤔", Sound = "VoiceKo", Source = "Winkel", Price = 60 },
+	{ Id = "nervous", Name = "Zenuwachtig", Emoji = "😰", Sound = "VoiceHurt", Source = "Winkel", Price = 80 },
 } :: { Emote }
+
+-- Emotes uit de Aura Pass (alle seizoensthema's), met hun emoji als plaatje.
+do
+	local voices = { "VoiceBa", "VoiceTi", "VoiceLu", "VoiceMe" }
+	for _, theme in Season.Themes do
+		for i, e in theme.Emotes do
+			table.insert(Emotes.List, {
+				Id = e.Id,
+				Name = e.Name,
+				Emoji = e.Icon,
+				Sound = voices[(i - 1) % #voices + 1],
+				Source = "Battle pass",
+				Price = 0,
+			})
+		end
+	end
+end
 
 local byId: { [string]: Emote } = {}
 for _, emote in Emotes.List do

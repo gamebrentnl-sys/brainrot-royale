@@ -48,7 +48,7 @@ local function source(name: string): Instance?
 			table.insert(names, `{child.Name} ({child.ClassName})`)
 		end
 		warn(
-			`[Brainrot Royale] Geen 3D-model "{name}" in ReplicatedStorage.ArtModels. Wel gevonden: {table.concat(
+			`[Aura Royale] Geen 3D-model "{name}" in ReplicatedStorage.ArtModels. Wel gevonden: {table.concat(
 				names,
 				", "
 			)}`

@@ -1,7 +1,7 @@
 --!strict
 -- Emotes op de Kaarten-pagina: je emote-deck (8 emotes die je in een gevecht kunt sturen) en daaronder
 -- alle andere emotes. Tik op een emote die je hebt en daarna op een plek in je deck om te wisselen.
--- Winkel-emotes koop je met gems; battle pass-emotes komen later.
+-- Winkel-emotes koop je met gems; Aura Pass-emotes pak je in de premium rij van de pas.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -68,11 +68,7 @@ local function setTile(tile: Tile, emoteId: string, owned: boolean)
 	local emote = Emotes.get(emoteId)
 	EmoteArt.setFace(tile.Face, emoteId)
 	local dim = if owned then 0 else 0.55
-	if tile.Face:IsA("ImageLabel") then
-		tile.Face.ImageTransparency = dim
-	elseif tile.Face:IsA("TextLabel") then
-		tile.Face.TextTransparency = dim
-	end
+	EmoteArt.setDim(tile.Face, dim)
 	if not emote then
 		tile.Tag.Text = ""
 	elseif owned then
@@ -82,7 +78,7 @@ local function setTile(tile: Tile, emoteId: string, owned: boolean)
 		tile.Tag.Text = `💎 {emote.Price}`
 		tile.Tag.TextColor3 = L.Gem
 	else
-		tile.Tag.Text = "Battle pass"
+		tile.Tag.Text = "Aura Pass"
 		tile.Tag.TextColor3 = C.Gold
 	end
 end
@@ -119,7 +115,7 @@ local function openEmote(emoteId: string)
 	local info = if owned
 		then "Je hebt deze emote."
 		elseif emote.Source == "Winkel" then `Koop deze emote voor {emote.Price} gems.`
-		else "Deze emote komt in de battle pass."
+		else "Deze emote pak je in de premium rij van de Aura Pass."
 	local label = LobbyArt.label(body, info, UDim2.new(1, -16, 0, 40), UDim2.fromOffset(8, 164), 15)
 	label.TextWrapped = true
 	label.ZIndex = 53

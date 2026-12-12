@@ -7,6 +7,8 @@ const path = require('path');
 const os = require('os');
 const { chromium } = require('playwright');
 const K = require('./kit.js');
+const N = require('./kit_anime.js'); // anime-thema (zelfde maten als kit.js)
+const NA = N.A;
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const OUT_PNG = path.join(ROOT, 'assets', 'ui', 'ui_atlas4.png');
@@ -39,19 +41,19 @@ const pieces = [
   ['plus', 56, 58, K.plusButton(56, 58), null],
   ['badge', 52, 52, K.badge(52, 52), null],
   // 9-slices
-  ['pill', 96, 64, K.pill3(96, 64), [31, 30, 31, 30]],
-  ['ribbonRare', 300, 120, K.ribbon3(300, 100, P.rare), [70, 40, 70, 50]],
-  ['ribbonGold', 300, 120, K.ribbon3(300, 100, P.gold), [70, 40, 70, 50]],
-  ['ribbonGreen', 300, 120, K.ribbon3(300, 100, P.green), [70, 40, 70, 50]],
-  ['buttonBigGold', 160, 130, K.bigButton3(160, 130, P.gold), [46, 54, 46, 50]],
-  ['buttonBigBlue', 160, 130, K.bigButton3(160, 130, P.blue), [46, 54, 46, 50]],
-  ['panelBlue', 96, 96, K.panel3(96, 96, PAL3.slot), [34, 36, 34, 34]],
-  ['panelGold', 96, 96, K.panel3(96, 96, PAL3.slotGold), [34, 36, 34, 34]],
-  ['panelSteel', 96, 96, K.panel3(96, 96, PAL3.slotSteel), [34, 36, 34, 34]],
-  ['panelDark', 96, 96, K.panel3(96, 96, PAL3.slotDark, 30), [40, 40, 40, 40]],
-  ['slotEmpty', 96, 96, K.slotEmpty3(96, 96), [32, 32, 32, 32]],
-  ['navBar', 64, 120, K.navBar3(64, 120), [4, 16, 4, 4]],
-  ['navActive', 120, 140, K.navActive3(120, 140), [36, 32, 36, 30]],
+  ['pill', 96, 64, N.pill(96, 64), [31, 30, 31, 30]],
+  ['ribbonRare', 300, 120, N.ribbon(300, 100, NA.shu), [70, 40, 70, 50]],
+  ['ribbonGold', 300, 120, N.ribbon(300, 100, NA.gold), [70, 40, 70, 50]],
+  ['ribbonGreen', 300, 120, N.ribbon(300, 100, NA.jade), [70, 40, 70, 50]],
+  ['buttonBigGold', 160, 130, N.bigButton(160, 130, NA.gold), [46, 54, 46, 50]],
+  ['buttonBigBlue', 160, 130, N.bigButton(160, 130, NA.indigo), [46, 54, 46, 50]],
+  ['panelBlue', 96, 96, N.panel(96, 96, NA.indigo), [34, 36, 34, 34]],
+  ['panelGold', 96, 96, N.panel(96, 96, NA.gold, 22, { fittings: true }), [34, 36, 34, 34]],
+  ['panelSteel', 96, 96, N.panel(96, 96, NA.steel), [34, 36, 34, 34]],
+  ['panelDark', 96, 96, N.panel(96, 96, NA.night, 30), [40, 40, 40, 40]],
+  ['slotEmpty', 96, 96, N.slotEmpty(96, 96), [32, 32, 32, 32]],
+  ['navBar', 64, 120, N.navBar(64, 120), [4, 16, 4, 4]],
+  ['navActive', 120, 140, N.navActive(120, 140), [36, 32, 36, 30]],
   ['barTrack', 48, 36, K.barTrack2(48, 36, K.INK), [14, 14, 14, 14]],
   ['barGreen', 48, 28, K.barFill2(48, 28, '#a8f07a', '#4fc23a', '#2a7a1f'), [10, 12, 10, 12]],
   ['barGold', 48, 28, K.barFill2(48, 28, '#ffe680', '#ffb820', '#b86a08'), [10, 12, 10, 12]],
