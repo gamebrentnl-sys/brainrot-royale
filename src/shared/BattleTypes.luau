@@ -111,10 +111,12 @@ export type ChestReward = {
 
 -- Dagelijkse beloning of speeltijd-cadeau dat net gepakt is.
 export type RewardResult = {
-	source: string, -- "Daily", "Gift" of "Road" (trofeeënweg)
-	index: number, -- dag 1-7, cadeau 1-6 of mijlpaal van de trofeeënweg
-	kind: string, -- "Gold", "Gems", "Chest" of "Cards"
+	source: string, -- "Daily", "Gift", "Road" (trofeeënweg) of "Challenge"
+	index: number, -- dag 1-7, cadeau 1-6, mijlpaal van de trofeeënweg of challenge 1-3
+	kind: string, -- "Gold", "Gems", "Chest" of "Cards" (bij een challenge: "Daily" of "Weekly")
 	amount: number,
+	gold: number?, -- challenge: goud
+	gems: number?, -- challenge: gems
 	chest: ChestReward?, -- als het een kist of kaarten waren: wat erin zat (al gegeven)
 }
 

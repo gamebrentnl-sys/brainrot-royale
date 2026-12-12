@@ -1,5 +1,5 @@
 --!strict
--- Pop-ups voor de dagelijkse beloning en de speeltijd-cadeaus, precies volgens de goedgekeurde mockup
+-- Pop-ups voor de dagelijkse beloning, de speeltijd-cadeaus en de challenges ("Missies"), precies volgens de goedgekeurde mockup
 -- (/mnt/project-files/beloningen/mockup-beloningen.png, tekenscript tools/ui_v3/mock_rewards.js).
 -- Maten in mockup-pixels (1080x1920), zoals Hud.luau. De server beslist alles: deze module laat alleen
 -- zien wat er in het profiel staat en stuurt "Daily" of "Gift" als je op Pak! tikt.
@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
 local BattleTypes = require(ReplicatedStorage.Shared.BattleTypes)
+local Challenges = require(ReplicatedStorage.Shared.Challenges)
 local Progression = require(ReplicatedStorage.Shared.Progression)
 local Audio = require(script.Parent.Audio)
 local ChestReveal = require(script.Parent.ChestReveal)
@@ -41,7 +42,8 @@ type Tile = {
 }
 
 type Popup = {
-	Kind: string, -- "Daily" of "Gift"
+	Kind: string, -- "Daily", "Gift" of "Challenges"
+	Tab: string, -- challenges: "Daily" of "Weekly"
 	Root: Frame,
 	Page: Frame,
 	Content: Frame?,
@@ -209,6 +211,7 @@ local function shell(kind: string, ribbonPiece: string, title: string, titleInk:
 
 	return {
 		Kind = kind,
+		Tab = "Daily",
 		Root = root,
 		Page = page,
 		Content = nil,
@@ -511,6 +514,216 @@ function RewardsUI.openGift()
 end
 
 ---------------------------------------------------------------------------
+-- Challenges ("Missies"): 3 dagelijkse en 3 wekelijkse, met voortgangsbalk en Pak!-knop
+---------------------------------------------------------------------------
+
+local ROW_X, ROW_Y, ROW_W, ROW_H, ROW_GAP = 80, 640, 920, 250, 26
+local BTN_X, BTN_Y, BTN_W, BTN_H = 660, 60, 230, 130
+
+-- Wanneer de huidige set van dit tabblad vervalt (os.time).
+local function challengeEnd(tab: string, now: number): number
+	if tab == "Weekly" then
+		local day = Progression.dayIndex(now)
+		return Challenges.nextWeekDay(day) * Progression.scaled(Progression.DayLength)
+	end
+	return Progression.nextDayAt(now)
+end
+
+-- Lijst van het tabblad, of een lege lijst als de server nog geen nieuwe set stuurde.
+local function challengeList(data: Progression.ProfileData, tab: string, now: number): { Challenges.Slot }
+	local state = data.Challenges
+	if type(state) ~= "table" then
+		return {}
+	end
+	local day = Progression.dayIndex(now)
+	if tab == "Weekly" then
+		return if state.Week == Challenges.weekIndex(day) then state.Weekly else {}
+	end
+	return if state.Day == day then state.Daily else {}
+end
+
+local function tabReady(data: Progression.ProfileData, tab: string, now: number): number
+	local count = 0
+	for _, slot in challengeList(data, tab, now) do
+		local def = Challenges.get(slot.Id)
+		if def and not slot.Claimed and slot.Progress >= Challenges.target(def, tab) then
+			count += 1
+		end
+	end
+	return count
+end
+
+local renderChallenges: (popup: Popup) -> ()
+
+local function challengeTab(popup: Popup, content: Frame, tab: string, label: string, x: number, active: boolean)
+	local data = ProfileClient.get()
+	local face = group(content, "Tab" .. tab, x, 470, 390, 104)
+	image(face, if active then "panelGold" else "panelDark", 0, 0, 390, 104, 1)
+	text(
+		face,
+		label,
+		195,
+		26,
+		44,
+		if active then { Align = 0.5, Color = Color3.new(1, 1, 1), Ink = INK_GOLD } else { Align = 0.5, Color = SOFT }
+	)
+	local ready = if data then tabReady(data, tab, ProfileClient.now()) else 0
+	if ready > 0 then
+		image(face, "badge", 350, -16, 54, 54)
+		text(face, tostring(ready), 377, -10, 32, { Align = 0.5 })
+	end
+	if not active then
+		makePressable(face, function()
+			sound("UiClick")
+			popup.Tab = tab
+			popup.State = ""
+			renderChallenges(popup)
+		end)
+	end
+end
+
+local function challengeRow(popup: Popup, content: Frame, index: number, slot: Challenges.Slot, tab: string)
+	local def = Challenges.get(slot.Id)
+	if not def then
+		return
+	end
+	local target = Challenges.target(def, tab)
+	local progress = math.min(slot.Progress, target)
+	local done = progress >= target
+	local ready = done and not slot.Claimed
+	local y = ROW_Y + (index - 1) * (ROW_H + ROW_GAP)
+	local face = group(content, "Challenge" .. index, ROW_X, y, ROW_W, ROW_H)
+	if ready then
+		local rays = image(face, "rays", ROW_W - 330, -90, 420, 420)
+		rays.ImageColor3 = Color3.fromRGB(255, 243, 160)
+		rays.ImageTransparency = 0.35
+	end
+	local piece = if slot.Claimed then "panelDark" elseif ready then "panelGold" else "panelBlue"
+	image(face, piece, 0, 0, ROW_W, ROW_H, 1)
+
+	-- Wat je moet doen.
+	text(
+		face,
+		Challenges.describe(def, tab),
+		40,
+		26,
+		36,
+		if ready then { Color = Color3.new(1, 1, 1), Ink = INK_GOLD } else { Color = CREAM }
+	)
+
+	-- Voortgang.
+	local barW, barH = 580, 54
+	image(face, "barTrack", 40, 94, barW, barH, 1.5)
+	local frac = progress / math.max(1, target)
+	local fillW = frac * (barW - 8)
+	if fillW >= (barH - 8) * 0.7 then
+		image(face, if done then "barGold" else "barGreen", 44, 98, fillW, barH - 8, 1.6)
+	end
+	text(face, `{progress}/{target}`, 40 + barW / 2, 102, 34, { Align = 0.5 })
+
+	-- Beloning.
+	local reward = Challenges.reward(def, tab)
+	local rx = 40
+	Hud.imageFit(face, "gold_pile", rx, 162, 72, 66)
+	local goldText = text(face, `{reward.Gold}`, rx + 78, 176, 34, { Align = 0 })
+	rx += 78 + (if goldText then goldText.Width else 40) + 30
+	Hud.imageFit(face, "gem_pile", rx, 162, 72, 66)
+	local gemText = text(face, `{reward.Gems}`, rx + 78, 176, 34, { Align = 0 })
+	rx += 78 + (if gemText then gemText.Width else 40) + 30
+	if reward.Chest then
+		Hud.imageFit(face, HomeScreen.ChestArt[reward.Chest] or "chest_snack", rx, 156, 80, 76)
+		text(face, SHORT_NAME[reward.Chest] or reward.Chest, rx + 88, 178, 30, { Align = 0 })
+	end
+
+	-- Knop.
+	local button = group(face, "Claim", BTN_X, BTN_Y, BTN_W, BTN_H)
+	if slot.Claimed then
+		check(button, BTN_W / 2 - 44, 4)
+		text(button, "Gepakt", BTN_W / 2, 92, 30, { Align = 0.5, Color = SOFT })
+	elseif ready then
+		image(button, "buttonBigGreen", 0, 0, BTN_W, BTN_H, 1.1)
+		text(button, "Pak!", BTN_W / 2, 30, 56, { Align = 0.5, Ink = INK_GREEN })
+		makePressable(button, function()
+			if popup.Waiting then
+				return
+			end
+			popup.Waiting = true
+			ProfileClient.send("Challenge", tab, index)
+			task.delay(2, function()
+				popup.Waiting = false
+			end)
+		end)
+	else
+		image(button, "panelSteel", 0, 0, BTN_W, BTN_H, 1)
+		text(button, `{math.floor(frac * 100)}%`, BTN_W / 2, 36, 52, { Align = 0.5 })
+	end
+	popup.Tiles[index] = { Face = face, Icon = nil :: any, Label = nil }
+	pop(face, 0.6, 0.3 + index * 0.04)
+end
+
+renderChallenges = function(popup: Popup)
+	local data = ProfileClient.get()
+	if not data then
+		return
+	end
+	local now = ProfileClient.now()
+	local tab = popup.Tab
+	local list = challengeList(data, tab, now)
+	local parts = { tab }
+	for _, slot in list do
+		table.insert(parts, `{slot.Id}:{slot.Progress}:{slot.Claimed}`)
+	end
+	-- Ook de badge op het andere tabblad kan veranderen.
+	table.insert(parts, tostring(tabReady(data, if tab == "Daily" then "Weekly" else "Daily", now)))
+	local state = table.concat(parts, "|")
+	if state == popup.State then
+		return
+	end
+	popup.State = state
+	if popup.Content then
+		(popup.Content :: Frame):Destroy()
+	end
+	local content = Hud.frame(popup.Page, "Content", 0, 0, W, H)
+	content.ZIndex = 72
+	popup.Content = content
+	popup.Tiles = {}
+	popup.Waiting = false
+
+	text(content, "Haal je missies en pak je beloning!", 540, 404, 34, { Align = 0.5, Color = CREAM })
+	challengeTab(popup, content, "Daily", "Dagelijks", 140, tab == "Daily")
+	challengeTab(popup, content, "Weekly", "Wekelijks", 550, tab == "Weekly")
+	image(content, "pill", 290, 588, 500, 46, 0.9)
+	popup.Timer = text(content, "", 540, 594, 30, { Align = 0.5, Color = Color3.fromRGB(255, 209, 102) })
+
+	if #list == 0 then
+		text(content, "Nieuwe missies worden geladen...", 540, 900, 36, { Align = 0.5, Color = SOFT })
+	end
+	for i, slot in list do
+		challengeRow(popup, content, i, slot, tab)
+	end
+	local foot = if tab == "Daily"
+		then "Elke dag om 01:00 krijg je 3 nieuwe missies."
+		else "Elke maandag om 01:00 krijg je 3 nieuwe missies."
+	text(content, foot, 540, 1478, 28, { Align = 0.5, Color = SOFT })
+end
+
+function RewardsUI.openChallenges()
+	local data = ProfileClient.get()
+	if not data then
+		return
+	end
+	sound("UiOpen")
+	local popup = shell("Challenges", "ribbonGreen", "Missies", INK_GREEN, 1260)
+	current = popup
+	-- Liggen er alleen wekelijkse beloningen klaar? Begin dan op dat tabblad.
+	local now = ProfileClient.now()
+	if tabReady(data, "Daily", now) == 0 and tabReady(data, "Weekly", now) > 0 then
+		popup.Tab = "Weekly"
+	end
+	renderChallenges(popup)
+end
+
+---------------------------------------------------------------------------
 -- Bijwerken en beloning pakken
 ---------------------------------------------------------------------------
 
@@ -521,6 +734,14 @@ function RewardsUI.update()
 		return
 	end
 	local now = ProfileClient.now()
+	if popup.Kind == "Challenges" then
+		renderChallenges(popup)
+		if popup.Timer then
+			local left = ProfileClient.formatLeft(challengeEnd(popup.Tab, now) - now)
+			popup.Timer:set(`Nieuwe missies over {left}`)
+		end
+		return
+	end
 	if popup.Kind == "Daily" then
 		renderDaily(popup)
 		if popup.Timer then
@@ -584,6 +805,29 @@ end
 function RewardsUI.claimed(result: BattleTypes.RewardResult)
 	sound("CrownGet")
 	local popup = current
+	if result.source == "Challenge" then
+		local row = if popup and popup.Kind == "Challenges" then popup.Tiles[result.index] else nil
+		if popup and row then
+			pop(row.Face, 1.06, 0.3)
+			floatAmount(popup, row, "gold_pile", result.gold or 0)
+			task.delay(0.35, function()
+				if current == popup then
+					floatAmount(popup, row, "gem_pile", result.gems or 0)
+				end
+			end)
+		end
+		local chest = result.chest
+		if chest then
+			-- Wekelijkse kist: na de getallen meteen openen.
+			task.delay(if row then 1 else 0, function()
+				if current == popup then
+					RewardsUI.close()
+				end
+				ChestReveal.play(column, chest :: BattleTypes.ChestReward, nil)
+			end)
+		end
+		return
+	end
 	if result.chest then
 		-- Kist: meteen openen in de kist-onthulling (de pop-up gaat dicht).
 		RewardsUI.close()
