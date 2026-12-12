@@ -97,8 +97,9 @@ end
 -- BillboardGuis rekenen in schermpixels, dus de maat volgt Hud.scale (zelfde schaal als de HUD).
 local billboards: { [BillboardGui]: Vector2 } = setmetatable({}, { __mode = "k" }) :: any
 Hud.ScaleChanged:Connect(function(s: number)
+	local k = s * Hud.boost
 	for gui, size in billboards do
-		gui.Size = UDim2.fromOffset(size.X * s, size.Y * s)
+		gui.Size = UDim2.fromOffset(size.X * k, size.Y * k)
 	end
 end)
 
@@ -117,12 +118,13 @@ local function newBillboard(
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	gui.ClipsDescendants = false
 	billboards[gui] = Vector2.new(w, h)
-	gui.Size = UDim2.fromOffset(w * Hud.scale, h * Hud.scale)
+	gui.Size = UDim2.fromOffset(w * Hud.scale * Hud.boost, h * Hud.scale * Hud.boost)
 	local root = Instance.new("Frame")
 	root.Name = "Root"
 	root.BackgroundTransparency = 1
 	root.Size = UDim2.fromScale(1, 1)
 	Hud.setDesign(root, w, h)
+	root:SetAttribute("Boosted", true)
 	root.Parent = gui
 	gui.Parent = parent
 	return gui, root
@@ -147,19 +149,19 @@ local function addBar(
 	local trail = Instance.new("ImageLabel")
 	trail.Name = "Trail"
 	trail.BackgroundTransparency = 1
-	Hud.apply(trail, "bar" .. team, detail)
 	trail.ImageColor3 = Color3.new(1, 1, 1)
 	trail.ImageTransparency = 0.25
 	trail.Size = UDim2.fromScale(1, 1)
 	trail.ZIndex = 2
 	trail.Parent = inner
+	Hud.apply(trail, "bar" .. team, detail)
 	local fill = Instance.new("ImageLabel")
 	fill.Name = "Fill"
 	fill.BackgroundTransparency = 1
-	Hud.apply(fill, "bar" .. team, detail)
 	fill.Size = UDim2.fromScale(1, 1)
 	fill.ZIndex = 3
 	fill.Parent = inner
+	Hud.apply(fill, "bar" .. team, detail)
 	-- Het witte spoor kleurt wit door het plaatje heel licht te maken.
 	trail.ImageColor3 = Color3.fromRGB(255, 255, 255)
 	local whiteOverlay = Instance.new("Frame")

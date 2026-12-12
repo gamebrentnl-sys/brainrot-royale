@@ -18,19 +18,35 @@ Hud.DesignWidth = 1080
 
 -- Huidige schaal: schermpixels per mockup-pixel.
 Hud.scale = 0.37
+-- Extra vergroting voor dingen die leesbaar moeten blijven (balken boven torens, namen, klok).
+Hud.boost = 1
 local scaleChanged = Instance.new("BindableEvent")
 Hud.ScaleChanged = scaleChanged.Event
 
+-- Vergroot getekend (BOOST)? Dan moeten ook de 9-slice-hoeken mee.
+local function factorFor(image: Instance): number
+	local node: Instance? = image.Parent
+	while node do
+		if node:GetAttribute("Boosted") then
+			return Hud.boost
+		end
+		node = node.Parent
+	end
+	return 1
+end
+
 local slices: { [ImageLabel]: number } = setmetatable({}, { __mode = "k" }) :: any
 
+local lastBoost = 1
 function Hud.setScale(s: number)
-	if math.abs(s - Hud.scale) < 1e-4 then
+	if math.abs(s - Hud.scale) < 1e-4 and Hud.boost == lastBoost then
 		return
 	end
+	lastBoost = Hud.boost
 	Hud.scale = s
 	for image, base in slices do
 		if image.Parent then
-			image.SliceScale = base * s
+			image.SliceScale = base * s * factorFor(image)
 		end
 	end
 	scaleChanged:Fire(s)
@@ -111,7 +127,7 @@ function Hud.apply(image: ImageLabel, piece: string, detail: number?)
 		image.SliceCenter = Rect.new(s[1], s[2], p.Rect[3] - s[3], p.Rect[4] - s[4])
 		local base = detail or 1
 		slices[image] = base
-		image.SliceScale = base * Hud.scale
+		image.SliceScale = base * Hud.scale * factorFor(image)
 	else
 		image.ScaleType = Enum.ScaleType.Stretch
 		slices[image] = nil
@@ -131,8 +147,8 @@ function Hud.image(
 	image.Name = piece
 	image.BackgroundTransparency = 1
 	image.BorderSizePixel = 0
-	Hud.apply(image, piece, detail)
 	Hud.place(image, parent, x, y, w, h)
+	Hud.apply(image, piece, detail)
 	return image
 end
 

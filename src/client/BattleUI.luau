@@ -7,6 +7,7 @@
 -- Alle maten zijn mockup-pixels (zie Hud.luau). Alle tekst en vlakken komen uit ui_atlas3.png.
 -- Werkt op telefoon (staand) en pc (toetsen 1 tot 4 kiezen een kaart).
 
+local GuiService = game:GetService("GuiService")
 local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -131,12 +132,29 @@ local function grey(color: Color3): Color3
 end
 
 -- Ontwerpvlak dat een stuk van de mockup voorstelt. Het houdt zijn verhouding vast binnen de kolom.
-local function canvas(parent: Instance, name: string, h: number, anchorY: number): Frame
+-- `boosted` vlakken (namen, klok, kronen, meldingen) worden een factor BOOST groter getekend dan de mockup,
+-- vastgezet aan hun hoek (anchorX = 0 links, 1 rechts). Zo blijven ze goed leesbaar, vooral op pc waar
+-- het staande speelveld klein is. De bak met kaarten blijft precies zo breed als het speelveld.
+local boosted: { Frame } = {}
+local topLeftCanvas: Frame? = nil
+local BOOST_PC = 1.35
+local BOOST_PHONE = 1.15
+local boost = BOOST_PHONE
+
+local function canvas(
+	parent: Instance,
+	name: string,
+	h: number,
+	anchorY: number,
+	anchorX: number?,
+	isBoosted: boolean?
+): Frame
+	local ax = anchorX or 0
 	local f = Instance.new("Frame")
 	f.Name = name
 	f.BackgroundTransparency = 1
-	f.AnchorPoint = Vector2.new(0, anchorY)
-	f.Position = UDim2.fromScale(0, anchorY)
+	f.AnchorPoint = Vector2.new(ax, anchorY)
+	f.Position = UDim2.fromScale(ax, anchorY)
 	f.Size = UDim2.fromScale(1, 1)
 	Hud.setDesign(f, W, h)
 	local aspect = Instance.new("UIAspectRatioConstraint")
@@ -144,6 +162,11 @@ local function canvas(parent: Instance, name: string, h: number, anchorY: number
 	aspect.DominantAxis = Enum.DominantAxis.Width
 	aspect.Parent = f
 	f.Parent = parent
+	if isBoosted then
+		f:SetAttribute("Boosted", true)
+		f.Size = UDim2.fromScale(boost, boost)
+		table.insert(boosted, f)
+	end
 	return f
 end
 
@@ -351,7 +374,9 @@ end
 ---------------------------------------------------------------------------
 
 local function buildTop(column: Frame)
-	local top = canvas(column, "TopHud", TOP_H, 0)
+	local top = canvas(column, "TopLeft", TOP_H, 0, 0, true)
+	topLeftCanvas = top
+	local right = canvas(column, "TopRight", TOP_H, 0, 1, true)
 
 	-- Tegenstander: rood schildje met level, naam in teamkleur, arena eronder in crème.
 	Hud.image(top, "shieldRed", 14, 14, 64, 76, 0.5)
@@ -361,12 +386,12 @@ local function buildTop(column: Frame)
 	opponent = { Level = level, Name = name, Arena = arenaLine }
 
 	-- Klok tegen de rand rechtsboven.
-	Hud.image(top, "timerBox", 860, 0, 220, 108)
-	timerLabel = Hud.text(top, "Tijd over:", 1062, 12, 22, { Align = 1, Color = Hud.Cream })
-	timerText = Hud.text(top, "3:00", 1062, 42, 54, { Align = 1 })
+	Hud.image(right, "timerBox", 860, 0, 220, 108)
+	timerLabel = Hud.text(right, "Tijd over:", 1062, 12, 22, { Align = 1, Color = Hud.Cream })
+	timerText = Hud.text(right, "3:00", 1062, 42, 54, { Align = 1 })
 
 	-- Dubbele Aura: schuine Aura-druppel met "x2".
-	local badge = Hud.frame(top, "DoubleAura", 974, 132, 84, 97)
+	local badge = Hud.frame(right, "DoubleAura", 974, 132, 84, 97)
 	badge.Rotation = -15
 	badge.Visible = false
 	Hud.image(badge, "drop", 0, 0, 84, 97)
@@ -376,9 +401,7 @@ end
 
 -- Kronentellers rechts naast de rivier: rood (tegenstander) boven, blauw (jij) onder.
 local function buildCrowns(column: Frame)
-	local mid = canvas(column, "Crowns", 384, 0.5)
-	mid.Position = UDim2.fromScale(0, 0.5)
-	mid.AnchorPoint = Vector2.new(0, 0.5)
+	local mid = canvas(column, "Crowns", 384, 0.5, 1, true)
 	for side = 1, 2 do
 		local y = if side == 2 then 132 else 272
 		local icon = Hud.image(mid, "crownOn", 990, y, 56, 48)
@@ -452,8 +475,8 @@ end
 
 local function buildOverlays(root: ScreenGui, column: Frame, onRematch: () -> ())
 	-- Grote tekst midden in beeld.
-	local center = canvas(column, "Banner", 300, 0.5)
-	center.Position = UDim2.fromScale(0, 0.4)
+	local center = canvas(column, "Banner", 300, 0.5, 0.5, true)
+	center.Position = UDim2.fromScale(0.5, 0.4)
 	local holder = Hud.frame(center, "Holder", 0, 0, W, 300)
 	holder.Visible = false
 	holder.ZIndex = 15
@@ -462,8 +485,8 @@ local function buildOverlays(root: ScreenGui, column: Frame, onRematch: () -> ()
 	banner = { Holder = holder, Text = bigText }
 
 	-- Melding net boven de bak.
-	local toastCanvas = canvas(column, "Toast", 64, 1)
-	toastCanvas.Position = UDim2.fromScale(0, 1 - BattleUI.BottomFraction - 0.03)
+	local toastCanvas = canvas(column, "Toast", 64, 1, 0.5, true)
+	toastCanvas.Position = UDim2.fromScale(0.5, 1 - BattleUI.BottomFraction - 0.03)
 	local toast = Hud.frame(toastCanvas, "Box", W / 2 - 310, 0, 620, 64)
 	toast.Visible = false
 	toast.ZIndex = 15
@@ -585,6 +608,18 @@ function BattleUI.init(playerGui: PlayerGui, onRematch: () -> ())
 		shades[1].Size = UDim2.new(0, spare, 1, 0)
 		shades[2].Size = UDim2.new(0, spare, 1, 0)
 		shades[2].Position = UDim2.new(1, -spare, 0, 0)
+		-- Op pc (ruimte naast het veld) is het veld klein: namen, klok en balken dan extra groot.
+		boost = if spare >= 120 then BOOST_PC else BOOST_PHONE
+		for _, f in boosted do
+			f.Size = UDim2.fromScale(boost, boost)
+		end
+		Hud.boost = boost
+		-- Op een telefoon staan de Roblox-knoppen linksboven over het veld: schuif de naam eronder.
+		local tl = topLeftCanvas
+		if tl then
+			local inset = if spare < 60 then GuiService:GetGuiInset().Y else 0
+			tl.Position = UDim2.new(0, 0, 0, inset)
+		end
 		Hud.setScale(columnWidth / W)
 		-- Het speelveld loopt in de mockup tot y = 1597: de onderste 323 mockup-pixels zijn voor de bak.
 		local bottom = math.clamp(323 * (columnWidth / W) / size.Y, 0.08, 0.25)
