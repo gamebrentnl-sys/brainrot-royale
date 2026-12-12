@@ -156,6 +156,19 @@ Klik je op **GEVECHT!**, dan zoekt de game een **echte tegenstander** met ongeve
 2. **Game Settings > Security**: zet **Enable Studio Access to API Services** aan.
 3. Speel de game op de Roblox-site met twee accounts (of met een vriend) in verschillende servers en druk allebei op **GEVECHT!**.
 
+## Vriendengevecht: speel tegen een vriend
+
+Naast de trofeeënbalk staat de blauwe knop **Met vriend**.
+
+- **Code maken:** je krijgt een code van 5 tekens (bijv. `K 7 X Q 2`). Geef die aan je vriend. Met **Uitnodigen** stuur je ook een Roblox-uitnodiging; komt je vriend via die uitnodiging binnen, dan zit de code er al in en begint het gevecht vanzelf.
+- **Code invoeren:** tik de code van je vriend in en druk op **Speel**.
+- **60 seconden:** komt je vriend niet op tijd, dan verloopt de code. Je kiest dan **Nieuwe code** of **Sluiten**. Je kunt ook altijd eerder op **Annuleren** drukken.
+- **Telt niet mee:** geen trofeeën erbij of eraf, geen kist en geen goud. Weggaan tijdens een vriendengevecht kost niets; je vriend wint dan.
+- **Andere servers:** zit je vriend in een andere server, dan gaan jullie samen naar een eigen server (alleen in de gepubliceerde game).
+- Instellingen (tijd, lengte van de code) staan in `src/shared/GameConfig.luau` onder **FriendBattle**.
+
+**Testen in Studio:** start **Test > Clients and Servers** met 2 spelers. Druk in venster 1 op **Met vriend > Code maken**, typ die code in venster 2 bij **Met vriend** en druk op **Speel**.
+
 ## De lobby: trofeeën, arena's, kisten en je deck
 
 Je begint in de **lobby**. Onderin staan drie tabbladen: **Kaarten**, **Gevecht** en **Ranglijst**.

@@ -15,6 +15,7 @@ local BattleAudio = require(script.Parent.BattleAudio)
 local BattleRenderer = require(script.Parent.BattleRenderer)
 local BattleUI = require(script.Parent.BattleUI)
 local CameraController = require(script.Parent.CameraController)
+local FriendBattle = require(script.Parent.FriendBattle)
 local ClientSettings = require(script.Parent.ClientSettings)
 local LobbyUI = require(script.Parent.LobbyUI)
 local MatchSearch = require(script.Parent.MatchSearch)
@@ -68,6 +69,7 @@ MatchSearch.init(playerGui, function()
 	remotes.LobbyAction:FireServer("CancelSearch")
 end)
 local function findBattle()
+	FriendBattle.close()
 	MatchSearch.show()
 	remotes.RequestBattle:FireServer()
 end
@@ -75,10 +77,26 @@ remotes.MatchStatus.OnClientEvent:Connect(function(status: BattleTypes.MatchStat
 	MatchSearch.apply(status)
 end)
 
+-- "Met vriend"-knop: code maken of de code van een vriend invoeren.
+FriendBattle.init(playerGui, {
+	create = function()
+		remotes.LobbyAction:FireServer("FriendCreate")
+	end,
+	join = function(code)
+		remotes.LobbyAction:FireServer("FriendJoin", code)
+	end,
+	cancel = function()
+		remotes.LobbyAction:FireServer("FriendCancel")
+	end,
+})
+remotes.FriendStatus.OnClientEvent:Connect(function(status: BattleTypes.FriendStatus)
+	FriendBattle.apply(status)
+end)
+
 BattleUI.init(playerGui, backToLobby)
 -- Gaat er iets mis met de lobby, dan kun je in elk geval nog gevechten spelen (zie de Output).
 local lobbyError
-lobbyOk, lobbyError = pcall(LobbyUI.init, playerGui, findBattle)
+lobbyOk, lobbyError = pcall(LobbyUI.init, playerGui, findBattle, FriendBattle.open)
 if not lobbyOk then
 	warn("[Lobby] Kon de lobby niet bouwen, je gaat meteen naar een gevecht:", lobbyError)
 end
@@ -130,6 +148,7 @@ remotes.BattleEvent.OnClientEvent:Connect(function(event: BattleTypes.BattleEven
 			return
 		end
 		MatchSearch.hide()
+		FriendBattle.close()
 		if lobbyOk then
 			LobbyUI.hide()
 		end

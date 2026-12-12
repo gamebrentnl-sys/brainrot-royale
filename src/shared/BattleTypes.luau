@@ -67,6 +67,7 @@ export type BattleEvent = {
 	towerLevels: { number }?, -- alleen bij "start": [1] = jij, [2] = tegenstander
 	opponentName: string?, -- alleen bij "start"
 	online: boolean?, -- alleen bij "start": true = tegen een echte speler, false = tegen de bot
+	friendly: boolean?, -- alleen bij "start": true = vriendengevecht (geen trofeeën, geen kist)
 	arenaTitle: string?, -- alleen bij "start": naam van de arena (bijv. "Sakura School")
 }
 
@@ -78,6 +79,18 @@ export type MatchStatus = {
 	opponent: string?, -- naam van de tegenstander (bij "found")
 	botIn: number?, -- seconden tot je tegen de bot speelt (bij "searching")
 	message: string?, -- uitleg, bijv. waarom het zoeken stopte
+}
+
+-- Hoe het vriendengevecht gaat (server -> client).
+-- state = "hosting" (je code staat klaar, wacht op je vriend), "joining" (code van je vriend wordt
+-- opgezocht), "found" (vriend gevonden, gevecht start zo), "teleporting" (op weg naar een eigen server),
+-- "expired" (je vriend kwam niet binnen de tijd), "error" (bijv. code bestaat niet) of "idle" (gestopt).
+export type FriendStatus = {
+	state: string,
+	code: string?, -- bij "hosting": de code om te delen
+	expiresIn: number?, -- bij "hosting": seconden tot de code verloopt
+	opponent: string?, -- bij "found": naam van je vriend
+	message: string?, -- bij "error": wat er misging
 }
 
 -- Wat je na een gevecht krijgt (voor het eindscherm).

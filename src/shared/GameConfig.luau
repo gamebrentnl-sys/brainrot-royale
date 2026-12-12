@@ -44,6 +44,15 @@ local GameConfig = {
 		ArrivalTimeout = 30,
 	},
 
+	-- Vriendengevecht: speel met een code tegen een vriend. Telt niet voor trofeeën, geen kist of goud.
+	FriendBattle = {
+		Enabled = true,
+		-- Zo lang blijft een code geldig (de maker ziet een klok en kan altijd annuleren).
+		CodeTimeout = 60,
+		-- Lengte van de code (letters en cijfers die je niet kunt verwarren, dus geen O/0 of I/1).
+		CodeLength = 5,
+	},
+
 	Towers = {
 		Side = { Hp = 2000, Damage = 80, HitSpeed = 0.8, Range = 7, Radius = 1.5 },
 		King = { Hp = 3200, Damage = 90, HitSpeed = 1.0, Range = 7, Radius = 2 },

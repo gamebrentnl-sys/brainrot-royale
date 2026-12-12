@@ -44,6 +44,7 @@ local pages: { Frame } = {}
 local overlayCanvas: Frame
 local columnFrame: Frame
 local onBattle: () -> () = function() end
+local onFriend: () -> () = function() end
 
 -- Ranglijst
 local rankList: ScrollingFrame
@@ -498,8 +499,9 @@ end
 -- Opbouw
 ----------------------------------------------------------------------------------------------------
 
-function LobbyUI.init(playerGui: PlayerGui, battleCallback: () -> ())
+function LobbyUI.init(playerGui: PlayerGui, battleCallback: () -> (), friendCallback: (() -> ())?)
 	onBattle = battleCallback
+	onFriend = friendCallback or function() end
 	local root = Instance.new("ScreenGui")
 	root.Name = "Lobby"
 	root.ResetOnSpawn = false
@@ -551,6 +553,11 @@ function LobbyUI.init(playerGui: PlayerGui, battleCallback: () -> ())
 		onBattle = function()
 			if ProfileClient.get() then
 				onBattle()
+			end
+		end,
+		onFriend = function()
+			if ProfileClient.get() then
+				onFriend()
 			end
 		end,
 		onArena = openArenaRoad,

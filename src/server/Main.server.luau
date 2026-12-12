@@ -2,6 +2,7 @@
 -- Startpunt van de server. Staat in Studio onder ServerScriptService > Server > Main.
 -- Elke speler heeft een lobby (deck, kisten, trofeeën). Met de Gevecht-knop zoek je een tegenstander
 -- (Matchmaking.luau): een echte speler online, of de bot als er niemand te vinden is.
+-- Met "Speel met vriend" maak je een code of tik je die van een vriend in (FriendBattles.luau).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -13,6 +14,7 @@ local Progression = require(ReplicatedStorage.Shared.Progression)
 local ArtLoader = require(script.Parent.ArtLoader)
 local Battle = require(script.Parent.Battle)
 local Bot = require(script.Parent.Bot)
+local FriendBattles = require(script.Parent.FriendBattles)
 local BattleTypes = require(ReplicatedStorage.Shared.BattleTypes)
 local Leaderboard = require(script.Parent.Leaderboard)
 local Matchmaking = require(script.Parent.Matchmaking)
@@ -35,6 +37,7 @@ type Match = {
 	Battle: Battle,
 	Players: { [number]: Player }, -- side -> speler (wie weggaat, wordt eruit gehaald)
 	Online: boolean,
+	Friendly: boolean, -- vriendengevecht: geen trofeeën, kist of goud, en weggaan kost niets
 	Slot: number,
 	Done: { [number]: boolean }, -- side -> uitslag al verwerkt
 	Names: { [number]: string }, -- side -> naam (blijft bewaard als iemand weggaat)
@@ -54,6 +57,7 @@ local rng = Random.new()
 local expected: { [number]: boolean } = {}
 local arrived: { Player } = {}
 local isMatchServer = false
+local isFriendServer = false -- wedstrijd-server voor een vriendengevecht
 
 local function notice(player: Player, text: string)
 	remotes.Notice:FireClient(player, text)
@@ -118,8 +122,8 @@ local function setupFor(player: Player): ServerTypes.SideSetup?
 	return setup
 end
 
--- Start een gevecht. `p2` = nil betekent: tegen de bot.
-local function startMatch(p1: Player, p2: Player?)
+-- Start een gevecht. `p2` = nil betekent: tegen de bot. `friendly` = vriendengevecht (telt niet mee).
+local function startMatch(p1: Player, p2: Player?, friendly: boolean?)
 	local data1 = PlayerData.get(p1)
 	local setup1 = setupFor(p1)
 	if not data1 or not setup1 or not p1.Parent then
@@ -129,6 +133,11 @@ local function startMatch(p1: Player, p2: Player?)
 	if p2 then
 		local s2 = setupFor(p2)
 		if not s2 or not p2.Parent then
+			if friendly then
+				-- Geen bot in plaats van je vriend: gewoon terug naar de lobby.
+				remotes.FriendStatus:FireClient(p1, { state = "error", message = "Je vriend is er niet meer." })
+				return
+			end
 			-- De tweede speler is er niet (meer): dan tegen de bot.
 			startMatch(p1, nil)
 			return
@@ -139,15 +148,19 @@ local function startMatch(p1: Player, p2: Player?)
 	end
 	leaveMatch(p1)
 	Matchmaking.drop(p1)
+	FriendBattles.drop(p1)
 	if p2 then
 		leaveMatch(p2)
 		Matchmaking.drop(p2)
+		FriendBattles.drop(p2)
 	end
+	local isFriendly = friendly == true and p2 ~= nil
 
 	local match: Match = {
 		Battle = nil :: any,
 		Players = { [1] = p1 },
 		Online = p2 ~= nil,
+		Friendly = isFriendly,
 		Slot = 0,
 		Done = {},
 		Names = { [1] = p1.DisplayName, [2] = if p2 then p2.DisplayName else "Bot" },
@@ -177,10 +190,17 @@ local function startMatch(p1: Player, p2: Player?)
 			towerLevels = { setups[side].TowerLevel, setups[3 - side].TowerLevel },
 			opponentName = if other then other.DisplayName else "Bot",
 			online = match.Online,
-			arenaTitle = if data then Progression.arenaFor(data.Trophies).Name else "",
+			friendly = match.Friendly,
+			arenaTitle = if match.Friendly
+				then "Vriendengevecht"
+				elseif data then Progression.arenaFor(data.Trophies).Name
+				else "",
 		})
 	end
 	local who = if p2 then `{p1.Name} tegen {p2.Name}` else `{p1.Name} tegen de bot`
+	if isFriendly then
+		who ..= " (vriendengevecht)"
+	end
 	print(`[{GameConfig.GameName}] Gevecht gestart: {who} (arena {slot}).`)
 end
 
@@ -190,6 +210,10 @@ local function finishSide(match: Match, side: number, player: Player, result: st
 		return nil
 	end
 	match.Done[side] = true
+	if match.Friendly then
+		-- Vriendengevecht: geen trofeeën, kist, goud of statistieken.
+		return nil
+	end
 	local data = PlayerData.get(player)
 	if not data then
 		return nil
@@ -219,6 +243,7 @@ remotes.RequestBattle.OnServerEvent:Connect(function(player: Player)
 		return
 	end
 	leaveMatch(player)
+	FriendBattles.drop(player)
 	local data = PlayerData.get(player)
 	if not data then
 		return
@@ -254,6 +279,7 @@ end)
 
 Players.PlayerRemoving:Connect(function(player)
 	Matchmaking.drop(player)
+	FriendBattles.drop(player)
 	local match = matchOf[player]
 	local side = sideOf[player]
 	if match and side and match.Battle.Phase ~= "ended" and not match.Battle.EndAnnounced then
@@ -266,7 +292,12 @@ Players.PlayerRemoving:Connect(function(player)
 			battle.Phase = "ended"
 			battle.Result = 3 - side
 			battle.TimeLeft = 0
-			notice(other, "Je tegenstander is weggegaan. Jij wint!")
+			notice(
+				other,
+				if match.Friendly
+					then "Je vriend is weggegaan. Jij wint!"
+					else "Je tegenstander is weggegaan. Jij wint!"
+			)
 		end
 	end
 	leaveMatch(player)
@@ -291,6 +322,27 @@ Matchmaking.init({
 		end
 	end,
 	onStatus = sendStatus,
+})
+
+FriendBattles.init({
+	onMatch = function(host, guest)
+		startMatch(host, guest, true)
+	end,
+	onStatus = function(player, status)
+		if player.Parent then
+			remotes.FriendStatus:FireClient(player, status)
+		end
+	end,
+	onBusy = function(player)
+		-- Wie een code maakt of invoert, zoekt niet meer naar een gewone tegenstander.
+		if Matchmaking.isSearching(player) then
+			Matchmaking.cancel(player)
+		end
+		local match = matchOf[player]
+		if match and match.Battle.Phase == "ended" then
+			leaveMatch(player)
+		end
+	end,
 })
 
 -- De vaste klok van alle gevechten.
@@ -363,7 +415,7 @@ local function tryStartArrivals()
 	if #ready >= 2 then
 		isMatchServer = false
 		table.clear(arrived)
-		startMatch(ready[1], ready[2])
+		startMatch(ready[1], ready[2], isFriendServer)
 	end
 end
 
@@ -381,6 +433,10 @@ local function onPlayerAdded(player: Player)
 		PlayerData.push(player)
 		Leaderboard.submit(player, data.Trophies)
 		onArrived(player)
+		if not expected[player.UserId] then
+			-- Binnengekomen via een uitnodiging van een vriend? Dan meteen naar zijn code.
+			FriendBattles.fromJoinData(player)
+		end
 	end)
 end
 Players.PlayerAdded:Connect(onPlayerAdded)
@@ -395,6 +451,7 @@ task.spawn(function()
 		return
 	end
 	isMatchServer = true
+	isFriendServer = info.Friendly == true
 	for _, userId in info.Players do
 		expected[userId] = true
 	end
@@ -411,8 +468,14 @@ task.spawn(function()
 		isMatchServer = false
 		for _, p in arrived do
 			if p.Parent and not matchOf[p] then
-				notice(p, "Je tegenstander kwam niet opdagen. Je speelt tegen de bot.")
-				startMatch(p, nil)
+				if isFriendServer then
+					-- Geen bot bij een vriendengevecht: terug naar de lobby.
+					sendStatus(p, { state = "idle" })
+					notice(p, "Je vriend kwam niet opdagen.")
+				else
+					notice(p, "Je tegenstander kwam niet opdagen. Je speelt tegen de bot.")
+					startMatch(p, nil)
+				end
 			end
 		end
 		table.clear(arrived)
@@ -447,6 +510,20 @@ remotes.LobbyAction.OnServerEvent:Connect(function(player: Player, action: unkno
 		end
 	elseif action == "CancelSearch" then
 		Matchmaking.cancel(player)
+		return
+	elseif action == "FriendCreate" or action == "FriendJoin" then
+		local match = matchOf[player]
+		if match and match.Battle.Phase ~= "ended" then
+			return -- eerst je gevecht afmaken
+		end
+		if action == "FriendCreate" then
+			task.spawn(FriendBattles.create, player)
+		else
+			FriendBattles.join(player, a)
+		end
+		return
+	elseif action == "FriendCancel" then
+		FriendBattles.cancel(player)
 		return
 	elseif action == "SetDeck" then
 		if typeof(a) == "number" and typeof(b) == "string" then
