@@ -16,3 +16,16 @@ Font: Lilita One, SIL Open Font License (zie `fonts/OFL.txt`).
 - `build_atlas_menu.js`: maakt `assets/ui/ui_atlas5.png` en `src/client/MenuAtlas.luau`. Na een nieuwe build: upload
   het plaatje opnieuw en zet het Image-ID in `Hud.MenuAtlas` (`src/client/Hud.luau`).
 - `mock_menu.js <map>`: tekent de mockups (instellingen, profiel) uit dezelfde onderdelen.
+
+## Anime-thema (sakura-schemer)
+
+- `kit_anime.js`: het anime-palet (indigo, sakura-roze, vermiljoen, goud) en motieven: geestvlam voor Aura,
+  linten met gouden boorden, panelen met gouden hoekbeslag, kaartranden per zeldzaamheid, sakura-blaadjes,
+  manga-snelheidslijnen en seigaiha-golfjes. Alle vervangers hebben **dezelfde maat** als in `kit.js`, dus de
+  indeling van ui_atlas3/4/5/rewards blijft gelijk (de `*Atlas.luau`-bestanden veranderen niet).
+- `render3d/icons_anime.py`: anime-kisten (Bento Box, Shogun Chest, Spirit Chest) en gekruiste katana's,
+  in dezelfde plaatjesmaat als de oude. `render3d/arena.py`: de home-arena met pagodes, stenen lantaarns en sakura.
+- `build_atlas_anime.js`: extra plaatje `assets/ui/ui_atlas_anime.png` + `src/client/AnimeAtlas.luau`.
+  Image-ID in `Hud.AnimeAtlas`; zolang dat leeg is slaat de code de extra's (blaadjes, snelheidslijnen,
+  gekleurde kaartranden) gewoon over.
+- Na een nieuwe build: upload de gewijzigde plaatjes opnieuw en zet de nieuwe Image-ID's in `src/client/Hud.luau`.
