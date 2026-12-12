@@ -244,20 +244,33 @@ local function attack(battle: Battle, attacker: Entity, target: Entity)
 	local damage = attacker.Damage
 
 	-- Oplopende schade (zoals een strijkijzer dat steeds heter wordt).
+	-- `level` en `tag` gaan mee naar de client, alleen voor de effecten (zie CardVFX.luau).
+	local level: number? = nil
+	local tag: string? = nil
 	local ramp = troop and troop.RampDamage
 	if ramp and #ramp > 0 then
 		local stepTime = (troop and troop.RampTime) or 2
 		local stage = math.clamp(math.floor(attacker.RampTimer / stepTime) + 1, 1, #ramp)
 		damage = ramp[stage] * attacker.Power
+		level = stage
 	end
 	-- Opgeladen eerste klap.
 	if attacker.Charging and troop and troop.ChargeDamage then
 		damage = troop.ChargeDamage * attacker.Power
+		tag = "charge"
 	end
 	attacker.Charging = false
 	attacker.ChargeDistance = 0
 
+	local before = damage
 	damage = Twists.attackDamage(battle, attacker, target, damage)
+	if damage >= before * 1.5 then
+		tag = "big" -- bijvoorbeeld elke 4e worp of het eerste schot
+	end
+	local rage = attacker.TwistState.Rage
+	if rage then
+		level = rage
+	end
 
 	local hit: { Entity } = {}
 	if attacker.SplashRadius > 0 then
@@ -291,6 +304,8 @@ local function attack(battle: Battle, attacker: Entity, target: Entity)
 		ty = target.Y,
 		ranged = attacker.Ranged or attacker.IsTower,
 		splash = attacker.SplashRadius,
+		level = level,
+		tag = tag,
 	})
 
 	Twists.afterAttack(battle, attacker, target, hit)
@@ -349,6 +364,16 @@ local function updateSpawner(battle: Battle, unit: Entity, dt: number)
 			SPAWNED_DEPLOY_TIME,
 			spawn.Count
 		)
+		-- Alleen voor de ogen: deuren open, bladeren, inktplas (zie CardVFX.luau).
+		table.insert(battle.Effects, {
+			kind = "spawn",
+			side = unit.Side,
+			card = unit.CardId,
+			x = unit.X,
+			y = unit.Y,
+			tx = unit.X,
+			ty = unit.Y + forward * (unit.Radius + 0.5),
+		})
 	end
 end
 
@@ -598,7 +623,7 @@ function Combat.onDeath(battle: Battle, e: Entity)
 	if troop then
 		local deathDamage = troop.DeathDamage
 		if deathDamage and deathDamage > 0 then
-			Units.explode(battle, e.Side, e.X, e.Y, troop.DeathRadius or 1.5, deathDamage * e.Power, 1)
+			Units.explode(battle, e.Side, e.X, e.Y, troop.DeathRadius or 1.5, deathDamage * e.Power, 1, e.CardId)
 		end
 		local spawn = troop.Spawn
 		local onDeath = spawn and spawn.OnDeath

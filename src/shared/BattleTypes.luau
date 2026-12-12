@@ -11,6 +11,10 @@ export type UnitSnapshot = {
 	maxHp: number,
 	stun: boolean?, -- verdoofd of bevroren
 	slow: boolean?, -- vertraagd
+	-- Alleen voor de effecten:
+	charge: boolean?, -- laadt op voor een stormloop
+	boost: boolean?, -- sprint even sneller (na het verlies van een maatje)
+	rage: number?, -- opgebouwde woede/aura (0-3)
 }
 
 export type TowerSnapshot = {
@@ -22,7 +26,7 @@ export type TowerSnapshot = {
 }
 
 -- kind = "hit" (aanval), "spell" (spreuk onderweg), "boom" (spreuk of ontploffing slaat in)
--- of "zone" (een plek op de grond die een tijdje iets doet)
+-- "zone" (een plek op de grond die een tijdje iets doet) of "spawn" (een gebouw of troep roept troepen op)
 export type Effect = {
 	kind: string,
 	side: number,
@@ -35,6 +39,8 @@ export type Effect = {
 	ranged: boolean?,
 	splash: number?,
 	radius: number?,
+	level: number?, -- trap van oplopende schade of woede (alleen voor de effecten)
+	tag: string?, -- "big" (extra sterke klap) of "charge" (opgeladen stormloop-klap)
 }
 
 export type Snapshot = {
@@ -93,15 +99,16 @@ export type ChestReward = {
 	gold: number,
 	gems: number,
 	cards: { { id: string, count: number } },
+	title: string?, -- andere titel dan de naam van de kist (bijv. "Trofee-beloning")
 }
 
 -- Dagelijkse beloning of speeltijd-cadeau dat net gepakt is.
 export type RewardResult = {
-	source: string, -- "Daily" of "Gift"
-	index: number, -- dag 1-7 of cadeau 1-6
-	kind: string, -- "Gold", "Gems" of "Chest"
+	source: string, -- "Daily", "Gift" of "Road" (trofeeënweg)
+	index: number, -- dag 1-7, cadeau 1-6 of mijlpaal van de trofeeënweg
+	kind: string, -- "Gold", "Gems", "Chest" of "Cards"
 	amount: number,
-	chest: ChestReward?, -- als het een kist was: wat erin zat (al gegeven)
+	chest: ChestReward?, -- als het een kist of kaarten waren: wat erin zat (al gegeven)
 }
 
 return {}

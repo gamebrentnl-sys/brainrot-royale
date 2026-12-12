@@ -784,7 +784,7 @@ local list: { Card } = {
 	{
 		Id = "MaestroTempo",
 		Name = "Time Sensei",
-		Description = "Oude meester met een zandloperstaf. Elke klap zet vijanden op \"langzaam tempo\": 35% trager lopen en aanvallen.",
+		Description = 'Oude meester met een zandloperstaf. Elke klap zet vijanden op "langzaam tempo": 35% trager lopen en aanvallen.',
 		Rarity = "Legendary",
 		Arena = 6,
 		Cost = 3,

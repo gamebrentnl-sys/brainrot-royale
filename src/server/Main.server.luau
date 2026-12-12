@@ -505,6 +505,14 @@ remotes.LobbyAction.OnServerEvent:Connect(function(player: Player, action: unkno
 		if shopResult then
 			remotes.ShopResult:FireClient(player, shopResult)
 		end
+	elseif action == "Road" then
+		if typeof(a) == "number" and a == a then
+			local result
+			result, err = Progress.claimRoad(data, math.floor(a), rng)
+			if result then
+				remotes.RewardClaimed:FireClient(player, result)
+			end
+		end
 	elseif action == "SetSettings" then
 		ok = Progress.setSettings(data, a)
 		if ok then

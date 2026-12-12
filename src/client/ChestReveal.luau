@@ -190,7 +190,7 @@ function ChestReveal.play(parent: Frame, reward: BattleTypes.ChestReward, onDone
 	-- Titel op een gouden lint.
 	local ribbon = group(page, "Title", 150, 190, 780, 190)
 	Hud.image(ribbon, "ribbonGold", 0, 0, 780, 190, 1.58).ZIndex = 90
-	local title = text(ribbon, kind.Name, 390, 30, 70, { Align = 0.5, Ink = INK_GOLD }, 92)
+	local title = text(ribbon, reward.title or kind.Name, 390, 30, 70, { Align = 0.5, Ink = INK_GOLD }, 92)
 	popIn(ribbon)
 
 	-- De kist zelf.
