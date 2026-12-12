@@ -93,7 +93,7 @@ local function soundFor(cardId: string): CardSound
 			result.attack = "HitLight"
 		end
 		if not troop.Building then
-			result.voice = { "Ba", "Ko" }
+			result.voice = { "Ha", "Yo" }
 			result.notes = if troop.Hp >= BIG_HP then { -5, -3 } else { 4, 7 }
 			result.step = if troop.Flying then "StepBuzz" elseif troop.Hp >= BIG_HP then "StepHeavy" else "StepLight"
 		end
@@ -267,7 +267,20 @@ local function playEffect(effect: BattleTypes.Effect)
 	end
 end
 
+-- Elke arena heeft een eigen extra muzieklaag die meeloopt met de gevechtsmuziek.
+-- Sleutel = arenanaam uit Progression.Arenas.
+BattleAudio.ARENA_LAYER = {
+	["Sakura School"] = "MusicArenaSakura", -- koto en windbelletjes
+	["Neon City"] = "MusicArenaNeon", -- synthwave-arpeggio
+	["Night Market"] = "MusicArenaMarket", -- shamisen, festivalfluit, bekkentjes
+	["Volcano Dojo"] = "MusicArenaVolcano", -- taiko-trommels
+	["Snow Shrine"] = "MusicArenaSnow", -- celesta en windbelletjes
+	["Aura Colosseum"] = "MusicArenaColosseum", -- koor en orkestklappen
+} :: { [string]: string }
+local arenaLayer = "MusicArenaSakura"
+
 -- Muziek in lagen: Base altijd, Harmony zodra het gevecht loopt, Melody als het druk wordt.
+-- De arena-laag zit er vanaf het begin zacht in en komt vol mee met de Harmony.
 -- Laatste minuut: de vollere MusicFinal. Overtime: die versie een halve toon hoger.
 local function updateMusic(snapshot: BattleTypes.Snapshot)
 	local p = snapshot.phase
@@ -281,14 +294,16 @@ local function updateMusic(snapshot: BattleTypes.Snapshot)
 		return
 	end
 	Audio.playMusicSet(
-		"battle",
-		{ "MusicBase", "MusicHarmony", "MusicMelody" },
-		{ MusicBase = 1, MusicHarmony = 0, MusicMelody = 0 },
+		"battle:" .. arenaLayer,
+		{ "MusicBase", "MusicHarmony", "MusicMelody", arenaLayer },
+		{ MusicBase = 1, MusicHarmony = 0, MusicMelody = 0, [arenaLayer] = 0.6 },
 		0.05
 	)
 	local elapsed = GameConfig.Battle.MatchTime - snapshot.timeLeft
 	local busy = #snapshot.units >= 5 or os.clock() - lastTowerHit < 6
-	Audio.setLayer("MusicHarmony", if elapsed > 6 or #snapshot.units > 0 then 1 else 0, 3)
+	local started = elapsed > 6 or #snapshot.units > 0
+	Audio.setLayer("MusicHarmony", if started then 1 else 0, 3)
+	Audio.setLayer(arenaLayer, if started then 1 else 0.6, 3)
 	Audio.setLayer("MusicMelody", if busy or elapsed > 40 then 1 else 0, 2.5)
 end
 
@@ -522,7 +537,16 @@ local function updateAura(snapshot: BattleTypes.Snapshot)
 end
 
 -- Nieuw gevecht: alles terug naar het begin.
-function BattleAudio.start()
+-- Rustige muziek in de lobby (en tijdens het zoeken naar een tegenstander).
+function BattleAudio.lobby()
+	Audio.playMusicSet("lobby", { "MusicLobby" }, nil, 1.5)
+end
+
+-- arenaTitle = naam van de arena (kiest de arena-muzieklaag), zie BattleTypes.BattleEvent.
+function BattleAudio.start(arenaTitle: string?)
+	arenaLayer = BattleAudio.ARENA_LAYER[arenaTitle or ""] or "MusicArenaSakura"
+	-- Lobbymuziek uit: tijdens het aftellen is het stil, de gevechtsmuziek valt in op START.
+	Audio.stopMusic(0.6)
 	table.clear(units)
 	table.clear(towers)
 	crowns = { 0, 0 }

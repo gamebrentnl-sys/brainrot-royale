@@ -99,10 +99,22 @@ export type Zone = {
 	HitsAir: boolean,
 }
 
+-- Het "brein" van de computer-tegenstander (zie Bot.luau en BotBrain.luau).
+-- Alle plekken die de bot onthoudt zijn in zijn eigen beeld: zijn eigen kant onderaan.
 export type BotBrain = {
-	ThinkTimer: number,
-	ReactTimer: number,
-	NextPushAura: number,
+	Difficulty: string, -- "Easy", "Normal" of "Hard"
+	ThinkTimer: number, -- tijd tot hij weer nadenkt
+	ReactTimer: number, -- > 0 = hij heeft een aanval gezien en "denkt na"; IDLE = niets gezien
+	NextPushAura: number, -- bij zoveel Aura begint hij een aanval
+	PushLane: number, -- 0 = geen aanval bezig, 1 = linkerbaan, 2 = rechterbaan (in zijn eigen beeld)
+	PushUntil: number, -- battle.Clock waarop de aanval "op" is
+	PushAnchor: number, -- Id van de tank/aanvaller die de aanval leidt (0 = geen)
+	PushSupports: number, -- hoeveel steuntroepen er al achter de aanval staan
+	SeenPlays: { [string]: number }, -- hoe vaak hij elke vijandelijke kaart al zag
+	LastSeen: { [string]: number }, -- vijandelijke kaart -> bij welke zet hij hem het laatst zag
+	EnemyPlays: number, -- hoeveel kaarten de vijand in totaal speelde
+	SkipThreat: number, -- Easy: battle.Clock tot wanneer hij een aanval expres negeert
+	LastDefense: number, -- battle.Clock van zijn laatste verdediging
 }
 
 -- Speluitleg (tutorial): welke stap, wat de speler al mag en of het gevecht stilstaat.

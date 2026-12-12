@@ -12,6 +12,7 @@ local BattleTypes = require(ReplicatedStorage.Shared.BattleTypes)
 local GameConfig = require(ReplicatedStorage.Shared.GameConfig)
 local Net = require(ReplicatedStorage.Shared.Net)
 local BattleAudio = require(script.Parent.BattleAudio)
+local BattleEmotes = require(script.Parent.BattleEmotes)
 local BattleRenderer = require(script.Parent.BattleRenderer)
 local BattleUI = require(script.Parent.BattleUI)
 local CameraController = require(script.Parent.CameraController)
@@ -53,6 +54,7 @@ local lobbyOk = false
 local function backToLobby()
 	TutorialUI.stop()
 	BattleUI.clearSelection()
+	BattleEmotes.stop()
 	BattleRenderer.clear()
 	CameraController.release()
 	local battleGui = BattleUI.getGui()
@@ -60,6 +62,7 @@ local function backToLobby()
 		battleGui.Enabled = false
 	end
 	remotes.LobbyAction:FireServer("Home")
+	BattleAudio.lobby()
 	if lobbyOk then
 		LobbyUI.show(lastRewards)
 	else
@@ -98,6 +101,15 @@ remotes.FriendStatus.OnClientEvent:Connect(function(status: BattleTypes.FriendSt
 end)
 
 BattleUI.init(playerGui, backToLobby)
+BattleEmotes.init(function(slot: number)
+	remotes.Emote:FireServer(slot)
+end)
+BattleEmotes.stop()
+remotes.Emote.OnClientEvent:Connect(function(who: unknown, emoteId: unknown)
+	if typeof(who) == "string" and typeof(emoteId) == "string" then
+		BattleEmotes.show(who, emoteId)
+	end
+end)
 -- Gaat er iets mis met de lobby, dan kun je in elk geval nog gevechten spelen (zie de Output).
 local lobbyError
 lobbyOk, lobbyError = pcall(LobbyUI.init, playerGui, findBattle, FriendBattle.open)
@@ -197,8 +209,9 @@ remotes.BattleEvent.OnClientEvent:Connect(function(event: BattleTypes.BattleEven
 			battleGui.Enabled = true
 		end
 		BattleRenderer.start(origin, event.towerLevels, event.arenaIndex)
-		BattleAudio.start()
+		BattleAudio.start(event.arenaTitle)
 		Placement.start(origin)
+		BattleEmotes.start(origin)
 		TutorialUI.start(origin)
 		BattleUI.showStart(event)
 		CameraController.focus(origin, BattleUI, BattleUI.LayoutChanged)
@@ -221,6 +234,7 @@ end)
 
 -- Je begint in de lobby. Nieuwe speler? Dan start eerst de speluitleg.
 if lobbyOk then
+	BattleAudio.lobby()
 	LobbyUI.show(nil)
 else
 	remotes.RequestBattle:FireServer()

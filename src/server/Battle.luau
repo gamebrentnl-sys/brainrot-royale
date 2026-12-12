@@ -10,6 +10,7 @@ local BattleTypes = require(ReplicatedStorage.Shared.BattleTypes)
 local Cards = require(ReplicatedStorage.Shared.Cards)
 local GameConfig = require(ReplicatedStorage.Shared.GameConfig)
 local Progression = require(ReplicatedStorage.Shared.Progression)
+local BotBrain = require(script.Parent.BotBrain)
 local Combat = require(script.Parent.Combat)
 local ServerTypes = require(script.Parent.ServerTypes)
 local Units = require(script.Parent.Units)
@@ -60,14 +61,15 @@ local function newSide(side: number, player: Player?, setup: SideSetup): SideSta
 end
 
 -- Side 1 (blauw, onder) is altijd een speler. Side 2 (rood, boven) is een tweede speler (online)
--- of de bot (`player2` = nil). Zonder setups spelen beide kanten met de decks uit GameConfig op level 1.
+-- of de bot (`player2` = nil, met `botDifficulty` "Easy", "Normal" of "Hard"). Zonder setups spelen beide kanten met de decks uit GameConfig op level 1.
 function Battle.new(
 	origin: Vector3,
 	arenaName: string,
 	player1: Player,
 	setup1: SideSetup?,
 	player2: Player?,
-	setup2: SideSetup?
+	setup2: SideSetup?,
+	botDifficulty: string?
 ): Battle
 	local mine: SideSetup = setup1 or { Deck = GameConfig.PlayerDeck, Levels = {}, BaseLevel = 1, TowerLevel = 1 }
 	local theirs: SideSetup = setup2 or { Deck = GameConfig.BotDeck, Levels = {}, BaseLevel = 1, TowerLevel = 1 }
@@ -88,7 +90,7 @@ function Battle.new(
 		Destroyed = {},
 		Result = nil,
 		EndAnnounced = false,
-		Bot = { ThinkTimer = 1, ReactTimer = -1000, NextPushAura = 8 },
+		Bot = BotBrain.new(botDifficulty or "Normal"),
 	}
 
 	for _, spot in ArenaLayout.Towers do
