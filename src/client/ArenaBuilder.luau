@@ -14,6 +14,7 @@ local ArenaLayout = require(ReplicatedStorage.Shared.ArenaLayout)
 local GameConfig = require(ReplicatedStorage.Shared.GameConfig)
 local ArenaAmbience = require(script.Parent.ArenaAmbience)
 local ArenaDecor = require(script.Parent.ArenaDecor)
+local BakedArena = require(script.Parent.BakedArena)
 local ArenaParts = require(script.Parent.ArenaParts)
 local ArenaThemes = require(script.Parent.ArenaThemes)
 local ArenaTowers = require(script.Parent.ArenaTowers)
@@ -55,6 +56,37 @@ local function buildTower(parent: Instance, origin: Vector3, spot: ArenaLayout.T
 	model.Parent = parent
 end
 
+-- Wereld rond een gebakken arena: grond tot de horizon (met een geul voor de rivier), de rivier die verder
+-- stroomt buiten de kit, en het decor van het thema. De kit zelf loopt tot 45 studs opzij en eindigt in
+-- precies de Outside-kleur, dus de naad valt weg.
+local function buildBakedSurroundings(folder: Folder, origin: Vector3, theme: ArenaThemes.Theme)
+	local surroundings = Instance.new("Folder")
+	surroundings.Name = "Surroundings"
+	surroundings.Parent = folder
+	local groundTop = 0.3 -- net onder de kit (0,6), zodat niets gaat flikkeren
+	local riverHalf = (ArenaLayout.RiverMaxY - ArenaLayout.RiverMinY) * TILE / 2
+	for _, side in { -1, 1 } do
+		makePart({
+			Name = "Outside",
+			Size = Vector3.new(700, 1, 350),
+			CFrame = CFrame.new(origin + Vector3.new(0, groundTop - 0.5, side * (riverHalf + 175))),
+			Color = theme.Outside,
+			Parent = surroundings,
+		})
+		makePart({
+			Name = "RiverOutside",
+			Size = Vector3.new(310, 0.4, riverHalf * 2 + 0.2),
+			CFrame = CFrame.new(origin + Vector3.new(side * (45 + 155), 0.6 - 0.95 - 0.2, 0)),
+			Color = theme.River,
+			Parent = surroundings,
+		})
+	end
+	local decor = Instance.new("Folder")
+	decor.Name = "Decor"
+	decor.Parent = surroundings
+	ArenaDecor.build(decor, origin, theme)
+end
+
 ---------------------------------------------------------------------------
 -- De arena zelf
 ---------------------------------------------------------------------------
@@ -66,6 +98,14 @@ function ArenaBuilder.build(origin: Vector3, name: string, arenaIndex: number?):
 	folder.Name = name
 	folder:SetAttribute("Origin", origin)
 	folder:SetAttribute("ArenaIndex", theme.Index)
+
+	-- Is er een gebakken arena (Clash Royale-stijl, uit Blender) voor dit thema? Dan die gebruiken.
+	if BakedArena.build(folder, origin, theme.Index) then
+		buildBakedSurroundings(folder, origin, theme)
+		folder.Parent = Workspace
+		ArenaAmbience.start(folder, origin, theme)
+		return folder
+	end
 
 	local w, l = ArenaLayout.Width, ArenaLayout.Length
 	local riverMin, riverMax = ArenaLayout.RiverMinY, ArenaLayout.RiverMaxY
@@ -367,6 +407,9 @@ end
 
 -- Vervangt een toren door een hoopje puin met een stuk dak in de teamkleur.
 function ArenaBuilder.destroyTower(arena: Folder, towerId: string)
+	if arena:GetAttribute("Baked") and BakedArena.destroyTower(arena, towerId) then
+		return
+	end
 	local towers = arena:FindFirstChild("Towers")
 	local model = towers and towers:FindFirstChild(towerId)
 	if not (model and model:IsA("Model")) then

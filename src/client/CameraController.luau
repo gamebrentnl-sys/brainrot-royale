@@ -11,8 +11,10 @@ local ArenaLayout = require(ReplicatedStorage.Shared.ArenaLayout)
 
 local CameraController = {}
 
-local PITCH = math.rad(72) -- hoe steil de camera naar beneden kijkt (90 = recht van boven)
-local FOV = 30 -- smalle lens: minder vertekening, de achterkant wordt niet veel kleiner dan de voorkant
+local DEFAULT_PITCH = 72 -- hoe steil de camera naar beneden kijkt in graden (90 = recht van boven)
+local DEFAULT_FOV = 30 -- smalle lens: minder vertekening, de achterkant wordt niet veel kleiner dan de voorkant
+local PITCH = math.rad(DEFAULT_PITCH)
+local FOV = DEFAULT_FOV
 
 local currentCFrame: CFrame? = nil
 -- Schudden volgens Squirrel Eiserloh (GDC 2016): grote momenten tellen "trauma" op (0 tot 1),
@@ -32,6 +34,13 @@ export type Layout = {
 	BottomFraction: number,
 	ColumnRatio: number,
 }
+
+-- Kies de lens voor de volgende focus(): hoek in graden en kijkhoek (FieldOfView). nil = de standaard.
+-- De gebakken arena (BakedArena) gebruikt ~55 graden en een heel smalle lens, zoals in het genre.
+function CameraController.setLens(pitchDegrees: number?, fov: number?)
+	PITCH = math.rad(pitchDegrees or DEFAULT_PITCH)
+	FOV = fov or DEFAULT_FOV
+end
 
 -- layout: welk deel van het scherm vrij moet blijven voor de UI (boven/onder) en hoe breed het
 -- 9:16-speelvlak is. De waarden worden bij elke herberekening opnieuw gelezen, zie BattleUI.
@@ -76,20 +85,35 @@ function CameraController.focus(origin: Vector3, layout: Layout, layoutChanged: 
 		return true
 	end
 
-	-- Zoek de kleinste afstand (= grootste arena) waarbij alles past.
+	-- Zoek de kleinste afstand (= grootste arena) waarbij alles past. Per verschuiving zoeken we die afstand
+	-- door steeds te halveren (verder weg past altijd), dat is snel, ook met een smalle lens ver weg.
 	local function fit()
-		for distance = 40, 800, 1.5 do
-			for shift = -30, 30 do
-				local target = ArenaLayout.toWorld(origin, w / 2, l / 2 + shift * 0.15)
+		local farthest = 800 * 30 / FOV
+		local bestDistance, bestTarget = math.huge, ArenaLayout.toWorld(origin, w / 2, l / 2)
+		for shift = -30, 30 do
+			local target = ArenaLayout.toWorld(origin, w / 2, l / 2 + shift * 0.15)
+			local function fitsAt(distance: number): boolean
 				camera.CFrame = CFrame.lookAt(target + direction * distance, target)
-				if fits() then
-					currentCFrame = camera.CFrame
-					return
+				return fits()
+			end
+			if fitsAt(farthest) then
+				local lo, hi = 20, farthest
+				while hi - lo > 0.5 do
+					local mid = (lo + hi) / 2
+					if fitsAt(mid) then
+						hi = mid
+					else
+						lo = mid
+					end
+				end
+				if hi < bestDistance then
+					bestDistance, bestTarget = hi, target
 				end
 			end
 		end
-		local target = ArenaLayout.toWorld(origin, w / 2, l / 2)
-		currentCFrame = CFrame.lookAt(target + direction * 200, target)
+		local distance = if bestDistance < math.huge then bestDistance else 200 * 30 / FOV
+		currentCFrame = CFrame.lookAt(bestTarget + direction * distance, bestTarget)
+		camera.CFrame = currentCFrame :: CFrame
 	end
 
 	fit()

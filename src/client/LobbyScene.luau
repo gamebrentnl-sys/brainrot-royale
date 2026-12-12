@@ -10,6 +10,7 @@ local ArenaLayout = require(ReplicatedStorage.Shared.ArenaLayout)
 local Cards = require(ReplicatedStorage.Shared.Cards)
 local ArenaBuilder = require(script.Parent.ArenaBuilder)
 local ArenaThemes = require(script.Parent.ArenaThemes)
+local BakedArena = require(script.Parent.BakedArena)
 local CharacterModels = require(script.Parent.CharacterModels)
 local SceneLighting = require(script.Parent.SceneLighting)
 
@@ -29,16 +30,32 @@ local models: { { Model: Model, Base: CFrame, Phase: number } } = {}
 local arenaIndex = 1
 local showing = false
 
-local function build()
+local function build(force: boolean?)
 	local current = arena
 	if current and current.Parent then
-		if current:GetAttribute("ArenaIndex") == arenaIndex then
+		if current:GetAttribute("ArenaIndex") == arenaIndex and not force then
 			return
 		end
 		current:Destroy()
 	end
 	arena = ArenaBuilder.build(ORIGIN, "LobbyArena", arenaIndex)
 end
+
+-- Licht passend bij de arena die er nu staat (een gebakken arena krijgt neutraal licht, zie SceneLighting).
+local function applyLight()
+	local current = arena
+	SceneLighting.setMood(ArenaThemes.get(arenaIndex).Mood, current ~= nil and current:GetAttribute("Baked") == true)
+end
+
+-- Komt de gebakken arena pas binnen nadat de lobby al gebouwd is (de server laadt hem bij het starten), bouw dan
+-- opnieuw zodat je meteen de mooie versie ziet.
+BakedArena.onTemplateAdded(function(index: number)
+	local current = arena
+	if showing and index == arenaIndex and not (current and current:GetAttribute("Baked")) then
+		build(true)
+		applyLight()
+	end
+end)
 
 -- Kies welke arena de lobby toont (0 = Trainingsdojo, 1-6 = arena's). Bouwt opnieuw als hij al zichtbaar is.
 function LobbyScene.setArena(index: number)
@@ -48,7 +65,7 @@ function LobbyScene.setArena(index: number)
 	arenaIndex = index
 	if showing then
 		build()
-		SceneLighting.setMood(ArenaThemes.get(arenaIndex).Mood)
+		applyLight()
 	end
 end
 
@@ -90,7 +107,7 @@ function LobbyScene.show()
 	if current then
 		current:SetAttribute("Paused", nil)
 	end
-	SceneLighting.setMood(ArenaThemes.get(arenaIndex).Mood)
+	applyLight()
 	local camera = Workspace.CurrentCamera
 	camera.CameraType = Enum.CameraType.Scriptable
 	camera.FieldOfView = 40
