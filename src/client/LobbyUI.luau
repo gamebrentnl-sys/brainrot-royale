@@ -606,6 +606,7 @@ function LobbyUI.init(playerGui: PlayerGui, battleCallback: () -> ())
 	selectTab(2, true)
 	root.Parent = playerGui
 	fit()
+	Hud.preload()
 
 	ProfileClient.Changed:Connect(function(data)
 		refresh(data)

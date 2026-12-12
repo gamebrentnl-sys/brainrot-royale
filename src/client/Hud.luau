@@ -15,9 +15,9 @@ local Hud = {}
 -- Asset-ID van ui_atlas3.png na het uploaden (Image-ID, niet het Decal-ID).
 Hud.Atlas = "rbxassetid://102740545374262"
 -- Asset-ID van ui_atlas4.png (homescherm en eindscherm: kisten, munten, knoppen, linten). Image-ID.
-Hud.LobbyAtlas = ""
+Hud.LobbyAtlas = "rbxassetid://109950093105998"
 -- Asset-ID van ui_home_arena.png (de 3D-arena midden op het homescherm). Image-ID.
-Hud.HomeArena = ""
+Hud.HomeArena = "rbxassetid://108165797289345"
 
 Hud.DesignWidth = 1080
 
@@ -97,7 +97,48 @@ end
 
 -- Laadt het plaatje vooraf en zet een duidelijke melding in de Output als dat niet lukt
 -- (meestal: een Decal-ID ingevuld in plaats van het Image-ID).
+-- Controle: zijn de twee lobby-plaatjes niet omgewisseld? (Kijkt naar de naam van het geüploade plaatje.)
+-- Zo ja: wissel ze om en zet alle al getekende plaatjes goed.
+local function checkSwapped()
+	local MarketplaceService = game:GetService("MarketplaceService")
+	local function nameOf(id: string): string
+		local num = tonumber(string.match(id, "%d+"))
+		if not num then
+			return ""
+		end
+		local ok, info = pcall(function()
+			return MarketplaceService:GetProductInfo(num, Enum.InfoType.Asset)
+		end)
+		return if ok and type(info) == "table" and type(info.Name) == "string" then string.lower(info.Name) else ""
+	end
+	local lobbyName, arenaName = nameOf(Hud.LobbyAtlas), nameOf(Hud.HomeArena)
+	if string.find(lobbyName, "arena") and not string.find(arenaName, "arena") then
+		local a, b = Hud.LobbyAtlas, Hud.HomeArena
+		Hud.LobbyAtlas, Hud.HomeArena = b, a
+		local player = game:GetService("Players").LocalPlayer
+		local gui = player and player:FindFirstChildOfClass("PlayerGui")
+		if gui then
+			for _, d in gui:GetDescendants() do
+				if d:IsA("ImageLabel") or d:IsA("ImageButton") then
+					if d.Image == a then
+						d.Image = b
+					elseif d.Image == b then
+						d.Image = a
+					end
+				end
+			end
+		end
+		warn("[Hud] LobbyAtlas en HomeArena waren omgewisseld; zet ze om in src/client/Hud.luau.")
+	end
+end
+
+local preloaded = false
 function Hud.preload()
+	if preloaded then
+		return
+	end
+	preloaded = true
+	task.spawn(checkSwapped)
 	for _, entry in
 		{
 			{ Hud.Atlas, "ui_atlas3.png", "Atlas" },
