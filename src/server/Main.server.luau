@@ -454,6 +454,16 @@ remotes.LobbyAction.OnServerEvent:Connect(function(player: Player, action: unkno
 		reward, err = Progress.claimFree(data, time, rng)
 	elseif action == "CrownChest" then
 		reward, err = Progress.claimCrown(data, time, rng)
+	elseif action == "Daily" or action == "Gift" then
+		local result
+		if action == "Daily" then
+			result, err = Progress.claimDaily(data, time, rng)
+		else
+			result, err = Progress.claimGift(data, time, rng)
+		end
+		if result then
+			remotes.RewardClaimed:FireClient(player, result)
+		end
 	elseif action == "Leaderboard" then
 		task.spawn(function()
 			remotes.LeaderboardData:FireClient(player, Leaderboard.get(onlineEntries()))
@@ -470,6 +480,24 @@ remotes.LobbyAction.OnServerEvent:Connect(function(player: Player, action: unkno
 		remotes.ChestOpened:FireClient(player, reward)
 	end
 	PlayerData.push(player)
+end)
+
+-- Speeltijd tellen voor de speeltijd-cadeaus: elke seconde, voor iedereen die online is.
+task.spawn(function()
+	local last = os.clock()
+	while true do
+		task.wait(1)
+		local now = os.clock()
+		local dt = math.min(5, now - last)
+		last = now
+		local time = os.time()
+		for _, p in Players:GetPlayers() do
+			local data = PlayerData.get(p)
+			if data and Progress.addPlaytime(data, dt, time) then
+				PlayerData.push(p)
+			end
+		end
+	end
 end)
 
 print(`[{GameConfig.GameName}] Server gestart, versie {GameConfig.Version}.`)

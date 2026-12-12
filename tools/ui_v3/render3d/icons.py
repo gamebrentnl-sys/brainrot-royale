@@ -303,6 +303,49 @@ def nav_rank():
         box((0.85, 0.85, h), (x, 0, h / 2), mat(col, 0.45, coat=0.3), 0.08)
     prism(star(0.42, 0.18), 0.16, (0, 0, 1.85), mat((255, 236, 120), 0.3), bevel=0.03, ol=0.03)
 
+def gift():
+    """Speeltijd-cadeau: roze doos met gouden lint en grote strik (anders dan de groene gratis box)."""
+    mb = mat((255, 92, 170), 0.5, coat=0.35); my = mat((255, 214, 64), 0.35, 0.2)
+    box((1.5, 1.5, 1.25), (0, 0, 0.62), mb, 0.1)
+    box((1.64, 1.64, 0.38), (0, 0, 1.4), mb, 0.1)
+    box((0.3, 1.66, 1.3), (0, 0, 0.66), my, 0.04, ol=0.03)
+    box((1.66, 0.3, 1.3), (0, 0, 0.66), my, 0.04, ol=0.03)
+    box((0.32, 1.7, 0.42), (0, 0, 1.4), my, 0.04, ol=0.03)
+    box((1.7, 0.32, 0.42), (0, 0, 1.4), my, 0.04, ol=0.03)
+    for s in (-1, 1):
+        o = ball(0.42, (s * 0.42, 0, 1.92), my, (1.0, 0.45, 0.62))
+        o.rotation_euler = (0, s * -0.55, 0)
+    ball(0.17, (0, -0.02, 1.8), my)
+    for s in (-1, 1):
+        prism([(-0.1, 0), (0.1, 0), (0.18 * s + 0.05, -0.5), (0.18 * s - 0.12, -0.45)], 0.08, (s * 0.12, -0.86, 1.3), my, bevel=0.02, ol=0.025)
+
+def calendar():
+    """Dagelijkse beloning: scheurkalender met rode kop, ringen en een gouden ster."""
+    page = mat((248, 246, 238), 0.55); red = mat((236, 58, 74), 0.45, coat=0.3)
+    box((1.8, 0.42, 1.7), (0, 0, 0.85), page, 0.1)
+    box((1.86, 0.48, 0.55), (0, 0, 1.62), red, 0.1)
+    for x in (-0.5, 0.5):
+        torus(0.16, 0.06, (x, 0, 2.0), mat((205, 210, 225), 0.25, 0.7), rot=(0, math.pi / 2, 0), ol=0.025)
+    for i in range(3):
+        for j in range(2):
+            box((0.32, 0.06, 0.22), (-0.5 + i * 0.5, -0.23, 0.95 - j * 0.36), mat((206, 214, 236), 0.6), 0.03, ol=0.015)
+    prism(star(0.5, 0.22), 0.14, (0.42, -0.3, 0.55), mat(GOLD, 0.3, 0.35), rot=(0, 0, 0), bevel=0.04, ol=0.03)
+
+def gold_pile():
+    g = mat((250, 190, 30), 0.6, 0.1); e = mat((236, 150, 18), 0.75, 0.0)
+    spots = [(-0.7, 0, 0.16), (0.55, 0.2, 0.16), (0, -0.4, 0.16), (-0.25, 0.25, 0.48), (0.3, -0.2, 0.48), (0.0, 0.05, 0.8)]
+    for x, y, z in spots:
+        cyl(0.62, 0.26, (x, y, z), g, bevel=0.08, verts=48)
+        cyl(0.46, 0.28, (x, y, z), e, bevel=0.03, verts=48, ol=0.02)
+    o = cyl(0.62, 0.26, (0.95, -0.55, 0.62), g, rot=(math.pi / 2, 0.25, 0.2), bevel=0.08, verts=48)
+    prism(star(0.3, 0.13), 0.3, (0.95, -0.55, 0.62), mat((255, 230, 120), 0.25, 0.3), rot=(0, 0.25, 0.2), bevel=0.03, ol=0.02)
+
+def gem_pile():
+    m = mat((60, 225, 120), 0.12, coat=1)
+    for x, z, s in ((-0.75, 0.55, 0.62), (0.75, 0.55, 0.62), (0, 0.85, 0.85)):
+        cyl(1.0 * s, 0.45 * s, (x, -abs(x) * 0.3, z + 0.22 * s), m, r2=0.62 * s, verts=8, bevel=0, smooth=False)
+        cyl(1.0 * s, 1.0 * s, (x, -abs(x) * 0.3, z - 0.5 * s), m, r2=0.0, verts=8, bevel=0, rot=(math.pi, 0, 0), smooth=False)
+
 ITEMS = {
     'chest_golden': (lambda: chest_box('golden', handle=True), (0, 0, 0.8)),
     'chest_snack': (lambda: chest_box('snack'), (0, 0, 0.7)),
@@ -319,10 +362,15 @@ ITEMS = {
     'nav_cards': (nav_cards, (0, 0, 0.8)),
     'nav_battle': (nav_battle, (0, 0, 1.0)),
     'nav_rank': (nav_rank, (0, 0, 0.9)),
+    'gift': (gift, (0, 0, 1.05)),
+    'calendar': (calendar, (0, 0, 1.05)),
+    'gold_pile': (gold_pile, (0, 0, 0.45)),
+    'gem_pile': (gem_pile, (0, 0, 0.5)),
 }
 VIEW = {  # (elev, azim) per icoon: platte dingen recht van voren
     'coin': (8, -14), 'gem': (18, -10), 'shieldBig': (6, -10), 'nav_cards': (6, -8), 'nav_battle': (6, 0),
     'nav_rank': (16, -14), 'trophy': (10, -14), 'crownBigOn': (12, -14), 'crownBigOff': (12, -14),
+    'calendar': (12, -18), 'gem_pile': (14, -6),
 }
 
 if __name__ == '__main__':

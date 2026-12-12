@@ -93,4 +93,13 @@ export type ChestReward = {
 	cards: { { id: string, count: number } },
 }
 
+-- Dagelijkse beloning of speeltijd-cadeau dat net gepakt is.
+export type RewardResult = {
+	source: string, -- "Daily" of "Gift"
+	index: number, -- dag 1-7 of cadeau 1-6
+	kind: string, -- "Gold", "Gems" of "Chest"
+	amount: number,
+	chest: ChestReward?, -- als het een kist was: wat erin zat (al gegeven)
+}
+
 return {}

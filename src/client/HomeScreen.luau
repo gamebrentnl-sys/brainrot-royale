@@ -64,6 +64,8 @@ export type Callbacks = {
 	onCrown: () -> (),
 	onSlot: (index: number) -> (),
 	onShop: () -> (),
+	onDaily: () -> (),
+	onGift: () -> (),
 }
 
 type SlotView = {
@@ -119,6 +121,20 @@ local navIcons: { ImageLabel } = {}
 local navLabel: Hud.Text
 local deckBadge: ImageLabel
 local deckBadgeText: Hud.Text
+
+-- Zijknoppen links naast de arena: dagelijkse beloning en speeltijd-cadeau.
+type SideButton = {
+	Face: Frame,
+	Icon: ImageLabel,
+	Rays: ImageLabel,
+	Sub: Hud.Text,
+	Badge: ImageLabel,
+	BadgeText: Hud.Text,
+	Ready: boolean,
+}
+local sideCanvas: Frame
+local dailyButton: SideButton
+local giftButton: SideButton
 
 ---------------------------------------------------------------------------
 -- Hulpjes
@@ -410,6 +426,29 @@ local function buildBackground()
 	Hud.apply(glow, "glow")
 end
 
+-- Ronde knop met 3D-icoon, label en een pil eronder (mockup-beloningen.png, links naast de arena).
+local function buildSideButton(y: number, name: string, iconPiece: string, label: string, onClick: () -> ()): SideButton
+	local face = pressable(sideCanvas, name, 22, y, 150, 196, onClick)
+	local rays = image(face, "rays", -40, -45, 230, 230, nil, 0)
+	rays.ImageColor3 = Color3.fromRGB(255, 243, 160)
+	rays.ImageTransparency = 0.3
+	rays.Visible = false
+	image(face, "panelBlue", 0, 0, 150, 150, 1, 1)
+	local icon = fit(face, iconPiece, 10, -6, 130, 120, 2)
+	text(face, label, 75, 108, 26, { Align = 0.5, Color = LABEL })
+	image(face, "pill", 8, 146, 134, 46, 0.72, 3)
+	local sub = text(face, "", 75, 154, 28, { Align = 0.5 }, 6)
+	local badge = image(face, "badge", 118, -18, 50, 50, nil, 7)
+	local badgeText = text(face, "!", 143, -12, 31, { Align = 0.5 }, 8)
+	return { Face = face, Icon = icon, Rays = rays, Sub = sub, Badge = badge, BadgeText = badgeText, Ready = false }
+end
+
+local function buildSideButtons()
+	sideCanvas = canvas(homeLayer, "SideButtons", 800, 0, 2)
+	dailyButton = buildSideButton(336, "DailyButton", "calendar", "Dagelijks", cb.onDaily)
+	giftButton = buildSideButton(566, "GiftButton", "gift", "Cadeau", cb.onGift)
+end
+
 local function buildHome(column: Frame)
 	homeLayer = Instance.new("Frame")
 	homeLayer.Name = "Home"
@@ -518,6 +557,7 @@ local function buildHome(column: Frame)
 			slots[i] = buildChestSlot(bottom, i, sx, by(1360))
 		end
 	end
+	buildSideButtons()
 end
 
 local function navX(index: number): number
@@ -603,6 +643,7 @@ end
 function HomeScreen.fit(width: number, height: number, inset: number)
 	topCanvas.Position = UDim2.new(0, 0, 0, inset)
 	homeTop.Position = UDim2.new(0, 0, 0, inset)
+	sideCanvas.Position = UDim2.new(0, 0, 0, inset)
 	local s = width / W
 	local top = inset + HERO_Y * s
 	local bottom = height - (1920 - BOTTOM_Y) * s
@@ -702,6 +743,8 @@ function HomeScreen.updateTimers(data: Progression.ProfileData)
 		free.Sub:setColor(Hud.TextColor, Hud.Inks.Default)
 	end
 
+	HomeScreen.updateRewards()
+
 	local need = Progression.CrownsForChest
 	crown.Ready = data.CrownChestAt == 0 and data.CrownCount >= need
 	crown.Badge.Visible = crown.Ready
@@ -718,6 +761,39 @@ function HomeScreen.updateTimers(data: Progression.ProfileData)
 	else
 		setFill(crown.Fill, 3, 3, 170, 22, data.CrownCount / need)
 		crown.BarText:set(`{data.CrownCount}/{need}`)
+	end
+end
+
+local function setSide(button: SideButton, ready: boolean, sub: string, badge: string)
+	button.Ready = ready
+	button.Rays.Visible = ready
+	button.Badge.Visible = ready
+	button.BadgeText:setVisible(ready)
+	button.BadgeText:set(badge)
+	button.Sub:set(sub)
+	if ready then
+		button.Sub:setColor(OPEN_GREEN, INK_GREEN)
+	else
+		button.Sub:setColor(Hud.TextColor, Hud.Inks.Default)
+	end
+end
+
+-- Dagelijkse beloning en speeltijd-cadeau op de zijknoppen (aftellen of "Pak!").
+function HomeScreen.updateRewards()
+	local now = ProfileClient.now()
+	local tomorrow = ProfileClient.formatLeft(Progression.nextDayAt(now) - now)
+	if ProfileClient.dailyReady() then
+		setSide(dailyButton, true, "Pak!", "!")
+	else
+		setSide(dailyButton, false, tomorrow, "")
+	end
+	local ready, nextIndex, left = ProfileClient.giftStatus()
+	if ready > 0 then
+		setSide(giftButton, true, "Pak!", tostring(ready))
+	elseif nextIndex then
+		setSide(giftButton, false, ProfileClient.formatLeft(left), "")
+	else
+		setSide(giftButton, false, tomorrow, "")
 	end
 end
 
@@ -792,8 +868,14 @@ function HomeScreen.step(_dt: number)
 		end
 	end
 	free.Chest.Rotation = if free.Ready then wobble(t, 0.9) else 0
+	for i, side in { dailyButton, giftButton } do
+		side.Icon.Rotation = if side.Ready then wobble(t, 0.5 + i * 0.6) else 0
+		if side.Ready then
+			side.Rays.Rotation = (t * 25) % 360
+		end
+	end
 	crown.Chest.Rotation = if crown.Ready then wobble(t, 1.3) else 0
-	for _, badge in { free.Badge, crown.Badge, deckBadge } do
+	for _, badge in { free.Badge, crown.Badge, deckBadge, dailyButton.Badge, giftButton.Badge } do
 		if badge.Visible then
 			badge.Rotation = math.sin(t * 4) * 4
 		end
