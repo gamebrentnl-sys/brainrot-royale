@@ -16,7 +16,17 @@ export type Rig = {
 	Deformed: boolean,
 	-- Laatst gebruikte schaal: maten aanpassen kost wat, dus kleine verschillen slaan we over.
 	Last: Vector3,
+	-- Bewegende delen van echte 3D-modellen (zie ImportedModels): per onderdeel-index.
+	Limbs: { [number]: Limb },
+	HasLimbs: boolean,
 }
+
+export type Limb = { Role: string, Hinge: Vector3, Axis: Vector3, Phase: number }
+
+-- Hoeken voor de bewegende delen, per frame door de renderer berekend.
+--  Throw: hoek (radialen) van een gooi-arm, positief = naar voren.
+--  Walk: fase van de loopcyclus; WalkAmp: hoe ver tentakels/benen meezwaaien (radialen).
+export type LimbPose = { Throw: number, Walk: number, WalkAmp: number }
 
 -- Onthoudt waar elk onderdeel zit ten opzichte van het draaipunt (de voeten) van het model.
 function Juice.rig(model: Model): Rig
@@ -24,19 +34,52 @@ function Juice.rig(model: Model): Rig
 	local parts: { BasePart } = {}
 	local locals: { CFrame } = {}
 	local sizes: { Vector3 } = {}
+	local limbs: { [number]: Limb } = {}
+	local hasLimbs = false
 	for _, descendant in model:GetDescendants() do
 		if descendant:IsA("BasePart") then
 			table.insert(parts, descendant)
 			table.insert(locals, pivot:ToObjectSpace(descendant.CFrame))
 			table.insert(sizes, descendant.Size)
+			local role = descendant:GetAttribute("Role")
+			local hinge = descendant:GetAttribute("Hinge")
+			local axis = descendant:GetAttribute("Axis")
+			if typeof(role) == "string" and typeof(hinge) == "Vector3" and typeof(axis) == "Vector3" then
+				local phase = descendant:GetAttribute("Phase")
+				limbs[#parts] = {
+					Role = role,
+					Hinge = hinge,
+					Axis = if axis.Magnitude > 0 then axis.Unit else Vector3.xAxis,
+					Phase = if typeof(phase) == "number" then phase else 0,
+				}
+				hasLimbs = true
+			end
 		end
 	end
-	return { Parts = parts, Local = locals, Sizes = sizes, Deformed = false, Last = Vector3.one }
+	return {
+		Parts = parts,
+		Local = locals,
+		Sizes = sizes,
+		Deformed = false,
+		Last = Vector3.one,
+		Limbs = limbs,
+		HasLimbs = hasLimbs,
+	}
 end
 
 -- Zet het model op `pivot` met schaal `scale` (X = breedte, Y = hoogte, Z = diepte, 1 = normaal).
 -- Schaalt vanaf de voeten, dus platdrukken blijft op de grond staan.
-function Juice.pose(rig: Rig, pivot: CFrame, scale: Vector3)
+-- Hoek van een bewegend deel voor deze frame.
+local function limbAngle(limb: Limb, pose: LimbPose): number
+	if limb.Role == "Throw" then
+		return pose.Throw
+	elseif limb.Role == "Walk" then
+		return math.sin(pose.Walk + limb.Phase * 2.1) * pose.WalkAmp
+	end
+	return 0
+end
+
+function Juice.pose(rig: Rig, pivot: CFrame, scale: Vector3, limbPose: LimbPose?)
 	local parts = rig.Parts
 	local count = #parts
 	if count == 0 then
@@ -50,8 +93,20 @@ function Juice.pose(rig: Rig, pivot: CFrame, scale: Vector3)
 		resize = false
 	end
 	local cframes = table.create(count) :: { CFrame }
+	local limbs = if rig.HasLimbs and limbPose then rig.Limbs else nil
 	for i = 1, count do
 		local offset = rig.Local[i]
+		local limb = limbs and limbs[i]
+		if limb and limbPose then
+			-- Draai het deel om zijn eigen scharnier (schouder, aanzet van een tentakel).
+			local angle = limbAngle(limb, limbPose)
+			if angle ~= 0 then
+				offset = CFrame.new(limb.Hinge)
+					* CFrame.fromAxisAngle(limb.Axis, angle)
+					* CFrame.new(-limb.Hinge)
+					* offset
+			end
+		end
 		if deformed then
 			cframes[i] = pivot * CFrame.new(offset.Position * scale) * offset.Rotation
 			if resize then

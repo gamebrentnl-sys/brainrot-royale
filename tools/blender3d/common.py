@@ -81,7 +81,7 @@ def join(objs, name):
 def tri_count(o):
     return sum(len(p.vertices) - 2 for p in o.data.polygons)
 
-def bake_to_texture(obj, size, path, ao_strength=0.6):
+def bake_to_texture(obj, size, path, ao_strength=0.6, dark=0.35, ao_distance=0.6):
     """Bake base color * soft AO into one texture with a fresh UV map, then replace materials by one textured material."""
     scene = bpy.context.scene
     scene.render.engine = 'CYCLES'
@@ -96,20 +96,21 @@ def bake_to_texture(obj, size, path, ao_strength=0.6):
     bpy.ops.uv.smart_project(angle_limit=math.radians(60), island_margin=0.004)
     bpy.ops.uv.pack_islands(margin=0.004)
     bpy.ops.object.mode_set(mode='OBJECT')
+    dark_f = dark
     img = bpy.data.images.new(obj.name + "_tex", size, size)
     # Insert AO mix into each material, then bake diffuse color via EMIT trick
     for m in me.materials:
         nt = m.node_tree
         b = nt.nodes["Principled BSDF"]
         col = b.inputs["Base Color"].default_value[:]
-        ao = nt.nodes.new("ShaderNodeAmbientOcclusion"); ao.inputs["Distance"].default_value = 0.6; ao.samples = 16
+        ao = nt.nodes.new("ShaderNodeAmbientOcclusion"); ao.inputs["Distance"].default_value = ao_distance; ao.samples = 16
         ao.inputs["Color"].default_value = col
         mix = nt.nodes.new("ShaderNodeMix"); mix.data_type = 'RGBA'; mix.blend_type = 'MULTIPLY'
         mix.inputs[0].default_value = ao_strength
         mix.inputs[6].default_value = col
         nt.links.new(ao.outputs["AO"], mix.inputs[7])
         # convert AO float to color -> lighten: use AO as factor of multiply between col and col*0.35
-        dark = tuple(c * 0.35 for c in col[:3]) + (1,)
+        dark = tuple(c * dark_f for c in col[:3]) + (1,)
         mix2 = nt.nodes.new("ShaderNodeMix"); mix2.data_type = 'RGBA'
         mix2.inputs[6].default_value = dark; mix2.inputs[7].default_value = col
         pw = nt.nodes.new("ShaderNodeMath"); pw.operation = 'POWER'; pw.inputs[1].default_value = ao_strength
@@ -134,3 +135,15 @@ def bake_to_texture(obj, size, path, ao_strength=0.6):
     b.inputs["Roughness"].default_value = 0.9
     me.materials.clear(); me.materials.append(tm)
     return img
+
+def tube(points, radii, material, res=10, bres=6):
+    cu = bpy.data.curves.new("t", 'CURVE'); cu.dimensions = '3D'; cu.bevel_depth = 1.0; cu.bevel_resolution = bres; cu.use_fill_caps = True
+    sp = cu.splines.new('NURBS'); sp.points.add(len(points)-1)
+    for p, co, r in zip(sp.points, points, radii):
+        p.co = (*co, 1); p.radius = r
+    sp.use_endpoint_u = True; sp.order_u = 4; sp.resolution_u = res
+    o = bpy.data.objects.new("t", cu); bpy.context.scene.collection.objects.link(o)
+    bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.context.view_layer.objects.active = o
+    bpy.ops.object.convert(target='MESH'); o = bpy.context.active_object
+    return finish(o, material)
+

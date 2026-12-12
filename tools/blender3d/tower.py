@@ -5,9 +5,9 @@ sys.path.insert(0, HERE)
 from common import *
 reset()
 random.seed(7)
-STONE = mat("stone", (150,150,158)); STONE2 = mat("stone2",(128,128,138)); STONE3 = mat("stone3",(170,168,172))
-MORTAR = mat("mortar",(70,68,78)); GOLD = mat("gold",(236,178,52)); WOOD = mat("wood",(150,90,48)); WOODD = mat("woodd",(105,62,36))
-IRON = mat("iron",(58,58,68)); FLOOR = mat("floor",(160,150,140))
+STONE = mat("stone", (182,176,172)); STONE2 = mat("stone2",(158,152,152)); STONE3 = mat("stone3",(200,194,186))
+MORTAR = mat("mortar",(96,88,92)); GOLD = mat("gold",(236,178,52)); WOOD = mat("wood",(150,90,48)); WOODD = mat("woodd",(105,62,36))
+IRON = mat("iron",(70,72,92)); FLOOR = mat("floor",(196,150,96))
 TEAM = mat("team",(235,235,235))  # tinted by Roblox Color
 parts = []; team = []
 R = 1.0
@@ -59,19 +59,19 @@ parts.append(finish(fr, GOLD))
 for x in (-0.19,0.19): parts.append(finish(cube((0.06,0.06,0.42),(x,-1.03,0.21)), GOLD, bevel=0.01))
 parts.append(finish(cube((0.5,0.16,0.04),(0,-1.1,0.02)), STONE3, bevel=0.01))
 # cannon
-parts.append(finish(cube((0.34,0.4,0.14),(0,0.05,1.28)), WOOD, bevel=0.02))
-for x in (-0.2,0.2):
-    parts.append(finish(cyl(0.11,0.05,(x,0.05,1.27),20,rot=(0,math.pi/2,0)), WOODD, bevel=0.01))
-    parts.append(finish(cyl(0.04,0.06,(x,0.05,1.27),12,rot=(0,math.pi/2,0)), GOLD))
-br = cyl(0.13, 0.7, (0,0,0), 24, r2=0.1); br.rotation_euler=(math.radians(78),0,0); br.location=(0,-0.22,1.46); apply(br); bpy.ops.object.transform_apply(location=True,rotation=False,scale=False)
+parts.append(finish(cube((0.46,0.5,0.18),(0,0.05,1.3)), WOOD, bevel=0.03))
+for x in (-0.27,0.27):
+    parts.append(finish(cyl(0.15,0.06,(x,0.05,1.27),20,rot=(0,math.pi/2,0)), WOODD, bevel=0.01))
+    parts.append(finish(cyl(0.05,0.07,(x,0.05,1.27),12,rot=(0,math.pi/2,0)), GOLD))
+br = cyl(0.19, 0.85, (0,0,0), 28, r2=0.15); br.rotation_euler=(math.radians(78),0,0); br.location=(0,-0.25,1.52); apply(br); bpy.ops.object.transform_apply(location=True,rotation=False,scale=False)
 parts.append(finish(br, IRON, bevel=0.01))
-parts.append(finish(torus(0.1,0.025,(0,-0.56,1.53),rot=(math.radians(78),0,0),maj=24,mn=8), IRON))
-parts.append(finish(sphere(0.12,(0,0.15,1.41)), IRON))
+parts.append(finish(torus(0.155,0.04,(0,-0.66,1.6),rot=(math.radians(78),0,0),maj=24,mn=8), IRON))
+parts.append(finish(sphere(0.18,(0,0.18,1.47)), IRON))
 # flag pole (back-right) + team flag
 parts.append(finish(cyl(0.022, 0.9, (0.55,0.5,1.6), 10), WOODD))
 parts.append(finish(sphere(0.045,(0.55,0.5,2.07),seg=12,ring=8), GOLD))
 fl = cube((0.36,0.02,0.22),(0.74,0.5,1.88)); team.append(finish(fl, TEAM, bevel=0.005, segs=1))
-body = join(parts, "SideTower")
-band = join(team, "TeamColor")
-print("tris", tri_count(body), tri_count(band))
-bpy.ops.wm.save_as_mainfile(filepath=HERE + "/tower_raw.blend")
+from pipeline import build_model
+import sys as _s
+out = _s.argv[-1] if _s.argv[-1].endswith("out") else HERE + "/out"
+build_model("SideTower", {"SideTower": parts, "TeamColor": team}, {}, out, team_parts=("TeamColor",), dark=0.55, ao_distance=0.4)

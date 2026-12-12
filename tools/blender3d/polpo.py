@@ -10,17 +10,8 @@ SUCK = mat("suck",(240,200,235)); WHITE = mat("white",(250,250,250)); BLACK = ma
 HAT = mat("hat",(248,248,244)); CRUST = mat("crust",(232,170,90)); SAUCE = mat("sauce",(214,52,40)); CHEESE = mat("cheese",(250,214,110))
 PEP = mat("pep",(190,40,40)); BASIL = mat("basil",(70,160,60)); PINK = mat("pink",(255,150,180))
 parts = []
-
-def tube(points, radii, material, res=10, bres=6):
-    cu = bpy.data.curves.new("t", 'CURVE'); cu.dimensions = '3D'; cu.bevel_depth = 1.0; cu.bevel_resolution = bres; cu.use_fill_caps = True
-    sp = cu.splines.new('NURBS'); sp.points.add(len(points)-1)
-    for p, co, r in zip(sp.points, points, radii):
-        p.co = (*co, 1); p.radius = r
-    sp.use_endpoint_u = True; sp.order_u = 4; sp.resolution_u = res
-    o = bpy.data.objects.new("t", cu); bpy.context.scene.collection.objects.link(o)
-    bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.context.view_layer.objects.active = o
-    bpy.ops.object.convert(target='MESH'); o = bpy.context.active_object
-    return finish(o, material)
+groups = {}
+rig = {}
 
 # body / head
 parts.append(finish(sphere(0.56, (0,0,0.98), scale=(1,0.94,1.08), seg=40, ring=24), PURPLE))
@@ -34,15 +25,18 @@ angles = [200, 250, 300, 345, 30, 140]  # degrees around Z (270 = front -Y)
 for i, deg in enumerate(angles[:5] + [angles[5]]):
     a = math.radians(deg); d = Vector((math.cos(a), math.sin(a), 0))
     side = Vector((-d.y, d.x, 0))
-    pts = [d*0.2 + Vector((0,0,0.62)), d*0.42 + Vector((0,0,0.32)), d*0.62 + Vector((0,0,0.12)), d*0.86 + Vector((0,0,0.1)), d*1.0 + side*0.06 + Vector((0,0,0.22)), d*0.94 + side*0.14 + Vector((0,0,0.3))]
-    rad = [0.2, 0.17, 0.13, 0.1, 0.065, 0.04]
-    parts.append(tube([tuple(p) for p in pts], rad, PURPLED))
+    pts = [d*0.04 + Vector((0,0,0.78)), d*0.22 + Vector((0,0,0.6)), d*0.42 + Vector((0,0,0.32)), d*0.62 + Vector((0,0,0.12)), d*0.86 + Vector((0,0,0.1)), d*1.0 + side*0.06 + Vector((0,0,0.22)), d*0.94 + side*0.14 + Vector((0,0,0.3))]
+    rad = [0.2, 0.2, 0.17, 0.13, 0.1, 0.065, 0.04]
+    tp = [tube([tuple(p) for p in pts], rad, PURPLED)]
     for k, (t, r) in enumerate([(0.45,0.05),(0.65,0.045),(0.82,0.035)]):
         p = d*(0.3 + t*0.62) + Vector((0,0,0.05 + (0.06 if k==2 else 0)))
-        parts.append(finish(sphere(r, tuple(p), scale=(1,1,0.45), seg=12, ring=6), SUCK))
+        tp.append(finish(sphere(r, tuple(p), scale=(1,1,0.45), seg=12, ring=6), SUCK))
+    nm = "Tentacle%d" % (i+1)
+    groups[nm] = tp
+    rig[nm] = {"role": "Walk", "hinge": tuple(d*0.12 + Vector((0,0,0.7))), "axis": tuple(side), "phase": i}
 # raised arm (right side, +X), from body side up to pizza
-arm = [(0.4,-0.05,0.8),(0.66,-0.1,0.9),(0.82,-0.15,1.12),(0.84,-0.16,1.34),(0.78,-0.14,1.46)]
-parts.append(tube(arm, [0.15,0.13,0.11,0.09,0.08], PURPLED))
+arm = [(0.12,-0.05,0.9),(0.4,-0.05,0.8),(0.66,-0.1,0.9),(0.82,-0.15,1.12),(0.84,-0.16,1.34),(0.78,-0.14,1.46)]
+armparts = [tube(arm, [0.15,0.15,0.13,0.11,0.09,0.08], PURPLED)]
 
 # pizza, held above the arm tip, tilted toward the viewer
 pz = []
@@ -59,7 +53,9 @@ for k in range(4):
 pizza = join(pz, "pizza")
 pizza.rotation_euler = (math.radians(62), 0, math.radians(-12)); pizza.location = (0.86, -0.22, 1.66)
 apply(pizza); bpy.ops.object.transform_apply(location=True, rotation=False, scale=False)
-parts.append(pizza)
+armparts.append(pizza)
+groups["Arm"] = armparts
+rig["Arm"] = {"role": "Throw", "hinge": (0.22, -0.05, 0.88), "axis": (1, 0, 0)}
 
 # chef hat
 parts.append(finish(cyl(0.33, 0.24, (0,0.02,1.57), 40), HAT, bevel=0.02))
@@ -88,8 +84,7 @@ parts.append(mouth)
 # cheek blush
 for sx in (-1,1):
     parts.append(finish(sphere(0.07,(sx*0.34,-0.42,0.9),scale=(1,0.4,0.7),seg=12,ring=8), PINK))
-body = join(parts, "PolpoPizzaiolo")
-m = body.modifiers.new("dec","DECIMATE"); m.ratio = 15000 / tri_count(body)
-apply_mods([body])
-print("tris", tri_count(body))
-bpy.ops.wm.save_as_mainfile(filepath=HERE + "/polpo_raw.blend")
+groups = {"Body": parts, **groups}
+from pipeline import build_model
+out = sys.argv[-1] if sys.argv[-1].endswith("out") else HERE + "/out"
+build_model("PolpoPizzaiolo", groups, rig, out, dark=0.5, ao_distance=0.35)

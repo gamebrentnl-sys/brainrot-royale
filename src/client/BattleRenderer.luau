@@ -1040,6 +1040,29 @@ local function updateUnit(view: UnitView, dt: number, ground: number)
 		waddle *= 0.3
 	end
 
+	-- Bewegende delen van echte 3D-modellen: gooi-arm en zwaaiende tentakels/benen.
+	local limbPose: Juice.LimbPose? = nil
+	if view.Rig.HasLimbs then
+		local t = view.AttackT
+		local throw = math.sin(view.Time * 2.5 + view.Offset) * 0.08 * alive
+		if t >= 0 then
+			if t < 0.05 then
+				throw = -0.9 * (t / 0.05)
+			elseif t < 0.12 then
+				throw = -0.9 + 1.9 * easeOutQuad((t - 0.05) / 0.07)
+			elseif t < 0.26 then
+				local c = 1 - (t - 0.12) / 0.14
+				throw = 1.0 * c * c
+			end
+		end
+		local walking = view.Moving > 0.3
+		limbPose = {
+			Throw = throw,
+			Walk = if walking then phase else view.Time * 3 + view.Offset,
+			WalkAmp = (math.rad(26) * view.Moving + math.rad(6) * (1 - view.Moving)) * alive,
+		}
+	end
+
 	local reach, attackSquash, stretch = attackPose(view)
 
 	local facing = Vector3.new(view.Facing.X, 0, view.Facing.Z)
@@ -1052,7 +1075,8 @@ local function updateUnit(view: UnitView, dt: number, ground: number)
 	Juice.pose(
 		view.Rig,
 		CFrame.lookAt(drawPos, drawPos + facing.Unit) * CFrame.Angles(lean, 0, waddle),
-		Juice.volume(height, stretch)
+		Juice.volume(height, stretch),
+		limbPose
 	)
 	view.Ring.CFrame = CFrame.new(Vector3.new(nextPos.X, ground + 0.3, nextPos.Z)) * CFrame.Angles(0, 0, math.pi / 2)
 	view.Shadow:PivotTo(CFrame.new(Vector3.new(nextPos.X, ground + 0.22, nextPos.Z)) * CFrame.Angles(0, 0, math.pi / 2))

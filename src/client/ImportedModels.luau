@@ -15,6 +15,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local GameConfig = require(ReplicatedStorage.Shared.GameConfig)
+local ModelRigs = require(script.Parent.ModelRigs)
 
 local ImportedModels = {}
 
@@ -107,7 +108,23 @@ function ImportedModels.build(name: string, height: number?, width: number?): Mo
 	model.WorldPivot = CFrame.new(bottom)
 	model:ScaleTo(scale)
 	-- Midden-onder van het model op (0, 0, 0) zetten, eventueel gedraaid als de voorkant verkeerd staat.
-	model:PivotTo(CFrame.Angles(0, math.rad(GameConfig.ImportedModels.Yaw), 0))
+	local yaw = CFrame.Angles(0, math.rad(GameConfig.ImportedModels.Yaw), 0)
+	model:PivotTo(yaw)
+
+	-- Bewegende delen (armen, tentakels): draaipunt en as als attributen, zodat Juice ze kan laten bewegen.
+	local rig = ModelRigs[name]
+	if rig then
+		local realHeight = boxSize.Y * scale
+		for _, descendant in model:GetDescendants() do
+			local info = rig[descendant.Name]
+			if info and descendant:IsA("BasePart") then
+				descendant:SetAttribute("Role", info.Role)
+				descendant:SetAttribute("Hinge", yaw * (info.Hinge * realHeight))
+				descendant:SetAttribute("Axis", yaw:VectorToWorldSpace(info.Axis))
+				descendant:SetAttribute("Phase", info.Phase)
+			end
+		end
+	end
 
 	local root = Instance.new("Part")
 	root.Name = "Root"
