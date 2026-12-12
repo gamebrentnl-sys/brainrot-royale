@@ -6,6 +6,7 @@
 local RunService = game:GetService("RunService")
 
 local Cards = require(script.Parent.Cards)
+local Emotes = require(script.Parent.Emotes)
 
 local Progression = {}
 
@@ -445,6 +446,8 @@ export type ProfileData = {
 	Settings: Settings,
 	History: { HistoryEntry }, -- nieuwste eerst, maximaal Progression.HistorySize
 	CardPlays: { [string]: number }, -- hoe vaak je elke kaart in een gevecht hebt gespeeld (favoriete kaart)
+	Emotes: { [string]: boolean }, -- extra emotes die je hebt (de standaard 8 heb je altijd, zie Emotes.luau)
+	EmoteDeck: { string }, -- je 8 emotes in een gevecht
 }
 
 function Progression.template(starterDeck: { string }): ProfileData
@@ -486,6 +489,8 @@ function Progression.template(starterDeck: { string }): ProfileData
 		Settings = Progression.defaultSettings(),
 		History = {},
 		CardPlays = {},
+		Emotes = {},
+		EmoteDeck = Emotes.defaultDeck(),
 	}
 end
 

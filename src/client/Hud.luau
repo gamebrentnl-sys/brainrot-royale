@@ -7,6 +7,7 @@
 -- ontwerpmaat (attributen DW/DH), en kinderen krijgen hun plek als fractie daarvan. Zo schaalt alles mee
 -- met het scherm. 9-slice-hoeken (SliceScale) schalen we zelf mee met Hud.scale.
 
+local EmoteAtlas = require(script.Parent.EmoteAtlas)
 local HudAtlas = require(script.Parent.HudAtlas)
 local LobbyAtlas = require(script.Parent.LobbyAtlas)
 local RewardAtlas = require(script.Parent.RewardAtlas)
@@ -24,6 +25,9 @@ Hud.HomeArena = "rbxassetid://108165797289345"
 Hud.RewardAtlas = "rbxassetid://79462775822580"
 -- Asset-ID van ui_atlas5.png (instellingen en profiel: tandwiel, schuifjes, schakelaars, pop-up). Image-ID.
 Hud.MenuAtlas = "rbxassetid://127466555309922"
+-- Asset-ID van ui_atlas_emotes.png (anime-emotes, emote-knop, ballon, mute-knop). Image-ID.
+-- Leeg = de emotes tonen een emoji als reserve tot het plaatje geüpload is.
+Hud.EmoteAtlas = ""
 
 Hud.DesignWidth = 1080
 
@@ -152,6 +156,7 @@ function Hud.preload()
 			{ Hud.HomeArena, "ui_home_arena.png", "HomeArena" },
 			{ Hud.RewardAtlas, "ui_atlas_rewards.png", "RewardAtlas" },
 			{ Hud.MenuAtlas, "ui_atlas5.png", "MenuAtlas" },
+			{ Hud.EmoteAtlas, "ui_atlas_emotes.png", "EmoteAtlas" },
 		}
 	do
 		local id, file, field = entry[1], entry[2], entry[3]
@@ -193,6 +198,10 @@ function Hud.apply(image: ImageLabel, piece: string, detail: number?)
 		p = MenuAtlas.Pieces[piece]
 		sheet = Hud.MenuAtlas
 	end
+	if not p then
+		p = EmoteAtlas.Pieces[piece]
+		sheet = Hud.EmoteAtlas
+	end
 	assert(p, "Hud: onbekend onderdeel " .. piece)
 	image.Image = sheet
 	image.ImageRectOffset = Vector2.new(p.Rect[1], p.Rect[2])
@@ -232,7 +241,11 @@ end
 -- (zoals "object-fit: contain" in de mockup). Voor de 3D-iconen.
 function Hud.imageFit(parent: Instance, piece: string, x: number, y: number, w: number, h: number): ImageLabel
 	local image = Hud.image(parent, piece, x, y, w, h)
-	local p = HudAtlas.Pieces[piece] or LobbyAtlas.Pieces[piece] or RewardAtlas.Pieces[piece] or MenuAtlas.Pieces[piece]
+	local p = HudAtlas.Pieces[piece]
+		or LobbyAtlas.Pieces[piece]
+		or RewardAtlas.Pieces[piece]
+		or MenuAtlas.Pieces[piece]
+		or EmoteAtlas.Pieces[piece]
 	image.AnchorPoint = Vector2.new(0.5, 0.5)
 	image.Position = UDim2.new(
 		image.Position.X.Scale + image.Size.X.Scale / 2,

@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local BattleTypes = require(ReplicatedStorage.Shared.BattleTypes)
 local Cards = require(ReplicatedStorage.Shared.Cards)
+local Emotes = require(ReplicatedStorage.Shared.Emotes)
 local GameConfig = require(ReplicatedStorage.Shared.GameConfig)
 local Progression = require(ReplicatedStorage.Shared.Progression)
 local ServerTypes = require(script.Parent.ServerTypes)
@@ -49,6 +50,27 @@ local function fixDeck(data: ProfileData)
 	data.Deck = deck
 end
 
+-- Emote-deck: precies 8 verschillende emotes die je hebt; aanvullen met de standaard set.
+local function fixEmoteDeck(data: ProfileData)
+	local deck: { string } = {}
+	local seen: { [string]: boolean } = {}
+	local function add(id: unknown)
+		if #deck < Emotes.DeckSize and type(id) == "string" and not seen[id] and Emotes.isOwned(id, data.Emotes) then
+			seen[id] = true
+			table.insert(deck, id)
+		end
+	end
+	if type(data.EmoteDeck) == "table" then
+		for _, id in data.EmoteDeck do
+			add(id)
+		end
+	end
+	for _, id in Emotes.defaultDeck() do
+		add(id)
+	end
+	data.EmoteDeck = deck
+end
+
 function Progress.refresh(data: ProfileData, now: number)
 	-- Oudere profielen: nieuwe velden aanvullen (Reconcile doet dit ook, dit is extra veilig).
 	if type(data.Settings) ~= "table" then
@@ -60,6 +82,10 @@ function Progress.refresh(data: ProfileData, now: number)
 	if type(data.CardPlays) ~= "table" then
 		data.CardPlays = {}
 	end
+	if type(data.Emotes) ~= "table" then
+		data.Emotes = {}
+	end
+	fixEmoteDeck(data)
 	-- Startkaarten heb je altijd.
 	for _, id in GameConfig.StarterDeck do
 		if Cards.get(id) and not data.Cards[id] then
@@ -439,6 +465,40 @@ function Progress.openCost(slot: Progression.ChestSlot, now: number): number
 	end
 	local kind = Progression.Chests[slot.Kind] or Progression.Chests.Snack
 	local left = if slot.UnlockAt > 0 then slot.UnlockAt - now else Progression.scaled(kind.UnlockTime)
+	-- Zet een emote op plek `slotIndex` van je emote-deck (staat hij er al in, dan wisselen ze).
+	function Progress.setEmote(data: ProfileData, slotIndex: number, emoteId: string): (boolean, string?)
+		if slotIndex < 1 or slotIndex > Emotes.DeckSize or slotIndex % 1 ~= 0 then
+			return false, "Ongeldige plek"
+		end
+		if not Emotes.isOwned(emoteId, data.Emotes) then
+			return false, "Die emote heb je nog niet"
+		end
+		local existing = table.find(data.EmoteDeck, emoteId)
+		if existing then
+			data.EmoteDeck[existing], data.EmoteDeck[slotIndex] = data.EmoteDeck[slotIndex], data.EmoteDeck[existing]
+		else
+			data.EmoteDeck[slotIndex] = emoteId
+		end
+		return true, nil
+	end
+
+	-- Koopt een winkel-emote met gems.
+	function Progress.buyEmote(data: ProfileData, emoteId: string): (boolean, string?)
+		local emote = Emotes.get(emoteId)
+		if not emote or emote.Source ~= "Winkel" then
+			return false, "Deze emote is niet te koop"
+		end
+		if data.Emotes[emoteId] then
+			return false, "Die emote heb je al"
+		end
+		if data.Gems < emote.Price then
+			return false, "Te weinig gems"
+		end
+		data.Gems -= emote.Price
+		data.Emotes[emoteId] = true
+		return true, nil
+	end
+
 	return Progression.gemsToOpen(left)
 end
 
@@ -636,6 +696,40 @@ function Progress.setDeck(data: ProfileData, slotIndex: number, cardId: string):
 	else
 		data.Deck[slotIndex] = cardId
 	end
+	return true, nil
+end
+
+-- Zet een emote op plek `slotIndex` van je emote-deck (staat hij er al in, dan wisselen ze).
+function Progress.setEmote(data: ProfileData, slotIndex: number, emoteId: string): (boolean, string?)
+	if slotIndex < 1 or slotIndex > Emotes.DeckSize or slotIndex % 1 ~= 0 then
+		return false, "Ongeldige plek"
+	end
+	if not Emotes.isOwned(emoteId, data.Emotes) then
+		return false, "Die emote heb je nog niet"
+	end
+	local existing = table.find(data.EmoteDeck, emoteId)
+	if existing then
+		data.EmoteDeck[existing], data.EmoteDeck[slotIndex] = data.EmoteDeck[slotIndex], data.EmoteDeck[existing]
+	else
+		data.EmoteDeck[slotIndex] = emoteId
+	end
+	return true, nil
+end
+
+-- Koopt een winkel-emote met gems.
+function Progress.buyEmote(data: ProfileData, emoteId: string): (boolean, string?)
+	local emote = Emotes.get(emoteId)
+	if not emote or emote.Source ~= "Winkel" then
+		return false, "Deze emote is niet te koop"
+	end
+	if data.Emotes[emoteId] then
+		return false, "Die emote heb je al"
+	end
+	if data.Gems < emote.Price then
+		return false, "Te weinig gems"
+	end
+	data.Gems -= emote.Price
+	data.Emotes[emoteId] = true
 	return true, nil
 end
 

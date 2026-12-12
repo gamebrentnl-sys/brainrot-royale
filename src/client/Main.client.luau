@@ -12,6 +12,7 @@ local BattleTypes = require(ReplicatedStorage.Shared.BattleTypes)
 local GameConfig = require(ReplicatedStorage.Shared.GameConfig)
 local Net = require(ReplicatedStorage.Shared.Net)
 local BattleAudio = require(script.Parent.BattleAudio)
+local BattleEmotes = require(script.Parent.BattleEmotes)
 local BattleRenderer = require(script.Parent.BattleRenderer)
 local BattleUI = require(script.Parent.BattleUI)
 local CameraController = require(script.Parent.CameraController)
@@ -48,6 +49,7 @@ local lobbyOk = false
 -- Terug naar de lobby: gevecht opruimen, camera los, lobby aan.
 local function backToLobby()
 	BattleUI.clearSelection()
+	BattleEmotes.stop()
 	BattleRenderer.clear()
 	CameraController.release()
 	local battleGui = BattleUI.getGui()
@@ -76,6 +78,15 @@ remotes.MatchStatus.OnClientEvent:Connect(function(status: BattleTypes.MatchStat
 end)
 
 BattleUI.init(playerGui, backToLobby)
+BattleEmotes.init(function(slot: number)
+	remotes.Emote:FireServer(slot)
+end)
+BattleEmotes.stop()
+remotes.Emote.OnClientEvent:Connect(function(who: unknown, emoteId: unknown)
+	if typeof(who) == "string" and typeof(emoteId) == "string" then
+		BattleEmotes.show(who, emoteId)
+	end
+end)
 -- Gaat er iets mis met de lobby, dan kun je in elk geval nog gevechten spelen (zie de Output).
 local lobbyError
 lobbyOk, lobbyError = pcall(LobbyUI.init, playerGui, findBattle)
@@ -140,6 +151,7 @@ remotes.BattleEvent.OnClientEvent:Connect(function(event: BattleTypes.BattleEven
 		BattleRenderer.start(origin, event.towerLevels)
 		BattleAudio.start()
 		Placement.start(origin)
+		BattleEmotes.start(origin)
 		BattleUI.showStart(event)
 		CameraController.focus(origin, BattleUI, BattleUI.LayoutChanged)
 	elseif event.kind == "end" then

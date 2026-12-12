@@ -183,6 +183,16 @@ Links naast de arena op het homescherm staan twee knoppen:
 
 **Eenmalig:** upload `assets/ui/ui_atlas_rewards.png` (Asset Manager > Bulk Import), kopieer het **Image-ID** en zet het in `src/client/Hud.luau` bij `Hud.RewardAtlas = "rbxassetid://..."`, of stuur het ID naar Claude. Zonder dat ID werken de knoppen wel, maar zie je de kalender, het cadeau en de knoppen in de pop-ups niet.
 
+### Emotes
+
+Tijdens een gevecht zit links onderin (naast de kaarten) een **emote-knop** (tekstballon). Tik erop (of druk op **E** op pc) en kies een van je 8 emotes: een anime-gezichtje verschijnt in een ballon boven je koningstoren, en je tegenstander ziet hem ook. Daarna moet je **3 seconden** wachten. In het emote-paneel zit rechts een **mute-knop**: dan zie je de emotes van je tegenstander niet meer (tot je de game verlaat). De bot stuurt ook soms een emote terug, of als hij een kroon pakt of verliest.
+
+- Je **emote-deck** kies je onderaan de **Kaarten-pagina**: tik op een emote uit de collectie en daarna op een plek in je deck.
+- **16 emotes:** 8 standaard (duim, boos, lachen, huilen, goed gespeeld, wauw, oeps, bedankt), 5 uit de winkel (te koop met gems) en 3 voor de latere battle pass.
+- Lijst, prijzen en afkoeltijd: `src/shared/Emotes.luau`. Plaatjes tekenen: `node tools/ui_v3/build_atlas_emotes.js --preview` (maakt ook `assets/ui/emotes-preview.png`).
+
+**Eenmalig:** upload `assets/ui/ui_atlas_emotes.png` (Asset Manager > Bulk Import), kopieer het **Image-ID** en zet het in `src/client/Hud.luau` bij `Hud.EmoteAtlas = "rbxassetid://..."`, of stuur het ID naar Claude. Zonder dat ID werken de emotes wel, maar zie je emoji in plaats van de anime-gezichtjes.
+
 ### Nieuwe kaarten testen
 
 Wil je in Studio een kaart testen die je nog niet hebt? Zet in `src/shared/GameConfig.luau` **TestDeckInStudio** op `true` en zet 8 kaart-Id's in `PlayerDeck`. Dan speel je in Studio met dat deck in plaats van je eigen deck. Het deck van de bot komt uit je arena; `BotDeck` wordt alleen gebruikt als er te weinig kaarten zijn.
