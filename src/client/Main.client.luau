@@ -16,6 +16,7 @@ local BattleRenderer = require(script.Parent.BattleRenderer)
 local BattleUI = require(script.Parent.BattleUI)
 local CameraController = require(script.Parent.CameraController)
 local LobbyUI = require(script.Parent.LobbyUI)
+local MatchSearch = require(script.Parent.MatchSearch)
 local Placement = require(script.Parent.Placement)
 local ProfileClient = require(script.Parent.ProfileClient)
 local SceneLighting = require(script.Parent.SceneLighting)
@@ -60,12 +61,22 @@ local function backToLobby()
 	lastRewards = nil
 end
 
+-- Gevecht-knop: zoekscherm tonen en de server vragen een tegenstander te zoeken.
+MatchSearch.init(playerGui, function()
+	remotes.LobbyAction:FireServer("CancelSearch")
+end)
+local function findBattle()
+	MatchSearch.show()
+	remotes.RequestBattle:FireServer()
+end
+remotes.MatchStatus.OnClientEvent:Connect(function(status: BattleTypes.MatchStatus)
+	MatchSearch.apply(status)
+end)
+
 BattleUI.init(playerGui, backToLobby)
 -- Gaat er iets mis met de lobby, dan kun je in elk geval nog gevechten spelen (zie de Output).
 local lobbyError
-lobbyOk, lobbyError = pcall(LobbyUI.init, playerGui, function()
-	remotes.RequestBattle:FireServer()
-end)
+lobbyOk, lobbyError = pcall(LobbyUI.init, playerGui, findBattle)
 if not lobbyOk then
 	warn("[Lobby] Kon de lobby niet bouwen, je gaat meteen naar een gevecht:", lobbyError)
 end
@@ -106,6 +117,7 @@ remotes.BattleEvent.OnClientEvent:Connect(function(event: BattleTypes.BattleEven
 		if typeof(origin) ~= "Vector3" then
 			return
 		end
+		MatchSearch.hide()
 		if lobbyOk then
 			LobbyUI.hide()
 		end

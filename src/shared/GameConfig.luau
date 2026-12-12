@@ -5,7 +5,7 @@
 
 local GameConfig = {
 	GameName = "Brainrot Royale",
-	Version = "0.3.0",
+	Version = "0.4.0",
 	ResourceName = "Aura",
 
 	Battle = {
@@ -25,6 +25,23 @@ local GameConfig = {
 		HandSize = 4,
 		-- Hoe lang een troep stilstaat na het neerzetten.
 		DeployTime = 1,
+	},
+
+	-- Online 1v1: een tegenstander zoeken met ongeveer evenveel trofeeën.
+	Matchmaking = {
+		-- false = altijd meteen tegen de bot (zoals vroeger).
+		Enabled = true,
+		-- Trofee-verschil dat mag bij het begin van het zoeken; het groeit elke seconde, tot het maximum.
+		StartRange = 100,
+		RangeGrowthPerSecond = 40,
+		MaxRange = 1000,
+		-- Geen tegenstander gevonden na zoveel seconden? Dan speel je tegen de bot (in Studio sneller).
+		BotFallbackTime = 25,
+		StudioBotFallbackTime = 8,
+		-- Spelers in andere servers zoeken (werkt alleen in de echte game, niet in Studio).
+		CrossServer = true,
+		-- Zo lang wacht de wedstrijd-server op beide spelers na het teleporteren.
+		ArrivalTimeout = 30,
 	},
 
 	Towers = {

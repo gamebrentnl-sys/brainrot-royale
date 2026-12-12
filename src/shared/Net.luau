@@ -10,8 +10,10 @@ local Net = {}
 Net.FolderName = "BattleRemotes"
 
 local names: { [string]: string } = {
-	-- client -> server: "start (opnieuw) een gevecht voor mij"
+	-- client -> server: "zoek een tegenstander voor mij" (of start een gevecht tegen de bot)
 	RequestBattle = "RequestBattle",
+	-- server -> client: (MatchStatus) hoe het zoeken naar een tegenstander gaat
+	MatchStatus = "MatchStatus",
 	-- client -> server: (handIndex, x, y)
 	PlayCard = "PlayCard",
 	-- server -> client: momentopname van het gevecht (10x per seconde)

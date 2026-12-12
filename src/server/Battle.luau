@@ -55,16 +55,18 @@ local function newSide(side: number, player: Player?, setup: SideSetup): SideSta
 	}
 end
 
--- Zonder setups spelen beide kanten met de decks uit GameConfig op level 1 (handig om te testen).
+-- Side 1 (blauw, onder) is altijd een speler. Side 2 (rood, boven) is een tweede speler (online)
+-- of de bot (`player2` = nil). Zonder setups spelen beide kanten met de decks uit GameConfig op level 1.
 function Battle.new(
-	player: Player,
 	origin: Vector3,
 	arenaName: string,
-	playerSetup: SideSetup?,
-	botSetup: SideSetup?
+	player1: Player,
+	setup1: SideSetup?,
+	player2: Player?,
+	setup2: SideSetup?
 ): Battle
-	local mine: SideSetup = playerSetup or { Deck = GameConfig.PlayerDeck, Levels = {}, BaseLevel = 1, TowerLevel = 1 }
-	local theirs: SideSetup = botSetup or { Deck = GameConfig.BotDeck, Levels = {}, BaseLevel = 1, TowerLevel = 1 }
+	local mine: SideSetup = setup1 or { Deck = GameConfig.PlayerDeck, Levels = {}, BaseLevel = 1, TowerLevel = 1 }
+	local theirs: SideSetup = setup2 or { Deck = GameConfig.BotDeck, Levels = {}, BaseLevel = 1, TowerLevel = 1 }
 	local towerLevels = { mine.TowerLevel, theirs.TowerLevel }
 	local battle: Battle = {
 		Origin = origin,
@@ -75,7 +77,7 @@ function Battle.new(
 		Entities = {},
 		NextId = 0,
 		Clock = 0,
-		Sides = { newSide(1, player, mine), newSide(2, nil, theirs) },
+		Sides = { newSide(1, player1, mine), newSide(2, player2, theirs) },
 		Effects = {},
 		PendingSpells = {},
 		Zones = {},
@@ -353,8 +355,67 @@ local function round(n: number): number
 	return math.floor(n * 100 + 0.5) / 100
 end
 
+----------------------------------------------------------------------------------------------------
+-- Spiegelen: iedere speler ziet zijn eigen kant onderaan.
+-- De server rekent altijd met blauw (side 1) onder en rood (side 2) boven. De speler van rood krijgt
+-- alles 180 graden gedraaid en met de kanten omgewisseld, zodat zijn client denkt dat hij blauw is.
+-- Zo hoeft de client niets te weten van spiegelen.
+----------------------------------------------------------------------------------------------------
+
+local MIRROR_TOWER: { [string]: string } = {
+	B_King = "R_King",
+	R_King = "B_King",
+	B_Left = "R_Right",
+	R_Right = "B_Left",
+	B_Right = "R_Left",
+	R_Left = "B_Right",
+}
+
+-- Draait een tegel-positie 180 graden om het midden van de arena (werkt beide kanten op).
+function Battle.mirrorPoint(x: number, y: number): (number, number)
+	return ArenaLayout.Width - x, ArenaLayout.Length - y
+end
+
+-- "Kant `s` gezien door de ogen van `viewer`": de kijker is altijd 1.
+local function viewSide(viewer: number, s: number): number
+	if viewer == 1 or s == 0 then
+		return s
+	end
+	return 3 - s
+end
+Battle.viewSide = viewSide
+
 -- Wat de speler aan `side` te zien krijgt.
 function Battle.snapshot(battle: Battle, side: number): BattleTypes.Snapshot
+	local snap = Battle.rawSnapshot(battle, side)
+	if side == 1 then
+		return snap
+	end
+	for _, tower in snap.towers do
+		tower.id = MIRROR_TOWER[tower.id] or tower.id
+	end
+	for _, unit in snap.units do
+		unit.side = viewSide(side, unit.side)
+		unit.x, unit.y = Battle.mirrorPoint(unit.x, unit.y)
+	end
+	local effects: { BattleTypes.Effect } = {}
+	for _, effect in snap.effects do
+		local copy = table.clone(effect)
+		copy.side = viewSide(side, copy.side)
+		copy.x, copy.y = Battle.mirrorPoint(copy.x, copy.y)
+		local tx, ty = copy.tx, copy.ty
+		if tx and ty then
+			copy.tx, copy.ty = Battle.mirrorPoint(tx, ty)
+		end
+		table.insert(effects, copy)
+	end
+	snap.effects = effects
+	snap.crowns = { snap.crowns[2], snap.crowns[1] }
+	return snap
+end
+
+-- Momentopname zoals de server hem ziet (blauw onder). Hand en Aura zijn van `side`.
+function Battle.rawSnapshot(battle: Battle, side: number): BattleTypes.Snapshot
 	local state = battle.Sides[side]
 	local units: { BattleTypes.UnitSnapshot } = {}
 	local towers: { BattleTypes.TowerSnapshot } = {}
