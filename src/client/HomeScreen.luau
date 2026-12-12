@@ -106,6 +106,9 @@ local arenaNumber: Hud.Text
 local arenaName: Hud.Text
 local roadFill: ImageLabel
 local roadText: Hud.Text
+local roadBadge: ImageLabel
+local roadBadgeText: Hud.Text
+local roadTrophy: ImageLabel
 local battleFace: Frame
 local slots: { SlotView } = {}
 local free: { Chest: ImageLabel, Sub: Hud.Text, Badge: ImageLabel, BadgeText: Hud.Text, Ready: boolean }
@@ -508,8 +511,11 @@ local function buildHome(column: Frame)
 	local road = pressable(bottom, "TrophyRoad", 110, by(990), 810, 100, cb.onArena)
 	image(road, "barTrack", 60, 22, 740, 54, 1.5)
 	roadFill = image(road, "barGold", 64, 26, 732, 46, 1.64, 2)
-	fit(road, "trophy", 8, 0, 92, 96, 3)
+	roadTrophy = fit(road, "trophy", 8, 0, 92, 96, 3)
 	roadText = text(road, "", 430, 33, 32, { Align = 0.5 })
+	-- Rood bolletje: zoveel beloningen liggen klaar op de trofeeënweg.
+	roadBadge = image(road, "badge", 770, -14, 52, 52, nil, 7)
+	roadBadgeText = text(road, "", 796, -8, 30, { Align = 0.5 }, 8)
 
 	battleFace = pressable(bottom, "BattleButton", 276, by(1100), 528, 196, cb.onBattle)
 	image(battleFace, "buttonBigGold", 0, 0, 528, 196, 1.5)
@@ -846,6 +852,11 @@ function HomeScreen.refresh(data: Progression.ProfileData, badgeCount: number)
 		roadText:set(tostring(data.Trophies))
 	end
 
+	local roadReady = Progression.roadReady(data)
+	roadBadge.Visible = roadReady > 0
+	roadBadgeText:setVisible(roadReady > 0)
+	roadBadgeText:set(tostring(roadReady))
+
 	deckBadge.Visible = badgeCount > 0
 	deckBadgeText:setVisible(badgeCount > 0)
 	deckBadgeText:set(tostring(badgeCount))
@@ -898,7 +909,8 @@ function HomeScreen.step(_dt: number)
 		end
 	end
 	crown.Chest.Rotation = if crown.Ready then wobble(t, 1.3) else 0
-	for _, badge in { free.Badge, crown.Badge, deckBadge, dailyButton.Badge, giftButton.Badge } do
+	roadTrophy.Rotation = if roadBadge.Visible then wobble(t, 0.2) else 0
+	for _, badge in { free.Badge, crown.Badge, deckBadge, roadBadge, dailyButton.Badge, giftButton.Badge } do
 		if badge.Visible then
 			badge.Rotation = math.sin(t * 4) * 4
 		end
