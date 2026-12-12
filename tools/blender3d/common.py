@@ -86,7 +86,7 @@ def bake_to_texture(obj, size, path, ao_strength=0.6, dark=0.35, ao_distance=0.6
     scene = bpy.context.scene
     scene.render.engine = 'CYCLES'
     scene.cycles.device = 'CPU'
-    scene.cycles.samples = 64
+    scene.cycles.samples = int(os.environ.get("BAKE_SAMPLES", "64"))
     # UV unwrap
     bpy.ops.object.select_all(action='DESELECT'); obj.select_set(True); bpy.context.view_layer.objects.active = obj
     me = obj.data
