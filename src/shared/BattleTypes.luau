@@ -11,6 +11,10 @@ export type UnitSnapshot = {
 	maxHp: number,
 	stun: boolean?, -- verdoofd of bevroren
 	slow: boolean?, -- vertraagd
+	-- Alleen voor de effecten:
+	charge: boolean?, -- laadt op voor een stormloop
+	boost: boolean?, -- sprint even sneller (na het verlies van een maatje)
+	rage: number?, -- opgebouwde woede/aura (0-3)
 }
 
 export type TowerSnapshot = {
@@ -22,7 +26,7 @@ export type TowerSnapshot = {
 }
 
 -- kind = "hit" (aanval), "spell" (spreuk onderweg), "boom" (spreuk of ontploffing slaat in)
--- of "zone" (een plek op de grond die een tijdje iets doet)
+-- "zone" (een plek op de grond die een tijdje iets doet) of "spawn" (een gebouw of troep roept troepen op)
 export type Effect = {
 	kind: string,
 	side: number,
@@ -35,6 +39,8 @@ export type Effect = {
 	ranged: boolean?,
 	splash: number?,
 	radius: number?,
+	level: number?, -- trap van oplopende schade of woede (alleen voor de effecten)
+	tag: string?, -- "big" (extra sterke klap) of "charge" (opgeladen stormloop-klap)
 }
 
 export type Snapshot = {
