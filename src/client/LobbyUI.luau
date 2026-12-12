@@ -2,7 +2,7 @@
 -- De lobby (hoofdmenu), in een staande 9:16-kolom zoals het gevecht:
 --  * bovenin je koningslevel, goud en gems,
 --  * drie tabbladen onderin: Kaarten, Gevecht (midden) en Ranglijst; je veegt er met een tik tussen,
---  * op Gevecht: je trofeeën, je arena (tik voor alle arena's), de grote GEVECHT-knop,
+--  * op Gevecht: je trofeeën, je arena (tik voor de trofeeënweg, TrophyRoad.luau), de grote GEVECHT-knop,
 --    de gratis kist, de kroonkist en je 4 kistplekken.
 -- Achter de UI staat een echte 3D-arena (LobbyScene). Alle getallen komen van de server (ProfileClient).
 -- Bovenbalk, Gevecht-pagina en onderbalk zijn v3-stijl en staan in HomeScreen.luau (mockup-pixels);
@@ -26,6 +26,7 @@ local LobbyScene = require(script.Parent.LobbyScene)
 local MenuScreens = require(script.Parent.MenuScreens)
 local ProfileClient = require(script.Parent.ProfileClient)
 local RewardsUI = require(script.Parent.RewardsUI)
+local TrophyRoad = require(script.Parent.TrophyRoad)
 local UIKit = require(script.Parent.UIKit)
 
 local C = UIKit.Colors
@@ -241,85 +242,6 @@ local function openChestInfo(slotIndex: number)
 		end
 		ProfileClient.send("OpenChest", slotIndex)
 		popup.Root:Destroy()
-	end)
-end
-
-local function openArenaRoad()
-	local data = ProfileClient.get()
-	if not data then
-		return
-	end
-	local height = math.min(640, canvas.AbsoluteSize.Y / math.max(0.01, UIKit.scale(canvas).Scale) - 120)
-	local popup = LobbyArt.popup(overlay, "Arena's", 396, height, Color3.fromRGB(60, 80, 160))
-	local scroll = Instance.new("ScrollingFrame")
-	scroll.BackgroundTransparency = 1
-	scroll.BorderSizePixel = 0
-	scroll.Size = UDim2.fromScale(1, 1)
-	scroll.CanvasSize = UDim2.new()
-	scroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
-	scroll.ScrollBarThickness = 4
-	scroll.ZIndex = 53
-	scroll.Parent = popup.Body
-	local list = Instance.new("UIListLayout")
-	list.Padding = UDim.new(0, 10)
-	list.SortOrder = Enum.SortOrder.LayoutOrder
-	list.HorizontalAlignment = Enum.HorizontalAlignment.Center
-	list.Parent = scroll
-
-	local current = Progression.arenaFor(data.Trophies)
-	for i = #Progression.Arenas, 1, -1 do
-		local arena = Progression.Arenas[i]
-		local reached = arena.Index <= data.ArenaReached
-		local color = if reached then arena.Color else L.Grey
-		local row =
-			UIKit.plate(scroll, "Arena", UDim2.fromOffset(362, 158), UDim2.fromScale(0, 0), LobbyArt.shade(color, 0.2))
-		row.LayoutOrder = #Progression.Arenas - i
-		row.ZIndex = 54
-		for _, child in row:GetDescendants() do
-			if child:IsA("GuiObject") then
-				child.ZIndex = 54
-			end
-		end
-		local title = LobbyArt.label(row, `Arena {arena.Index}`, UDim2.fromOffset(120, 18), UDim2.fromOffset(12, 8), 13)
-		title.TextXAlignment = Enum.TextXAlignment.Left
-		local name = LobbyArt.label(row, arena.Name, UDim2.fromOffset(240, 26), UDim2.fromOffset(12, 26), 21, 2)
-		name.TextXAlignment = Enum.TextXAlignment.Left
-		local need = UIKit.hudBox(row, "Need", UDim2.fromOffset(96, 30), UDim2.new(1, -106, 0, 10))
-		need.ZIndex = 55
-		LobbyArt.trophy(need, 24, UDim2.fromOffset(16, 15))
-		local needText =
-			LobbyArt.label(need, tostring(arena.Trophies), UDim2.new(1, -34, 1, 0), UDim2.fromOffset(30, 0), 16)
-		needText.TextXAlignment = Enum.TextXAlignment.Left
-		if arena == current then
-			local here = UIKit.frame(row, "Here", UDim2.fromOffset(84, 22), UDim2.new(1, -96, 0, 44), C.White)
-			here.ZIndex = 56
-			UIKit.corner(here, 5)
-			UIKit.stroke(here, 1.5)
-			UIKit.gradient(here, C.Green, C.GreenDark)
-			LobbyArt.label(here, "JIJ HIER", UDim2.fromScale(1, 1), UDim2.fromScale(0, 0), 12)
-		end
-		-- De kaarten die je hier vrijspeelt.
-		local cards = Progression.cardsOfArena(arena.Index)
-		for c, card in cards do
-			local tile = LobbyArt.cardTile(row, 62)
-			tile.Root.Position = UDim2.fromOffset(12 + (c - 1) * 70, 58)
-			tile.Root.ZIndex = 56
-			LobbyArt.setCardTile(tile, card.Id, data.Cards[card.Id] or { Level = 1, Count = 0 }, false)
-			tile.Bar.Root.Visible = false
-			tile.Level.Text = ""
-			if not reached then
-				tile.Viewport.ImageColor3 = Color3.fromRGB(80, 80, 100)
-			end
-		end
-		if #cards == 0 then
-			local soon =
-				LobbyArt.label(row, "Kaarten komen eraan!", UDim2.new(1, -24, 0, 24), UDim2.fromOffset(12, 90), 15)
-			soon.TextColor3 = Color3.fromRGB(210, 215, 240)
-		end
-	end
-	-- Begin onderaan (bij arena 1) zodat je omhoog kijkt naar wat er komt.
-	task.defer(function()
-		scroll.CanvasPosition = Vector2.new(0, math.max(0, scroll.AbsoluteCanvasSize.Y - scroll.AbsoluteSize.Y))
 	end)
 end
 
@@ -555,7 +477,7 @@ function LobbyUI.init(playerGui: PlayerGui, battleCallback: () -> ())
 				onBattle()
 			end
 		end,
-		onArena = openArenaRoad,
+		onArena = TrophyRoad.open,
 		onFree = onFree,
 		onCrown = onCrown,
 		onSlot = onSlot,
@@ -570,6 +492,7 @@ function LobbyUI.init(playerGui: PlayerGui, battleCallback: () -> ())
 	})
 	MenuScreens.build(column)
 	RewardsUI.init(column)
+	TrophyRoad.init(column)
 
 	overlay = UIKit.frame(overlayCanvas, "Overlay", UDim2.fromScale(1, 1), UDim2.fromScale(0, 0))
 	overlay.ZIndex = 50
@@ -642,7 +565,8 @@ function LobbyUI.init(playerGui: PlayerGui, battleCallback: () -> ())
 		-- Missie gepakt: dan mag een nieuwe klare missie weer gemeld worden.
 		local ready = Challenges.readyCount(data.Challenges, Progression.dayIndex(ProfileClient.now()))
 		shownChallengeReady = math.min(shownChallengeReady, ready)
-		if visible and not pendingRewards then
+		TrophyRoad.update()
+		if visible and not pendingRewards and not TrophyRoad.isOpen() then
 			RewardsUI.autoShow()
 		end
 	end)
@@ -727,6 +651,7 @@ function LobbyUI.show(rewards: BattleTypes.BattleRewards?)
 end
 
 function LobbyUI.hide()
+	TrophyRoad.close()
 	visible = false
 	gui.Enabled = false
 	LobbyScene.hide()
@@ -743,6 +668,10 @@ end
 
 -- Dagelijkse beloning of speeltijd-cadeau gepakt (bericht van de server).
 function LobbyUI.rewardClaimed(result: BattleTypes.RewardResult)
+	if result.source == "Road" then
+		TrophyRoad.claimed(result)
+		return
+	end
 	RewardsUI.claimed(result)
 end
 
