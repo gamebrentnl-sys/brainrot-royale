@@ -67,7 +67,7 @@ local function prepare(part: BasePart)
 	part.CanCollide = false
 	part.CanQuery = false
 	part.CanTouch = false
-	part.CastShadow = true
+	part.CastShadow = false
 end
 
 -- Maakt een kopie van het model, op de grond, met de voorkant naar -Z, geschaald zodat het `height` studs

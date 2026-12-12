@@ -44,7 +44,7 @@ local function part(
 	p.CanCollide = false
 	p.CanQuery = false
 	p.CanTouch = false
-	p.CastShadow = true
+	p.CastShadow = false
 	p.Shape = shape or Enum.PartType.Block
 	p.Material = material or Enum.Material.SmoothPlastic
 	p.TopSurface = Enum.SurfaceType.Smooth
