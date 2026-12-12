@@ -35,7 +35,7 @@ local GOLD_INK = Color3.fromRGB(58, 26, 4)
 local RED_TEXT = Color3.fromRGB(255, 179, 192)
 local BLUE_INK = Hud.Inks.Blue
 local RED_INK = Hud.Inks.Red
-local DIVIDER = Color3.fromRGB(29, 47, 140)
+local DIVIDER = Color3.fromRGB(52, 30, 140)
 
 local RARITY_STRIP: { [string]: { Color3 } } = {
 	Common = { Color3.fromRGB(233, 238, 248), Color3.fromRGB(154, 166, 196) },
@@ -420,7 +420,7 @@ function MenuScreens.openSettings()
 		if i < #rows then
 			local line = Hud.frame(root, "Divider", 100, y0 + 186, 880, 4)
 			line.BackgroundTransparency = 0.2
-			line.BackgroundColor3 = Color3.fromRGB(24, 37, 110)
+			line.BackgroundColor3 = Color3.fromRGB(40, 24, 110)
 			line.ZIndex = 2
 		end
 	end
@@ -722,7 +722,7 @@ function MenuScreens.build(column: Frame)
 	d.Text = ""
 	d.AutoButtonColor = false
 	d.BorderSizePixel = 0
-	d.BackgroundColor3 = Color3.fromRGB(6, 10, 40)
+	d.BackgroundColor3 = Color3.fromRGB(14, 6, 40)
 	d.BackgroundTransparency = 0.38
 	d.Size = UDim2.fromScale(1, 1)
 	d.ZIndex = 1

@@ -380,7 +380,7 @@ function LobbyUI.setLeaderboard(entries: { { Name: string, Trophies: number, Use
 			"Row",
 			UDim2.fromOffset(384, 48),
 			UDim2.fromScale(0, 0),
-			if mine then Color3.fromRGB(70, 150, 90) else Color3.fromRGB(70, 80, 150),
+			if mine then Color3.fromRGB(70, 150, 90) else Color3.fromRGB(84, 62, 160),
 			0.1
 		)
 		row.LayoutOrder = i
@@ -460,7 +460,7 @@ function LobbyUI.init(playerGui: PlayerGui, battleCallback: () -> ())
 		page.ZIndex = 2
 		pages[i] = page
 	end
-	pageBackground(pages[1], Color3.fromRGB(60, 100, 200))
+	pageBackground(pages[1], Color3.fromRGB(74, 50, 180))
 	DeckPage.build(pages[1], {
 		Overlay = overlayCanvas,
 		toast = function(text)

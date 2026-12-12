@@ -29,7 +29,7 @@ local function loadOne(target: Folder, name: string, assetId: number)
 		return InsertService:LoadAsset(assetId)
 	end)
 	if not ok then
-		warn(`[Brainrot Royale] 3D-model {name} ({assetId}) laden mislukt: {result}`)
+		warn(`[Aura Royale] 3D-model {name} ({assetId}) laden mislukt: {result}`)
 		return
 	end
 	local container = result :: Model

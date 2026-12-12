@@ -15,6 +15,8 @@ local Progression = require(ReplicatedStorage.Shared.Progression)
 local Hud = require(script.Parent.Hud)
 local HomeScreen = require(script.Parent.HomeScreen)
 local LobbyAtlas = require(script.Parent.LobbyAtlas)
+local Theme = require(script.Parent.Theme)
+local Petals = require(script.Parent.Petals)
 
 local ResultScreen = {}
 
@@ -34,6 +36,9 @@ local oppCrowns: { ImageLabel } = {}
 local myName: Hud.Text
 local myCrowns: { ImageLabel } = {}
 local rays: ImageLabel
+local speedLines: ImageLabel? = nil -- manga-snelheidslijnen achter het winstlint (anime-atlas)
+local stopPetals: () -> () = function() end
+local speedClock = 0
 local ribbon: Frame
 local verdict: Hud.Text
 local trophyGroup: Frame
@@ -166,13 +171,13 @@ function ResultScreen.build(column: Frame, okCallback: () -> ())
 	backdrop = Instance.new("Frame")
 	backdrop.Name = "Backdrop"
 	backdrop.BorderSizePixel = 0
-	backdrop.BackgroundColor3 = Color3.fromRGB(10, 16, 64)
+	backdrop.BackgroundColor3 = Theme.Backdrop
 	backdrop.Size = UDim2.fromScale(1, 1)
 	backdrop.ZIndex = 0
 	backdrop.Active = true
 	local g = Instance.new("UIGradient")
 	g.Rotation = 90
-	g.Color = ColorSequence.new(Color3.fromRGB(10, 16, 64), Color3.fromRGB(20, 32, 90))
+	g.Color = ColorSequence.new(Theme.Backdrop, Theme.BackdropLow)
 	g.Parent = backdrop
 	backdrop.Parent = rootFrame
 
@@ -216,6 +221,13 @@ function ResultScreen.build(column: Frame, okCallback: () -> ())
 	rays.ImageColor3 = Color3.fromRGB(255, 230, 128)
 	rays.ImageTransparency = 0.35
 	rays.ZIndex = 1
+	if Hud.hasAnime() then
+		local lines = Hud.image(page, "speedLines", -260, 330, 1600, 1600)
+		lines.ImageColor3 = Theme.SpeedLinesWin
+		lines.ImageTransparency = 0.55
+		lines.ZIndex = 1
+		speedLines = lines
+	end
 	myName = text(
 		page,
 		Players.LocalPlayer.DisplayName,
@@ -353,6 +365,14 @@ function ResultScreen.show(outcome: string, crowns: { number })
 	-- Jij.
 	local win = outcome == "win"
 	rays.Visible = win
+	local lines = speedLines
+	if lines then
+		lines.Visible = win
+	end
+	stopPetals()
+	stopPetals = if win
+		then Petals.start(page, { Count = 18, ZIndex = 2, Size = 0.032, Speed = 0.1 })
+		else function() end
 	ribbon.Visible = false
 	verdict:setVisible(not win)
 	myName:setColor(
@@ -413,6 +433,8 @@ function ResultScreen.hide()
 	if r then
 		r.Visible = false
 	end
+	stopPetals()
+	stopPetals = function() end
 	rewardsNow = nil
 end
 
@@ -420,6 +442,15 @@ function ResultScreen.step(dt: number)
 	local r = root
 	if r and r.Visible and rays.Visible then
 		rays.Rotation = (rays.Rotation + dt * 12) % 360
+		-- Snelheidslijnen "trillen" zoals in een manga: elke 0,08 s een paar graden verspringen.
+		local lines = speedLines
+		if lines and lines.Visible then
+			speedClock += dt
+			if speedClock > 0.08 then
+				speedClock = 0
+				lines.Rotation = math.random(-4, 4)
+			end
+		end
 	end
 end
 
