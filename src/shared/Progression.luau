@@ -553,6 +553,7 @@ export type ProfileData = {
 	Skins: { [string]: boolean },
 	EquippedSkins: { [string]: string }, -- kaart-Id -> skin-Id
 	RoadClaimed: { [string]: boolean }, -- gepakte mijlpalen van de trofeeënweg (sleutel = trofeeën)
+	TutorialDone: boolean, -- speluitleg gespeeld (of overgeslagen)
 }
 
 function Progression.template(starterDeck: { string }): ProfileData
@@ -593,6 +594,7 @@ function Progression.template(starterDeck: { string }): ProfileData
 		PlayClaimed = 0,
 		Settings = Progression.defaultSettings(),
 		History = {},
+		TutorialDone = false,
 		CardPlays = {},
 		Purchases = {},
 		RobuxSpent = 0,

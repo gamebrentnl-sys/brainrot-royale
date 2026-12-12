@@ -21,6 +21,9 @@ local names: { [string]: string } = {
 	-- server -> client: begin en einde van een gevecht
 	BattleEvent = "BattleEvent",
 
+	-- client -> server: speluitleg ("start", opnieuw?) / ("next", stapnummer) / ("skip")
+	TutorialAction = "TutorialAction",
+
 	-- Lobby
 	-- client -> server: (actie, argument1, argument2), bijv. ("Upgrade", "Sokkolino")
 	LobbyAction = "LobbyAction",
