@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local BattleTypes = require(ReplicatedStorage.Shared.BattleTypes)
 local Cards = require(ReplicatedStorage.Shared.Cards)
+local Challenges = require(ReplicatedStorage.Shared.Challenges)
 local GameConfig = require(ReplicatedStorage.Shared.GameConfig)
 local Progression = require(ReplicatedStorage.Shared.Progression)
 local ServerTypes = require(script.Parent.ServerTypes)
@@ -60,6 +61,9 @@ function Progress.refresh(data: ProfileData, now: number)
 	if type(data.CardPlays) ~= "table" then
 		data.CardPlays = {}
 	end
+	if type(data.Challenges) ~= "table" then
+		data.Challenges = Challenges.empty()
+	end
 	if type(data.RoadClaimed) ~= "table" then
 		data.RoadClaimed = {}
 	end
@@ -96,6 +100,7 @@ function Progress.refresh(data: ProfileData, now: number)
 	end
 
 	Progress.rollPlayDay(data, now)
+	Progress.rollChallenges(data, now)
 
 	-- Kroonkist: na de wachttijd begin je weer bij 0 kronen.
 	if data.CrownChestAt > 0 and now >= data.CrownChestAt then
@@ -472,6 +477,7 @@ function Progress.openSlot(data: ProfileData, slotIndex: number, now: number, rn
 		return nil, "Te weinig gems"
 	end
 	data.Gems -= cost
+	Progress.trackChallenge(data, "Chest", 1)
 	local reward = Progress.rollChest(slot.Kind, slot.Arena, rng)
 	Progress.giveChest(data, reward)
 	slot.Kind = ""
@@ -488,6 +494,7 @@ function Progress.claimFree(data: ProfileData, now: number, rng: Random): (Chest
 	if data.FreeChests == Progression.MaxFreeChests - 1 then
 		data.FreeChestAt = now + Progression.scaled(Progression.FreeChestInterval)
 	end
+	Progress.trackChallenge(data, "Chest", 1)
 	local reward = Progress.rollChest("Free", Progression.arenaFor(data.Trophies).Index, rng)
 	Progress.giveChest(data, reward)
 	return reward, nil
@@ -500,6 +507,7 @@ function Progress.claimCrown(data: ProfileData, now: number, rng: Random): (Ches
 	end
 	data.CrownCount = 0
 	data.CrownChestAt = now + Progression.scaled(Progression.CrownChestCooldown)
+	Progress.trackChallenge(data, "Chest", 1)
 	local reward = Progress.rollChest("Crown", Progression.arenaFor(data.Trophies).Index, rng)
 	Progress.giveChest(data, reward)
 	return reward, nil
@@ -653,6 +661,117 @@ function Progress.claimRoad(data: ProfileData, index: number, rng: Random): (Rew
 end
 
 ----------------------------------------------------------------------------------------------------
+-- Dagelijkse en wekelijkse challenges (lijst en beloningen: Shared/Challenges)
+----------------------------------------------------------------------------------------------------
+
+local challengeRng = Random.new()
+
+-- Nieuwe dag of week? Dan komen er nieuwe challenges. Geeft true als er iets veranderde.
+-- "~=" en niet "<": een profiel uit Studio (waar dagen korter zijn) mag nooit vastlopen.
+function Progress.rollChallenges(data: ProfileData, now: number): boolean
+	local state = data.Challenges
+	local day = Progression.dayIndex(now)
+	local week = Challenges.weekIndex(day)
+	local changed = false
+	local function ids(list: { Challenges.Slot }): { [string]: boolean }
+		local set = {}
+		for _, slot in list do
+			set[slot.Id] = true
+		end
+		return set
+	end
+	if state.Day ~= day or #state.Daily == 0 then
+		state.Daily = Challenges.pick(data.Cards, challengeRng, ids(state.Daily))
+		state.Day = day
+		changed = true
+	end
+	if state.Week ~= week or #state.Weekly == 0 then
+		state.Weekly = Challenges.pick(data.Cards, challengeRng, ids(state.Weekly))
+		state.Week = week
+		changed = true
+	end
+	return changed
+end
+
+-- Telt `amount` op bij elke actieve challenge die `stat` meet. Geeft de teksten van net voltooide challenges.
+function Progress.trackChallenge(data: ProfileData, stat: string, amount: number): { string }
+	local done: { string } = {}
+	if amount <= 0 or type(data.Challenges) ~= "table" then
+		return done
+	end
+	for _, kind in { "Daily", "Weekly" } do
+		local list: { Challenges.Slot } = (data.Challenges :: any)[kind]
+		for _, slot in list do
+			local def = Challenges.get(slot.Id)
+			if def and slot.Id == stat and not slot.Claimed then
+				local target = Challenges.target(def, kind)
+				local before = slot.Progress
+				slot.Progress = math.min(target, before + amount)
+				if before < target and slot.Progress >= target then
+					table.insert(done, Challenges.describe(def, kind))
+				end
+			end
+		end
+	end
+	return done
+end
+
+-- Verwerkt een gevecht voor de challenges. Geeft de teksten van net voltooide challenges.
+function Progress.challengeBattle(data: ProfileData, info: Challenges.BattleInfo): { string }
+	local done: { string } = {}
+	for stat, amount in Challenges.battleStats(info) do
+		for _, line in Progress.trackChallenge(data, stat, amount) do
+			table.insert(done, line)
+		end
+	end
+	return done
+end
+
+-- Pakt de beloning van een voltooide challenge: goud, gems en (wekelijks) een kist die meteen opengaat.
+function Progress.claimChallenge(
+	data: ProfileData,
+	kind: string,
+	index: number,
+	now: number,
+	rng: Random
+): (RewardResult?, string?)
+	if kind ~= "Daily" and kind ~= "Weekly" then
+		return nil, "Onbekende challenge"
+	end
+	Progress.rollChallenges(data, now)
+	local list: { Challenges.Slot } = (data.Challenges :: any)[kind]
+	local slot = list[index]
+	local def = if slot then Challenges.get(slot.Id) else nil
+	if not slot or not def then
+		return nil, "Deze challenge bestaat niet meer"
+	end
+	if slot.Claimed then
+		return nil, "Deze beloning heb je al"
+	end
+	if slot.Progress < Challenges.target(def, kind) then
+		return nil, "Deze challenge is nog niet klaar"
+	end
+	slot.Claimed = true
+	local reward = Challenges.reward(def, kind)
+	data.Gold += reward.Gold
+	data.Gems += reward.Gems
+	local result: RewardResult = {
+		source = "Challenge",
+		index = index,
+		kind = kind,
+		amount = reward.Gold,
+		gold = reward.Gold,
+		gems = reward.Gems,
+	}
+	if reward.Chest then
+		local chest = Progress.rollChest(reward.Chest, Progression.arenaFor(data.Trophies).Index, rng)
+		Progress.giveChest(data, chest)
+		result.chest = chest
+	end
+	return result, nil
+end
+
+----------------------------------------------------------------------------------------------------
 -- Kaarten en deck
 ----------------------------------------------------------------------------------------------------
 
@@ -675,6 +794,7 @@ function Progress.upgrade(data: ProfileData, cardId: string): (boolean, string?)
 	end
 	data.Gold -= gold
 	entry.Count -= copies
+	Progress.trackChallenge(data, "Upgrade", 1)
 	local xp = Progression.XpForUpgrade[entry.Level] or 0
 	entry.Level += 1
 

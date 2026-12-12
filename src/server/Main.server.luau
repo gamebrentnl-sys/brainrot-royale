@@ -288,6 +288,16 @@ local function finishSide(match: Match, side: number, player: Player, result: st
 	}, sides[side].Plays)
 	-- VIP-goud en Aura Pass XP (past `rewards` aan voor het eindscherm).
 	ShopServer.onBattle(player, data, result, sides[side].Crowns, rewards)
+	-- Challenges: wat er in dit gevecht gebeurde telt mee.
+	Progress.challengeBattle(data, {
+		Result = result,
+		Crowns = sides[side].Crowns,
+		OppCrowns = sides[3 - side].Crowns,
+		Towers = sides[side].Towers,
+		Kills = sides[side].Kills,
+		Duration = math.max(0, match.Battle.Clock - GameConfig.Battle.CountdownTime),
+		Plays = sides[side].Plays,
+	})
 	Leaderboard.submit(player, data.Trophies)
 	PlayerData.push(player)
 	return rewards
@@ -610,12 +620,16 @@ remotes.LobbyAction.OnServerEvent:Connect(function(player: Player, action: unkno
 		reward, err = Progress.claimFree(data, time, rng)
 	elseif action == "CrownChest" then
 		reward, err = Progress.claimCrown(data, time, rng)
-	elseif action == "Daily" or action == "Gift" then
+	elseif action == "Daily" or action == "Gift" or action == "Challenge" then
 		local result
 		if action == "Daily" then
 			result, err = Progress.claimDaily(data, time, rng)
-		else
+		elseif action == "Gift" then
 			result, err = Progress.claimGift(data, time, rng)
+		elseif typeof(a) == "string" and typeof(b) == "number" and b == b then
+			result, err = Progress.claimChallenge(data, a, math.floor(b), time, rng)
+		else
+			return
 		end
 		if result then
 			remotes.RewardClaimed:FireClient(player, result)
@@ -696,7 +710,14 @@ task.spawn(function()
 		local time = os.time()
 		for _, p in Players:GetPlayers() do
 			local data = PlayerData.get(p)
-			if data and (Progress.addPlaytime(data, dt, time) or ShopServer.refresh(p, data, time)) then
+			if
+				data
+				and (
+					Progress.addPlaytime(data, dt, time)
+					or Progress.rollChallenges(data, time)
+					or ShopServer.refresh(p, data, time)
+				)
+			then
 				PlayerData.push(p)
 			end
 		end

@@ -15,6 +15,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local BattleTypes = require(ReplicatedStorage.Shared.BattleTypes)
+local Challenges = require(ReplicatedStorage.Shared.Challenges)
 local Progression = require(ReplicatedStorage.Shared.Progression)
 local Shop = require(ReplicatedStorage.Shared.Shop)
 local ChestReveal = require(script.Parent.ChestReveal)
@@ -57,6 +58,7 @@ local toastLabel: TextLabel
 local toastToken = 0
 local visible = false
 local pendingRewards: BattleTypes.BattleRewards? = nil
+local shownChallengeReady = 0 -- hoeveel klare missies we al meldden
 local insetTop = 0
 
 ----------------------------------------------------------------------------------------------------
@@ -391,7 +393,7 @@ function LobbyUI.setLeaderboard(entries: { { Name: string, Trophies: number, Use
 			"Row",
 			UDim2.fromOffset(384, 48),
 			UDim2.fromScale(0, 0),
-			if mine then Color3.fromRGB(70, 150, 90) else Color3.fromRGB(70, 80, 150),
+			if mine then Color3.fromRGB(70, 150, 90) else Color3.fromRGB(84, 62, 160),
 			0.1
 		)
 		row.LayoutOrder = i
@@ -471,7 +473,7 @@ function LobbyUI.init(playerGui: PlayerGui, battleCallback: () -> ())
 		page.ZIndex = 2
 		pages[i] = page
 	end
-	pageBackground(pages[1], Color3.fromRGB(60, 100, 200))
+	pageBackground(pages[1], Color3.fromRGB(74, 50, 180))
 	DeckPage.build(pages[1], {
 		Overlay = overlayCanvas,
 		toast = function(text)
@@ -504,6 +506,7 @@ function LobbyUI.init(playerGui: PlayerGui, battleCallback: () -> ())
 		end,
 		onDaily = RewardsUI.openDaily,
 		onGift = RewardsUI.openGift,
+		onChallenges = RewardsUI.openChallenges,
 		onSettings = MenuScreens.openSettings,
 		onProfile = MenuScreens.openOwnProfile,
 	})
@@ -582,6 +585,9 @@ function LobbyUI.init(playerGui: PlayerGui, battleCallback: () -> ())
 
 	ProfileClient.Changed:Connect(function(data)
 		refresh(data)
+		-- Missie gepakt: dan mag een nieuwe klare missie weer gemeld worden.
+		local ready = Challenges.readyCount(data.Challenges, Progression.dayIndex(ProfileClient.now()))
+		shownChallengeReady = math.min(shownChallengeReady, ready)
 		TrophyRoad.update()
 		if visible and not pendingRewards and not TrophyRoad.isOpen() then
 			RewardsUI.autoShow()
@@ -638,6 +644,20 @@ function LobbyUI.show(rewards: BattleTypes.BattleRewards?)
 			if visible then
 				RewardsUI.autoShow()
 			end
+		end)
+	end
+	-- Missie gehaald in het laatste gevecht? Even melden (de knop rechts krijgt ook een rondje).
+	if r then
+		task.delay(1, function()
+			local data = ProfileClient.get()
+			if not visible or not data then
+				return
+			end
+			local ready = Challenges.readyCount(data.Challenges, Progression.dayIndex(ProfileClient.now()))
+			if ready > shownChallengeReady then
+				LobbyUI.toast("Missie gehaald! Pak je beloning bij Missies.")
+			end
+			shownChallengeReady = ready
 		end)
 	end
 	-- Nieuwe kist in je kistplekken: even laten stuiteren.

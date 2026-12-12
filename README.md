@@ -1,6 +1,7 @@
-# Brainrot Royale
+# Aura Royale (werktitel)
 
-Een real-time 1v1 torengevecht op Roblox met eigen brainrot-karakters. De resource heet **Aura**.
+Een real-time 1v1 torengevecht op Roblox met eigen anime-helden. De resource heet **Aura**.
+(De repo en de place heten nog `brainrot-royale` / Brainrot Royale; dat is alleen een technische naam.)
 
 Deze repo bevat de **code** van de game. Modellen, de map en de UI-art bouw je in Roblox Studio en sla je op in de Roblox-cloud. **Rojo** is de brug: het zet de code uit deze map live in Studio.
 

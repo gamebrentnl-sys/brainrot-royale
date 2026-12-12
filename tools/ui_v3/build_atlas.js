@@ -5,6 +5,8 @@ const fs = require('fs');
 const path = require('path');
 const { chromium } = require('playwright');
 const K = require('./kit.js');
+const N = require('./kit_anime.js'); // anime-thema (zelfde maten als kit.js)
+const NA = N.A;
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const OUT_PNG = path.join(ROOT, 'assets', 'ui', 'ui_atlas3.png');
@@ -16,22 +18,22 @@ const SHEET = 1024;
 const P = K.PAL;
 const pieces = [
   // [naam, breedte, hoogte, svg, 9-slice-marges (links, boven, rechts, onder) of null]
-  ['tray', 120, 120, K.tray2(120, 120), [30, 18, 4, 4]],
-  ['well', 64, 64, K.well(64, 64), [16, 14, 16, 14]],
-  ['cardFrame', 64, 80, K.cardFrame2(64, 80), [16, 16, 16, 16]],
+  ['tray', 120, 120, N.tray(120, 120), [30, 18, 4, 4]],
+  ['well', 64, 64, N.well(64, 64), [16, 14, 16, 14]],
+  ['cardFrame', 64, 80, N.cardFrame(64, 80), [16, 16, 16, 16]],
   ['cardVignette', 96, 120, K.cardVignette(96, 120), null],
   ['cardHalo', 112, 112, K.cardHalo(112, 112), [36, 36, 36, 36]],
-  ['drop', 128, 148, K.drop2(128, 148), null],
-  ['dropGrey', 128, 148, K.drop2(128, 148, K.PAL_GREY), null],
+  ['drop', 128, 148, N.auraFlame(128, 148), null],
+  ['dropGrey', 128, 148, N.auraFlame(128, 148, K.PAL_GREY), null],
   ['shieldBlue', 64, 76, K.shield2(64, 76, P.blue, K.INK_BLUE), null],
   ['shieldRed', 64, 76, K.shield2(64, 76, P.red, K.INK_RED), null],
   ['barTrackBlue', 24, 18, K.barTrack2(24, 18, K.INK_BLUE), [7, 7, 7, 7]],
   ['barTrackRed', 24, 18, K.barTrack2(24, 18, K.INK_RED), [7, 7, 7, 7]],
   ['barBlue', 24, 14, K.barFill2(24, 14, '#5cb8e5', '#0987c7', '#05507a'), [5, 6, 5, 6]],
   ['barRed', 24, 14, K.barFill2(24, 14, '#e85987', '#bc0743', '#700724'), [5, 6, 5, 6]],
-  ['timerBox', 64, 64, K.timerBox(64, 64), [24, 2, 2, 24]],
-  ['auraTrack', 48, 50, K.auraTrack2(48, 50), [14, 14, 14, 14]],
-  ['auraFill', 32, 42, K.auraFill2(32, 42), [10, 18, 10, 6]],
+  ['timerBox', 64, 64, N.timerBox(64, 64), [24, 2, 2, 24]],
+  ['auraTrack', 48, 50, N.auraTrack(48, 50), [14, 14, 14, 14]],
+  ['auraFill', 32, 42, N.auraFill(32, 42), [10, 18, 10, 6]],
   ['crownOn', 56, 48, K.crown(56, 48, true), null],
   ['crownOff', 56, 48, K.crown(56, 48, false), null],
   ['buttonGreen', 120, 80, K.button(120, 80, P.green), [30, 30, 30, 34]],

@@ -4,7 +4,7 @@
 -- Wil je het gevecht sneller, langer of anders? Pas dan de getallen hieronder aan.
 
 local GameConfig = {
-	GameName = "Brainrot Royale",
+	GameName = "Aura Royale", -- werktitel (anime-thema); "Anime Royale" is al bezet op Roblox
 	Version = "0.5.0",
 	ResourceName = "Aura",
 

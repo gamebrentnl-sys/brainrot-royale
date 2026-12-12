@@ -63,6 +63,8 @@ type CardView = {
 	BackdropGradient: UIGradient,
 	Viewport: ViewportFrame,
 	Strip: UIGradient,
+	Frame: ImageLabel,
+	FrameDetail: number,
 	Drop: ImageLabel,
 	Cost: Hud.Text,
 	CardId: string,
@@ -233,6 +235,8 @@ local function makeCard(slot: Frame, detail: number): CardView
 		BackdropGradient = backdropGradient,
 		Viewport = viewport,
 		Strip = stripGradient,
+		Frame = frame,
+		FrameDetail = detail,
 		Drop = drop,
 		Cost = cost,
 		CardId = "",
@@ -281,6 +285,7 @@ local function setCard(view: CardView, cardId: string)
 	view.Holder.Visible = true
 	local colors = RARITY_STRIP[data.Rarity] or RARITY_STRIP.Common
 	view.Strip.Color = ColorSequence.new(colors[1], colors[2])
+	Hud.apply(view.Frame, Hud.cardFrame(data.Rarity), view.FrameDetail)
 	view.BackdropGradient.Color = ColorSequence.new(tint(data.Color, 0.35), shade(data.Color, 0.25))
 	CharacterModels.showInViewport(view.Viewport, cardId)
 	view.Cost:set(tostring(data.Cost))
