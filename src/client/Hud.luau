@@ -303,6 +303,7 @@ export type TextOptions = {
 	Color: Color3?, -- kleur van de letters
 	Ink: Color3?, -- kleur van rand en schaduw
 	Transparency: number?,
+	Gradient: ColorSequence?, -- verloop over de letters (van boven naar onder), bv. wit -> lichtgoud
 }
 
 export type Text = {
@@ -326,6 +327,10 @@ function Hud.text(parent: Instance, text: string, x: number, y: number, size: nu
 	local color = opts.Color or Hud.TextColor
 	local ink = opts.Ink or Hud.Inks.Default
 	local transparency = opts.Transparency or 0
+	local gradient = opts.Gradient
+	if gradient then
+		color = Color3.new(1, 1, 1)
+	end
 
 	local holder = Instance.new("Frame")
 	holder.Name = "Text"
@@ -347,6 +352,12 @@ function Hud.text(parent: Instance, text: string, x: number, y: number, size: nu
 		image.Image = Hud.Atlas
 		image.ScaleType = Enum.ScaleType.Stretch
 		image.ZIndex = holder.ZIndex + (if isFill then 1 else 0)
+		if isFill and gradient then
+			local g = Instance.new("UIGradient")
+			g.Rotation = 90
+			g.Color = gradient
+			g.Parent = image
+		end
 		image.Parent = holder
 		list[i] = image
 		return image
