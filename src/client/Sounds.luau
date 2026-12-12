@@ -78,13 +78,16 @@ local Sounds: { [string]: SoundDef } = {
 	NoteMarimba = { Id = "rbxassetid://140048543216812", Group = "SFX", Volume = 0.28, Voices = 6, Gap = 0.02 },
 	NoteBell = { Id = "rbxassetid://100893802874982", Group = "SFX", Volume = 0.22, Voices = 6, Gap = 0.02 },
 
-	-- Personages (set v3, tools/audio/creatures.py), geüpload door de eigenaar op 12-12-2026.
-	-- Stemmen: korte lettergrepen die BattleAudio per kaart tot een eigen "zinnetje" rijgt.
-	VoiceBa = { Id = "rbxassetid://95719439554434", Group = "SFX", Volume = 0.45, Voices = 4, Gap = 0.03 },
-	VoiceTi = { Id = "rbxassetid://86844317934743", Group = "SFX", Volume = 0.42, Voices = 4, Gap = 0.03 },
-	VoiceKo = { Id = "rbxassetid://109085427716101", Group = "SFX", Volume = 0.45, Voices = 4, Gap = 0.03 },
-	VoiceLu = { Id = "rbxassetid://82709234019364", Group = "SFX", Volume = 0.42, Voices = 4, Gap = 0.03 },
-	VoiceMe = { Id = "rbxassetid://98759581893247", Group = "SFX", Volume = 0.42, Voices = 4, Gap = 0.03 },
+	-- Personages. Stemmen (set v4, anime, tools/audio/anime_sfx.py): Japanse lettergrepen
+	-- ("ha", "ki", "yo", "shi", "ra") die BattleAudio per held tot een eigen kreetje rijgt.
+	-- LET OP: tot de v4-bestanden geüpload zijn, staan hier nog de ID's van de oude
+	-- brainrot-lettergrepen (Ba, Ti, Ko, Lu, Me), zodat er niets stil valt.
+	VoiceHa = { Id = "rbxassetid://95719439554434", Group = "SFX", Volume = 0.45, Voices = 4, Gap = 0.03 },
+	VoiceKi = { Id = "rbxassetid://86844317934743", Group = "SFX", Volume = 0.42, Voices = 4, Gap = 0.03 },
+	VoiceYo = { Id = "rbxassetid://109085427716101", Group = "SFX", Volume = 0.45, Voices = 4, Gap = 0.03 },
+	VoiceRa = { Id = "rbxassetid://82709234019364", Group = "SFX", Volume = 0.42, Voices = 4, Gap = 0.03 },
+	VoiceShi = { Id = "rbxassetid://98759581893247", Group = "SFX", Volume = 0.42, Voices = 4, Gap = 0.03 },
+	-- Kreten (v4): "ngh!" (geraakt), "gwaah..." (verslagen), kiai "hyaaah!", "fufufu" (lachje).
 	VoiceHurt = { Id = "rbxassetid://89729026981845", Group = "SFX", Volume = 0.3, Voices = 3, Gap = 0.12 },
 	VoiceDie = { Id = "rbxassetid://84166929827424", Group = "SFX", Volume = 0.35, Voices = 3, Gap = 0.12 },
 	VoiceYell = { Id = "rbxassetid://136896339189683", Group = "SFX", Volume = 0.4, Voices = 2, Gap = 0.25 },
@@ -109,12 +112,22 @@ local Sounds: { [string]: SoundDef } = {
 	ShotStar = { Id = "rbxassetid://109287840537872", Group = "SFX", Volume = 0.4, Voices = 2, Gap = 0.08 },
 	LegendaryArrive = { Id = "rbxassetid://135393245220346", Group = "SFX", Volume = 0.6, Voices = 1, Gap = 0.5 },
 
-	-- Muziek, C-majeur, 128,57 BPM (1 Aura = 6 tellen). Base/Harmony/Melody zijn lagen
-	-- van hetzelfde stuk en lopen samen; Final is de laatste minuut (en overtime).
+	-- Muziek v4 (anime, tools/audio/anime_music.py): C-majeur, 128,57 BPM (1 Aura = 6 tellen).
+	-- Base/Harmony/Melody zijn lagen van hetzelfde stuk en lopen samen; Final is de laatste minuut
+	-- (en overtime). MusicArena<Naam> is een extra laag per arena die precies meeloopt met de
+	-- gevechtsmuziek (zie BattleAudio.ARENA_LAYER). Leeg Id = die laag speelt (nog) niet.
 	MusicBase = { Id = "rbxassetid://104111778641757", Group = "Music", Volume = 0.45, Looped = true },
 	MusicHarmony = { Id = "rbxassetid://75119506271352", Group = "Music", Volume = 0.45, Looped = true },
 	MusicMelody = { Id = "rbxassetid://108234037423421", Group = "Music", Volume = 0.45, Looped = true },
 	MusicFinal = { Id = "rbxassetid://81515810414104", Group = "Music", Volume = 0.5, Looped = true },
+	MusicArenaSakura = { Id = "", Group = "Music", Volume = 0.45, Looped = true },
+	MusicArenaNeon = { Id = "", Group = "Music", Volume = 0.45, Looped = true },
+	MusicArenaMarket = { Id = "", Group = "Music", Volume = 0.45, Looped = true },
+	MusicArenaVolcano = { Id = "", Group = "Music", Volume = 0.45, Looped = true },
+	MusicArenaSnow = { Id = "", Group = "Music", Volume = 0.45, Looped = true },
+	MusicArenaColosseum = { Id = "", Group = "Music", Volume = 0.45, Looped = true },
+	-- Rustig thema in de lobby (piano, bamboefluit, koto).
+	MusicLobby = { Id = "", Group = "Music", Volume = 0.4, Looped = true },
 }
 
 return Sounds

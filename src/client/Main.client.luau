@@ -55,6 +55,7 @@ local function backToLobby()
 		battleGui.Enabled = false
 	end
 	remotes.LobbyAction:FireServer("Home")
+	BattleAudio.lobby()
 	if lobbyOk then
 		LobbyUI.show(lastRewards)
 	else
@@ -138,7 +139,7 @@ remotes.BattleEvent.OnClientEvent:Connect(function(event: BattleTypes.BattleEven
 			battleGui.Enabled = true
 		end
 		BattleRenderer.start(origin, event.towerLevels)
-		BattleAudio.start()
+		BattleAudio.start(event.arenaTitle)
 		Placement.start(origin)
 		BattleUI.showStart(event)
 		CameraController.focus(origin, BattleUI, BattleUI.LayoutChanged)
@@ -159,6 +160,7 @@ end)
 
 -- Je begint in de lobby.
 if lobbyOk then
+	BattleAudio.lobby()
 	LobbyUI.show(nil)
 else
 	remotes.RequestBattle:FireServer()
