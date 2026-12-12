@@ -288,9 +288,11 @@ end
 
 -- Een beloning: goud, gems of een kist die meteen opengaat.
 export type Reward = {
-	Kind: string, -- "Gold", "Gems" of "Chest"
-	Amount: number?, -- goud of gems (goud wordt meer in hogere arena's)
+	Kind: string, -- "Gold", "Gems", "Chest" of "Cards"
+	Amount: number?, -- goud, gems of aantal kaarten (goud wordt meer in hogere arena's, behalve bij Fixed)
 	Chest: string?, -- welke kist (Progression.Chests)
+	Rarity: string?, -- bij "Cards": zeldzaamheid van de kaarten (willekeurige kaart uit jouw arena's)
+	Fixed: boolean?, -- true = het getal groeit niet mee met je arena (trofeeënweg)
 }
 
 -- Een nieuwe dag begint om middernacht UTC (01:00 in Nederland in de winter, 02:00 in de zomer).
@@ -338,7 +340,7 @@ end
 -- Goud groeit mee met je arena (net als in kisten); gems niet.
 function Progression.rewardAmount(reward: Reward, arenaIndex: number): number
 	local amount = reward.Amount or 0
-	if reward.Kind == "Gold" then
+	if reward.Kind == "Gold" and not reward.Fixed then
 		return math.floor(amount * (1 + 0.3 * (arenaIndex - 1)) + 0.5)
 	end
 	return amount
@@ -347,6 +349,78 @@ end
 -- Welke dag (1-7) je nu kunt pakken of als volgende krijgt.
 function Progression.dailySlot(step: number): number
 	return step % #Progression.DailyRewards + 1
+end
+
+----------------------------------------------------------------------------------------------------
+-- Trofeeënweg: beloningen bij trofee-mijlpalen (gratis, vast en zichtbaar)
+----------------------------------------------------------------------------------------------------
+
+export type Milestone = {
+	Trophies: number, -- vanaf zoveel trofeeën (je hoogste stand ooit) kun je hem pakken
+	Reward: Reward,
+	Arena: number?, -- arena-poort: hier begint deze arena (speciale beloning)
+}
+
+-- Je pakt een mijlpaal met je HOOGSTE trofeeën ooit (BestTrophies): zak je weer, dan blijft hij open.
+-- Elke mijlpaal pak je maar één keer. Goud en gems groeien hier niet mee met je arena.
+Progression.TrophyRoad = {
+	-- Arena 1: Sakura School
+	{ Trophies = 30, Reward = { Kind = "Gold", Amount = 50, Fixed = true } },
+	{ Trophies = 60, Reward = { Kind = "Cards", Rarity = "Common", Amount = 10 } },
+	{ Trophies = 100, Reward = { Kind = "Chest", Chest = "Snack" } },
+	{ Trophies = 150, Reward = { Kind = "Gems", Amount = 10 } },
+	{ Trophies = 200, Reward = { Kind = "Gold", Amount = 150, Fixed = true } },
+	{ Trophies = 250, Reward = { Kind = "Cards", Rarity = "Rare", Amount = 3 } },
+	{ Trophies = 300, Arena = 2, Reward = { Kind = "Chest", Chest = "Golden" } },
+	-- Arena 2: Neon City
+	{ Trophies = 350, Reward = { Kind = "Gold", Amount = 200, Fixed = true } },
+	{ Trophies = 400, Reward = { Kind = "Cards", Rarity = "Common", Amount = 25 } },
+	{ Trophies = 450, Reward = { Kind = "Gems", Amount = 15 } },
+	{ Trophies = 500, Reward = { Kind = "Chest", Chest = "Golden" } },
+	{ Trophies = 550, Reward = { Kind = "Cards", Rarity = "Rare", Amount = 6 } },
+	{ Trophies = 600, Arena = 3, Reward = { Kind = "Chest", Chest = "Giant" } },
+	-- Arena 3: Night Market
+	{ Trophies = 680, Reward = { Kind = "Gold", Amount = 300, Fixed = true } },
+	{ Trophies = 760, Reward = { Kind = "Cards", Rarity = "Rare", Amount = 10 } },
+	{ Trophies = 840, Reward = { Kind = "Gems", Amount = 20 } },
+	{ Trophies = 920, Reward = { Kind = "Cards", Rarity = "Epic", Amount = 1 } },
+	{ Trophies = 1000, Arena = 4, Reward = { Kind = "Chest", Chest = "Magic" } },
+	-- Arena 4: Volcano Dojo
+	{ Trophies = 1080, Reward = { Kind = "Gold", Amount = 500, Fixed = true } },
+	{ Trophies = 1160, Reward = { Kind = "Cards", Rarity = "Rare", Amount = 15 } },
+	{ Trophies = 1240, Reward = { Kind = "Gems", Amount = 25 } },
+	{ Trophies = 1320, Reward = { Kind = "Cards", Rarity = "Epic", Amount = 2 } },
+	{ Trophies = 1400, Arena = 5, Reward = { Kind = "Chest", Chest = "Giant" } },
+	-- Arena 5: Snow Shrine
+	{ Trophies = 1480, Reward = { Kind = "Gold", Amount = 750, Fixed = true } },
+	{ Trophies = 1560, Reward = { Kind = "Cards", Rarity = "Epic", Amount = 3 } },
+	{ Trophies = 1640, Reward = { Kind = "Gems", Amount = 30 } },
+	{ Trophies = 1720, Reward = { Kind = "Chest", Chest = "Magic" } },
+	{ Trophies = 1800, Arena = 6, Reward = { Kind = "Cards", Rarity = "Legendary", Amount = 1 } },
+	-- Arena 6: Aura Colosseum en verder
+	{ Trophies = 2000, Reward = { Kind = "Gold", Amount = 1000, Fixed = true } },
+	{ Trophies = 2200, Reward = { Kind = "Gems", Amount = 50 } },
+	{ Trophies = 2400, Reward = { Kind = "Chest", Chest = "Giant" } },
+	{ Trophies = 2700, Reward = { Kind = "Cards", Rarity = "Epic", Amount = 5 } },
+	{ Trophies = 3000, Reward = { Kind = "Cards", Rarity = "Legendary", Amount = 1 } },
+} :: { Milestone }
+
+-- Sleutel waaronder een gepakte mijlpaal in het profiel staat (RoadClaimed).
+function Progression.roadKey(index: number): string
+	local milestone = Progression.TrophyRoad[index]
+	return if milestone then tostring(milestone.Trophies) else ""
+end
+
+-- Hoeveel mijlpalen klaarliggen om te pakken.
+function Progression.roadReady(data: ProfileData): number
+	local claimed = data.RoadClaimed or {}
+	local count = 0
+	for i, milestone in Progression.TrophyRoad do
+		if data.BestTrophies >= milestone.Trophies and not claimed[Progression.roadKey(i)] then
+			count += 1
+		end
+	end
+	return count
 end
 
 ----------------------------------------------------------------------------------------------------
@@ -445,6 +519,7 @@ export type ProfileData = {
 	Settings: Settings,
 	History: { HistoryEntry }, -- nieuwste eerst, maximaal Progression.HistorySize
 	CardPlays: { [string]: number }, -- hoe vaak je elke kaart in een gevecht hebt gespeeld (favoriete kaart)
+	RoadClaimed: { [string]: boolean }, -- gepakte mijlpalen van de trofeeënweg (sleutel = trofeeën)
 	TutorialDone: boolean, -- speluitleg gespeeld (of overgeslagen)
 }
 
@@ -488,6 +563,7 @@ function Progression.template(starterDeck: { string }): ProfileData
 		History = {},
 		TutorialDone = false,
 		CardPlays = {},
+		RoadClaimed = {},
 	}
 end
 

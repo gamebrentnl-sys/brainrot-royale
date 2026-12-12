@@ -60,6 +60,9 @@ function Progress.refresh(data: ProfileData, now: number)
 	if type(data.CardPlays) ~= "table" then
 		data.CardPlays = {}
 	end
+	if type(data.RoadClaimed) ~= "table" then
+		data.RoadClaimed = {}
+	end
 	-- Wie al gevechten heeft gespeeld (van voor de speluitleg bestond), hoeft de uitleg niet meer.
 	if type(data.TutorialDone) ~= "boolean" or (not data.TutorialDone and data.Battles > 0) then
 		data.TutorialDone = data.Battles > 0
@@ -508,7 +511,30 @@ end
 
 type RewardResult = BattleTypes.RewardResult
 
--- Geeft een beloning uit Progression (goud, gems of een kist die meteen opengaat).
+-- Kaarten van één zeldzaamheid uit alle arena's die je al gehaald hebt (geen kist eromheen).
+-- Bestaat die zeldzaamheid daar nog niet, dan wordt het de eerstvolgende lagere.
+local function rollCards(rarity: string, amount: number, arenaIndex: number, rng: Random): ChestReward
+	local pool = Progression.cardPool(arenaIndex)
+	local start = table.find(RARITIES, rarity) or 1
+	local list: { Cards.Card } = {}
+	for r = start, 1, -1 do
+		for _, card in pool do
+			if card.Rarity == RARITIES[r] then
+				table.insert(list, card)
+			end
+		end
+		if #list > 0 then
+			break
+		end
+	end
+	local cards: { { id: string, count: number } } = {}
+	-- Gewone kaarten over 2 soorten verdelen, de rest is één kaart.
+	splitInto(cards, list, amount, if start == 1 then 2 else 1, rng)
+	local chest = if start >= 3 then "Magic" elseif start == 2 then "Golden" else "Snack"
+	return { chest = chest, gold = 0, gems = 0, cards = cards, title = "Trofee-beloning" }
+end
+
+-- Geeft een beloning uit Progression (goud, gems, kaarten of een kist die meteen opengaat).
 local function giveReward(
 	data: ProfileData,
 	reward: Progression.Reward,
@@ -518,7 +544,13 @@ local function giveReward(
 ): RewardResult
 	local arena = Progression.arenaFor(data.Trophies).Index
 	local result: RewardResult = { source = source, index = index, kind = reward.Kind, amount = 0 }
-	if reward.Kind == "Chest" then
+	if reward.Kind == "Cards" then
+		local best = Progression.arenaFor(data.BestTrophies).Index
+		local chest = rollCards(reward.Rarity or "Common", reward.Amount or 1, math.max(arena, best), rng)
+		Progress.giveChest(data, chest)
+		result.chest = chest
+		result.amount = reward.Amount or 1
+	elseif reward.Kind == "Chest" then
 		local chest = Progress.rollChest(reward.Chest or "Snack", arena, rng)
 		Progress.giveChest(data, chest)
 		result.chest = chest
@@ -600,6 +632,23 @@ function Progress.claimGift(data: ProfileData, now: number, rng: Random): (Rewar
 	end
 	data.PlayClaimed = index
 	return giveReward(data, gift.Reward, "Gift", index, rng), nil
+end
+
+-- Trofeeënweg: pak mijlpaal `index` (als je hoogste trofeeën hoog genoeg zijn en je hem nog niet had).
+function Progress.claimRoad(data: ProfileData, index: number, rng: Random): (RewardResult?, string?)
+	local milestone = Progression.TrophyRoad[index]
+	if not milestone then
+		return nil, "Die beloning bestaat niet"
+	end
+	local key = Progression.roadKey(index)
+	if data.RoadClaimed[key] then
+		return nil, "Die beloning heb je al"
+	end
+	if data.BestTrophies < milestone.Trophies then
+		return nil, `Haal eerst {milestone.Trophies} trofeeën`
+	end
+	data.RoadClaimed[key] = true
+	return giveReward(data, milestone.Reward, "Road", index, rng), nil
 end
 
 ----------------------------------------------------------------------------------------------------
