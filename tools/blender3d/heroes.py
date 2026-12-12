@@ -206,11 +206,11 @@ def courier(g, c):
     # courier bag on the hip with a strap
     B.append(blob(0.13, (0.34, 0.12, 0.52), BAG, scale=(0.7, 1.1, 0.8)))
     B.append(torus_obj(0.33, 0.022, (0, 0, 0.72), BAG, rot=(0, math.radians(-40), 0), scale=(1, 0.8, 1)))
-    # hover board under the feet: soft rounded slab with glowing pads
-    bd = blob(0.42, (0, -0.02, 0.0), BOARD, scale=(0.75, 1.35, 0.11), seg=32, ring=12)
-    B.append(bd)
-    for dy in (-0.32, 0.3):
-        B.append(blob(0.08, (0, dy, -0.04), PAD, scale=(1.2, 1, 0.35)))
+    # rides a small fluffy golden cloud (soft puffs, no glow)
+    CLOUD = mat("cloud", (255, 228, 156)); CLOUD2 = mat("cloudLo", (250, 206, 120))
+    for x, y, z, r in ((0, 0, 0.02, 0.3), (-0.26, 0.05, 0.0, 0.22), (0.26, 0.04, 0.0, 0.22), (0, 0.28, 0.0, 0.24), (0, -0.26, 0.0, 0.22),
+                       (-0.18, 0.3, -0.02, 0.17), (0.2, -0.24, -0.02, 0.17), (0.0, 0.52, 0.02, 0.15), (0.02, 0.7, 0.06, 0.1)):
+        B.append(blob(r, (x, y, z), CLOUD if r > 0.16 else CLOUD2, scale=(1, 1, 0.62), seg=14, ring=8))
 
 def kaiju(g, c):
     w = c["w"]; PURP = c["SKIN"]; BELLY = mat("belly", (236, 214, 246)); HORN = mat("horn", (255, 236, 200)); SPOT = mat("spot", (170, 140, 220))
@@ -271,8 +271,6 @@ def build(card):
         rigextra = spec.pop("rig")
         if rigextra is not None: spec["rig"] = {}
         groups, rig = build_chibi(spec)
-        if card == "MonopattinoMatto":
-            groups["Body"] += groups.pop("LegL") + groups.pop("LegR"); rig.pop("LegL"); rig.pop("LegR")
         team = ("TeamColor",) if "TeamColor" in groups else ()
     from pipeline import build_model
     out = sys.argv[2] if len(sys.argv) > 2 else os.path.join(HERE, "out")
