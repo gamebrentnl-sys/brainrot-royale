@@ -87,10 +87,10 @@ function ProfileClient.dailyReady(): boolean
 	return d ~= nil and d.DailyDay ~= Progression.dayIndex(ProfileClient.now())
 end
 
-function ProfileClient.send(action: string, a: any?, b: any?)
+function ProfileClient.send(action: string, a: any?, b: any?, c: any?)
 	local remote = actionRemote
 	if remote then
-		remote:FireServer(action, a, b)
+		remote:FireServer(action, a, b, c)
 	end
 end
 

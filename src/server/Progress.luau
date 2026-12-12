@@ -7,6 +7,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local BattleTypes = require(ReplicatedStorage.Shared.BattleTypes)
 local Cards = require(ReplicatedStorage.Shared.Cards)
+local Emotes = require(ReplicatedStorage.Shared.Emotes)
+local Challenges = require(ReplicatedStorage.Shared.Challenges)
 local GameConfig = require(ReplicatedStorage.Shared.GameConfig)
 local Progression = require(ReplicatedStorage.Shared.Progression)
 local ServerTypes = require(script.Parent.ServerTypes)
@@ -49,6 +51,27 @@ local function fixDeck(data: ProfileData)
 	data.Deck = deck
 end
 
+-- Emote-deck: precies 8 verschillende emotes die je hebt; aanvullen met de standaard set.
+local function fixEmoteDeck(data: ProfileData)
+	local deck: { string } = {}
+	local seen: { [string]: boolean } = {}
+	local function add(id: unknown)
+		if #deck < Emotes.DeckSize and type(id) == "string" and not seen[id] and Emotes.isOwned(id, data.Emotes) then
+			seen[id] = true
+			table.insert(deck, id)
+		end
+	end
+	if type(data.EmoteDeck) == "table" then
+		for _, id in data.EmoteDeck do
+			add(id)
+		end
+	end
+	for _, id in Emotes.defaultDeck() do
+		add(id)
+	end
+	data.EmoteDeck = deck
+end
+
 function Progress.refresh(data: ProfileData, now: number)
 	-- Oudere profielen: nieuwe velden aanvullen (Reconcile doet dit ook, dit is extra veilig).
 	if type(data.Settings) ~= "table" then
@@ -59,6 +82,20 @@ function Progress.refresh(data: ProfileData, now: number)
 	end
 	if type(data.CardPlays) ~= "table" then
 		data.CardPlays = {}
+	end
+	if type(data.Emotes) ~= "table" then
+		data.Emotes = {}
+	end
+	fixEmoteDeck(data)
+	if type(data.Challenges) ~= "table" then
+		data.Challenges = Challenges.empty()
+	end
+	if type(data.RoadClaimed) ~= "table" then
+		data.RoadClaimed = {}
+	end
+	-- Wie al gevechten heeft gespeeld (van voor de speluitleg bestond), hoeft de uitleg niet meer.
+	if type(data.TutorialDone) ~= "boolean" or (not data.TutorialDone and data.Battles > 0) then
+		data.TutorialDone = data.Battles > 0
 	end
 	-- Startkaarten heb je altijd.
 	for _, id in GameConfig.StarterDeck do
@@ -89,6 +126,7 @@ function Progress.refresh(data: ProfileData, now: number)
 	end
 
 	Progress.rollPlayDay(data, now)
+	Progress.rollChallenges(data, now)
 
 	-- Kroonkist: na de wachttijd begin je weer bij 0 kronen.
 	if data.CrownChestAt > 0 and now >= data.CrownChestAt then
@@ -167,6 +205,7 @@ local function grantCards(data: ProfileData, id: string, count: number)
 		data.NewCards[id] = true
 	end
 end
+Progress.grantCards = grantCards
 
 -- Verwerkt de uitslag: trofeeën, goud, kroonkist, een kist uit de vaste volgorde en een nieuwe arena.
 function Progress.battleResult(
@@ -405,6 +444,17 @@ function Progress.rollChest(kindId: string, arenaIndex: number, rng: Random): Ch
 	}
 end
 
+-- Speluitleg klaar (of overgeslagen): eenmalig een kist. Geeft nil als je de uitleg al eerder deed.
+function Progress.finishTutorial(data: ProfileData, rng: Random): ChestReward?
+	if data.TutorialDone then
+		return nil
+	end
+	data.TutorialDone = true
+	local reward = Progress.rollChest(GameConfig.Tutorial.RewardChest, 1, rng)
+	Progress.giveChest(data, reward)
+	return reward
+end
+
 function Progress.giveChest(data: ProfileData, reward: ChestReward)
 	data.Gold += reward.gold
 	data.Gems += reward.gems
@@ -439,6 +489,40 @@ function Progress.openCost(slot: Progression.ChestSlot, now: number): number
 	end
 	local kind = Progression.Chests[slot.Kind] or Progression.Chests.Snack
 	local left = if slot.UnlockAt > 0 then slot.UnlockAt - now else Progression.scaled(kind.UnlockTime)
+	-- Zet een emote op plek `slotIndex` van je emote-deck (staat hij er al in, dan wisselen ze).
+	function Progress.setEmote(data: ProfileData, slotIndex: number, emoteId: string): (boolean, string?)
+		if slotIndex < 1 or slotIndex > Emotes.DeckSize or slotIndex % 1 ~= 0 then
+			return false, "Ongeldige plek"
+		end
+		if not Emotes.isOwned(emoteId, data.Emotes) then
+			return false, "Die emote heb je nog niet"
+		end
+		local existing = table.find(data.EmoteDeck, emoteId)
+		if existing then
+			data.EmoteDeck[existing], data.EmoteDeck[slotIndex] = data.EmoteDeck[slotIndex], data.EmoteDeck[existing]
+		else
+			data.EmoteDeck[slotIndex] = emoteId
+		end
+		return true, nil
+	end
+
+	-- Koopt een winkel-emote met gems.
+	function Progress.buyEmote(data: ProfileData, emoteId: string): (boolean, string?)
+		local emote = Emotes.get(emoteId)
+		if not emote or emote.Source ~= "Winkel" then
+			return false, "Deze emote is niet te koop"
+		end
+		if data.Emotes[emoteId] then
+			return false, "Die emote heb je al"
+		end
+		if data.Gems < emote.Price then
+			return false, "Te weinig gems"
+		end
+		data.Gems -= emote.Price
+		data.Emotes[emoteId] = true
+		return true, nil
+	end
+
 	return Progression.gemsToOpen(left)
 end
 
@@ -453,6 +537,7 @@ function Progress.openSlot(data: ProfileData, slotIndex: number, now: number, rn
 		return nil, "Te weinig gems"
 	end
 	data.Gems -= cost
+	Progress.trackChallenge(data, "Chest", 1)
 	local reward = Progress.rollChest(slot.Kind, slot.Arena, rng)
 	Progress.giveChest(data, reward)
 	slot.Kind = ""
@@ -469,6 +554,7 @@ function Progress.claimFree(data: ProfileData, now: number, rng: Random): (Chest
 	if data.FreeChests == Progression.MaxFreeChests - 1 then
 		data.FreeChestAt = now + Progression.scaled(Progression.FreeChestInterval)
 	end
+	Progress.trackChallenge(data, "Chest", 1)
 	local reward = Progress.rollChest("Free", Progression.arenaFor(data.Trophies).Index, rng)
 	Progress.giveChest(data, reward)
 	return reward, nil
@@ -481,6 +567,7 @@ function Progress.claimCrown(data: ProfileData, now: number, rng: Random): (Ches
 	end
 	data.CrownCount = 0
 	data.CrownChestAt = now + Progression.scaled(Progression.CrownChestCooldown)
+	Progress.trackChallenge(data, "Chest", 1)
 	local reward = Progress.rollChest("Crown", Progression.arenaFor(data.Trophies).Index, rng)
 	Progress.giveChest(data, reward)
 	return reward, nil
@@ -493,7 +580,30 @@ end
 
 type RewardResult = BattleTypes.RewardResult
 
--- Geeft een beloning uit Progression (goud, gems of een kist die meteen opengaat).
+-- Kaarten van één zeldzaamheid uit alle arena's die je al gehaald hebt (geen kist eromheen).
+-- Bestaat die zeldzaamheid daar nog niet, dan wordt het de eerstvolgende lagere.
+local function rollCards(rarity: string, amount: number, arenaIndex: number, rng: Random): ChestReward
+	local pool = Progression.cardPool(arenaIndex)
+	local start = table.find(RARITIES, rarity) or 1
+	local list: { Cards.Card } = {}
+	for r = start, 1, -1 do
+		for _, card in pool do
+			if card.Rarity == RARITIES[r] then
+				table.insert(list, card)
+			end
+		end
+		if #list > 0 then
+			break
+		end
+	end
+	local cards: { { id: string, count: number } } = {}
+	-- Gewone kaarten over 2 soorten verdelen, de rest is één kaart.
+	splitInto(cards, list, amount, if start == 1 then 2 else 1, rng)
+	local chest = if start >= 3 then "Magic" elseif start == 2 then "Golden" else "Snack"
+	return { chest = chest, gold = 0, gems = 0, cards = cards, title = "Trofee-beloning" }
+end
+
+-- Geeft een beloning uit Progression (goud, gems, kaarten of een kist die meteen opengaat).
 local function giveReward(
 	data: ProfileData,
 	reward: Progression.Reward,
@@ -503,7 +613,13 @@ local function giveReward(
 ): RewardResult
 	local arena = Progression.arenaFor(data.Trophies).Index
 	local result: RewardResult = { source = source, index = index, kind = reward.Kind, amount = 0 }
-	if reward.Kind == "Chest" then
+	if reward.Kind == "Cards" then
+		local best = Progression.arenaFor(data.BestTrophies).Index
+		local chest = rollCards(reward.Rarity or "Common", reward.Amount or 1, math.max(arena, best), rng)
+		Progress.giveChest(data, chest)
+		result.chest = chest
+		result.amount = reward.Amount or 1
+	elseif reward.Kind == "Chest" then
 		local chest = Progress.rollChest(reward.Chest or "Snack", arena, rng)
 		Progress.giveChest(data, chest)
 		result.chest = chest
@@ -587,6 +703,134 @@ function Progress.claimGift(data: ProfileData, now: number, rng: Random): (Rewar
 	return giveReward(data, gift.Reward, "Gift", index, rng), nil
 end
 
+-- Trofeeënweg: pak mijlpaal `index` (als je hoogste trofeeën hoog genoeg zijn en je hem nog niet had).
+function Progress.claimRoad(data: ProfileData, index: number, rng: Random): (RewardResult?, string?)
+	local milestone = Progression.TrophyRoad[index]
+	if not milestone then
+		return nil, "Die beloning bestaat niet"
+	end
+	local key = Progression.roadKey(index)
+	if data.RoadClaimed[key] then
+		return nil, "Die beloning heb je al"
+	end
+	if data.BestTrophies < milestone.Trophies then
+		return nil, `Haal eerst {milestone.Trophies} trofeeën`
+	end
+	data.RoadClaimed[key] = true
+	return giveReward(data, milestone.Reward, "Road", index, rng), nil
+end
+
+----------------------------------------------------------------------------------------------------
+-- Dagelijkse en wekelijkse challenges (lijst en beloningen: Shared/Challenges)
+----------------------------------------------------------------------------------------------------
+
+local challengeRng = Random.new()
+
+-- Nieuwe dag of week? Dan komen er nieuwe challenges. Geeft true als er iets veranderde.
+-- "~=" en niet "<": een profiel uit Studio (waar dagen korter zijn) mag nooit vastlopen.
+function Progress.rollChallenges(data: ProfileData, now: number): boolean
+	local state = data.Challenges
+	local day = Progression.dayIndex(now)
+	local week = Challenges.weekIndex(day)
+	local changed = false
+	local function ids(list: { Challenges.Slot }): { [string]: boolean }
+		local set = {}
+		for _, slot in list do
+			set[slot.Id] = true
+		end
+		return set
+	end
+	if state.Day ~= day or #state.Daily == 0 then
+		state.Daily = Challenges.pick(data.Cards, challengeRng, ids(state.Daily))
+		state.Day = day
+		changed = true
+	end
+	if state.Week ~= week or #state.Weekly == 0 then
+		state.Weekly = Challenges.pick(data.Cards, challengeRng, ids(state.Weekly))
+		state.Week = week
+		changed = true
+	end
+	return changed
+end
+
+-- Telt `amount` op bij elke actieve challenge die `stat` meet. Geeft de teksten van net voltooide challenges.
+function Progress.trackChallenge(data: ProfileData, stat: string, amount: number): { string }
+	local done: { string } = {}
+	if amount <= 0 or type(data.Challenges) ~= "table" then
+		return done
+	end
+	for _, kind in { "Daily", "Weekly" } do
+		local list: { Challenges.Slot } = (data.Challenges :: any)[kind]
+		for _, slot in list do
+			local def = Challenges.get(slot.Id)
+			if def and slot.Id == stat and not slot.Claimed then
+				local target = Challenges.target(def, kind)
+				local before = slot.Progress
+				slot.Progress = math.min(target, before + amount)
+				if before < target and slot.Progress >= target then
+					table.insert(done, Challenges.describe(def, kind))
+				end
+			end
+		end
+	end
+	return done
+end
+
+-- Verwerkt een gevecht voor de challenges. Geeft de teksten van net voltooide challenges.
+function Progress.challengeBattle(data: ProfileData, info: Challenges.BattleInfo): { string }
+	local done: { string } = {}
+	for stat, amount in Challenges.battleStats(info) do
+		for _, line in Progress.trackChallenge(data, stat, amount) do
+			table.insert(done, line)
+		end
+	end
+	return done
+end
+
+-- Pakt de beloning van een voltooide challenge: goud, gems en (wekelijks) een kist die meteen opengaat.
+function Progress.claimChallenge(
+	data: ProfileData,
+	kind: string,
+	index: number,
+	now: number,
+	rng: Random
+): (RewardResult?, string?)
+	if kind ~= "Daily" and kind ~= "Weekly" then
+		return nil, "Onbekende challenge"
+	end
+	Progress.rollChallenges(data, now)
+	local list: { Challenges.Slot } = (data.Challenges :: any)[kind]
+	local slot = list[index]
+	local def = if slot then Challenges.get(slot.Id) else nil
+	if not slot or not def then
+		return nil, "Deze challenge bestaat niet meer"
+	end
+	if slot.Claimed then
+		return nil, "Deze beloning heb je al"
+	end
+	if slot.Progress < Challenges.target(def, kind) then
+		return nil, "Deze challenge is nog niet klaar"
+	end
+	slot.Claimed = true
+	local reward = Challenges.reward(def, kind)
+	data.Gold += reward.Gold
+	data.Gems += reward.Gems
+	local result: RewardResult = {
+		source = "Challenge",
+		index = index,
+		kind = kind,
+		amount = reward.Gold,
+		gold = reward.Gold,
+		gems = reward.Gems,
+	}
+	if reward.Chest then
+		local chest = Progress.rollChest(reward.Chest, Progression.arenaFor(data.Trophies).Index, rng)
+		Progress.giveChest(data, chest)
+		result.chest = chest
+	end
+	return result, nil
+end
+
 ----------------------------------------------------------------------------------------------------
 -- Kaarten en deck
 ----------------------------------------------------------------------------------------------------
@@ -610,6 +854,7 @@ function Progress.upgrade(data: ProfileData, cardId: string): (boolean, string?)
 	end
 	data.Gold -= gold
 	entry.Count -= copies
+	Progress.trackChallenge(data, "Upgrade", 1)
 	local xp = Progression.XpForUpgrade[entry.Level] or 0
 	entry.Level += 1
 
@@ -636,6 +881,40 @@ function Progress.setDeck(data: ProfileData, slotIndex: number, cardId: string):
 	else
 		data.Deck[slotIndex] = cardId
 	end
+	return true, nil
+end
+
+-- Zet een emote op plek `slotIndex` van je emote-deck (staat hij er al in, dan wisselen ze).
+function Progress.setEmote(data: ProfileData, slotIndex: number, emoteId: string): (boolean, string?)
+	if slotIndex < 1 or slotIndex > Emotes.DeckSize or slotIndex % 1 ~= 0 then
+		return false, "Ongeldige plek"
+	end
+	if not Emotes.isOwned(emoteId, data.Emotes) then
+		return false, "Die emote heb je nog niet"
+	end
+	local existing = table.find(data.EmoteDeck, emoteId)
+	if existing then
+		data.EmoteDeck[existing], data.EmoteDeck[slotIndex] = data.EmoteDeck[slotIndex], data.EmoteDeck[existing]
+	else
+		data.EmoteDeck[slotIndex] = emoteId
+	end
+	return true, nil
+end
+
+-- Koopt een winkel-emote met gems.
+function Progress.buyEmote(data: ProfileData, emoteId: string): (boolean, string?)
+	local emote = Emotes.get(emoteId)
+	if not emote or emote.Source ~= "Winkel" then
+		return false, "Deze emote is niet te koop"
+	end
+	if data.Emotes[emoteId] then
+		return false, "Die emote heb je al"
+	end
+	if data.Gems < emote.Price then
+		return false, "Te weinig gems"
+	end
+	data.Gems -= emote.Price
+	data.Emotes[emoteId] = true
 	return true, nil
 end
 

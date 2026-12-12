@@ -20,6 +20,12 @@ local names: { [string]: string } = {
 	BattleState = "BattleState",
 	-- server -> client: begin en einde van een gevecht
 	BattleEvent = "BattleEvent",
+	-- client -> server: (plek 1 tot 8 in je emote-deck)
+	-- server -> client: (wie, emoteId) met wie = "me" (jij) of "opponent" (je tegenstander)
+	Emote = "Emote",
+
+	-- client -> server: speluitleg ("start", opnieuw?) / ("next", stapnummer) / ("skip")
+	TutorialAction = "TutorialAction",
 
 	-- Lobby
 	-- client -> server: (actie, argument1, argument2), bijv. ("Upgrade", "Sokkolino")
@@ -30,10 +36,16 @@ local names: { [string]: string } = {
 	ChestOpened = "ChestOpened",
 	-- server -> client: (RewardResult) dagelijkse beloning of speeltijd-cadeau gepakt
 	RewardClaimed = "RewardClaimed",
+	-- server -> client: (PassClaim) beloning uit de seizoenspas gepakt
+	PassClaimed = "PassClaimed",
 	-- server -> client: (tekst) korte melding, bijv. "Te weinig goud"
 	Notice = "Notice",
 	-- server -> client: ({ { Name, Trophies, UserId } }) de ranglijst
 	LeaderboardData = "LeaderboardData",
+	-- server -> client: (Shop.ShopInfo) winkelinstellingen voor deze speler (NL/BE-regels, VIP, prijzen)
+	ShopInfo = "ShopInfo",
+	-- server -> client: (Shop.ShopResult) iets gekocht of een pas-beloning gepakt
+	ShopResult = "ShopResult",
 	-- server -> client: (PublicProfile of nil) profiel van een andere speler (na "ViewProfile")
 	PublicProfile = "PublicProfile",
 }

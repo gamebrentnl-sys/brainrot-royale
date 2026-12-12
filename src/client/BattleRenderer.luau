@@ -15,12 +15,15 @@ local BattleTypes = require(ReplicatedStorage.Shared.BattleTypes)
 local Cards = require(ReplicatedStorage.Shared.Cards)
 local GameConfig = require(ReplicatedStorage.Shared.GameConfig)
 local ArenaBuilder = require(script.Parent.ArenaBuilder)
+local ArenaThemes = require(script.Parent.ArenaThemes)
 local CameraController = require(script.Parent.CameraController)
+local CardVFX = require(script.Parent.CardVFX)
 local CharacterModels = require(script.Parent.CharacterModels)
 local ImportedModels = require(script.Parent.ImportedModels)
 local Effects = require(script.Parent.Effects)
 local Hud = require(script.Parent.Hud)
 local Juice = require(script.Parent.Juice)
+local SceneLighting = require(script.Parent.SceneLighting)
 
 local TILE = ArenaLayout.TileSize
 -- Contourkleur per team: donkerblauw of donkerrood in plaats van één zwart, zodat je ook in een
@@ -78,6 +81,11 @@ type UnitView = {
 	Static: boolean, -- gebouwen: staan stil, geen loopanimatie
 	Stunned: boolean,
 	Slowed: boolean,
+	MaxHp: number,
+	Charge: boolean, -- laadt op voor een stormloop (van de server)
+	Boost: boolean, -- sprint even sneller (van de server)
+	Rage: number, -- opgebouwde woede/aura 0-3 (van de server)
+	Fx: { [string]: any }, -- eigen geheugen van CardVFX (aura-onderdelen, timers, draai, hoogte)
 }
 
 type TowerView = {
@@ -332,12 +340,18 @@ local function createUnit(snap: BattleTypes.UnitSnapshot): UnitView?
 		Static = troop.Building == true,
 		Stunned = false,
 		Slowed = false,
+		MaxHp = snap.maxHp,
+		Charge = false,
+		Boost = false,
+		Rage = 0,
+		Fx = {},
 	}
 end
 
 -- Doodgaan: niet meteen weg, maar eerst wit oplichten, even opzwellen en dan wegkrimpen
 -- (0,06 s op, 0,12 s weg). Pas dan het wolkje en de snippers.
 local function destroyUnit(view: UnitView)
+	pcall(CardVFX.cleanup, view)
 	view.HpBar:Destroy()
 	view.Shadow:Destroy()
 	local ring = view.Ring
@@ -358,8 +372,11 @@ local function finishDeath(view: UnitView)
 	local card = Cards.get(view.CardId)
 	local center = view.Position + Vector3.new(0, view.Height / 2, 0)
 	local color = if card then card.Color else Color3.new(1, 1, 1)
-	Effects.poof(center, Color3.new(1, 1, 1), view.Height + 3, 0.35)
-	Effects.burst(center, { color, Color3.new(1, 1, 1), GameConfig.TeamColors[view.Side] }, 10, 22, 0.7)
+	local ok, custom = pcall(CardVFX.death, view)
+	if not (ok and custom) then
+		Effects.poof(center, Color3.new(1, 1, 1), view.Height + 3, 0.35)
+		Effects.burst(center, { color, Color3.new(1, 1, 1), GameConfig.TeamColors[view.Side] }, 10, 22, 0.7)
+	end
 	releaseHighlight(view.Highlight)
 	view.Highlight = nil
 	view.Model:Destroy()
@@ -415,6 +432,35 @@ local function findVictim(attackerSide: number, x: number, y: number): (UnitView
 	end
 	return nil, nil
 end
+
+-- Voor CardVFX: alle vijanden van `side` binnen `radius` studs van `center` (ijsblokken, bliksemvonken).
+CardVFX.setQuery(function(side: number, center: Vector3, radius: number): { CardVFX.Target }
+	local found: { CardVFX.Target } = {}
+	for _, view in units do
+		if view.Side ~= side then
+			local d = Vector3.new(view.Position.X - center.X, 0, view.Position.Z - center.Z).Magnitude
+			if d <= radius + 1 then
+				local base = view.Position + Vector3.new(0, if view.Flying then FLY_HEIGHT else 0, 0)
+				table.insert(found, { Position = base, Height = view.Height, Tower = false })
+			end
+		end
+	end
+	for _, tower in towers do
+		local spot = tower.Spot
+		if spot.Side ~= side and tower.Alive then
+			local base = worldPosition(spot.X, spot.Y)
+			local d = Vector3.new(base.X - center.X, 0, base.Z - center.Z).Magnitude
+			if d <= radius + ArenaLayout.towerRadius(spot.IsKing) * TILE then
+				table.insert(found, {
+					Position = base,
+					Height = if spot.IsKing then KING_TOWER_TOP else SIDE_TOWER_TOP,
+					Tower = true,
+				})
+			end
+		end
+	end
+	return found
+end)
 
 -- Zet de klap op het slachtoffer klaar: flits, hitstop en deuk gebeuren in de frame-update.
 local function landHit(victim: UnitView?, tower: TowerView?, at: number)
@@ -479,6 +525,31 @@ local function playHit(effect: BattleTypes.Effect)
 		then attacker.Position + Vector3.new(0, attacker.Height * 0.7 + (if attacker.Flying then FLY_HEIGHT else 0), 0)
 		else worldPosition(effect.x, effect.y, 3)
 
+	-- Eigen effect van deze kaart (zie CardVFX.luau). Geeft true als het projectiel daar al geregeld is;
+	-- klappen van dichtbij krijgen er alleen iets bij en lopen verder hieronder.
+	local handled = CardVFX.hit({
+		card = cardId,
+		side = effect.side,
+		team = teamColor,
+		from = from,
+		to = to,
+		attacker = attacker,
+		splash = splash * TILE,
+		level = effect.level or 0,
+		tag = effect.tag,
+		ranged = effect.ranged == true,
+		windup = WINDUP,
+		hold = function()
+			landHit(victim, victimTower, math.huge)
+		end,
+		land = function()
+			landHit(victim, victimTower, clock)
+		end,
+	})
+	if handled then
+		return
+	end
+
 	if cardId == "LampadinaMagica" then
 		local zapColor = Color3.fromRGB(255, 235, 110)
 		Effects.zap(from, to, zapColor)
@@ -527,6 +598,18 @@ local function playSpell(effect: BattleTypes.Effect)
 	local radius = (effect.radius or 2) * TILE
 	local delay = effect.delay or 1
 	local target = worldPosition(effect.x, effect.y)
+	if
+		CardVFX.spell({
+			card = effect.card or "",
+			side = effect.side,
+			team = GameConfig.TeamColors[effect.side],
+			at = target,
+			radius = radius,
+			delay = delay,
+		})
+	then
+		return
+	end
 
 	-- Waarschuwingscirkel op de grond die oplicht tot de inslag.
 	local marker = Effects.newPart(
@@ -583,6 +666,18 @@ local function playZone(effect: BattleTypes.Effect)
 	local color = if card then card.Color else Color3.fromRGB(255, 150, 60)
 	local radius = (effect.radius or 1) * TILE
 	local duration = effect.delay or 2
+	if
+		CardVFX.zone({
+			card = effect.card or "",
+			side = effect.side,
+			team = GameConfig.TeamColors[effect.side],
+			at = worldPosition(effect.x, effect.y),
+			radius = radius,
+			delay = duration,
+		})
+	then
+		return
+	end
 	local disc = Effects.newPart(
 		Vector3.new(0.2, radius * 2, radius * 2),
 		CFrame.new(worldPosition(effect.x, effect.y, 0.3)) * CFrame.Angles(0, 0, math.pi / 2),
@@ -614,6 +709,19 @@ local function playEffect(effect: BattleTypes.Effect)
 		playSpell(effect)
 	elseif effect.kind == "boom" then
 		local radius = (effect.radius or 2) * TILE
+		if
+			effect.card
+			and CardVFX.boom({
+				card = effect.card,
+				side = effect.side,
+				team = GameConfig.TeamColors[effect.side],
+				at = worldPosition(effect.x, effect.y),
+				radius = radius,
+				delay = 0,
+			})
+		then
+			return
+		end
 		Effects.explosion(worldPosition(effect.x, effect.y, 1), radius)
 		local card = effect.card and Cards.get(effect.card)
 		if card and card.Spell then
@@ -624,6 +732,17 @@ local function playEffect(effect: BattleTypes.Effect)
 		end
 	elseif effect.kind == "zone" then
 		playZone(effect)
+	elseif effect.kind == "spawn" then
+		local tx, ty = effect.tx, effect.ty
+		pcall(CardVFX.spawn, {
+			card = effect.card or "",
+			side = effect.side,
+			team = GameConfig.TeamColors[effect.side],
+			at = worldPosition(effect.x, effect.y),
+			radius = 1,
+			delay = 0,
+			to = if tx and ty then worldPosition(tx, ty) else nil,
+		})
 	end
 end
 
@@ -752,18 +871,22 @@ function BattleRenderer.clear()
 	visuals = nil
 	units = {}
 	towers = {}
+	CardVFX.clear()
 	Effects.setParent(nil, 0)
 end
 
-function BattleRenderer.start(newOrigin: Vector3, levels: { number }?)
+-- `arenaIndex`: welke arena (0 = Trainingsdojo, 1-6), bepaalt de look en het licht.
+function BattleRenderer.start(newOrigin: Vector3, levels: { number }?, arenaIndex: number?)
 	BattleRenderer.clear()
 	origin = newOrigin
-	arena = ArenaBuilder.build(origin, "BattleArena")
+	arena = ArenaBuilder.build(origin, "BattleArena", arenaIndex)
+	SceneLighting.setMood(ArenaThemes.get(arenaIndex).Mood)
 	local folder = Instance.new("Folder")
 	folder.Name = "BattleVisuals"
 	folder.Parent = Workspace
 	visuals = folder
 	Effects.setParent(folder, groundY())
+	CardVFX.start(origin)
 	createTowerBars(levels)
 end
 
@@ -887,6 +1010,10 @@ function BattleRenderer.apply(snapshot: BattleTypes.Snapshot)
 			view.Hp = snap.hp
 			view.Stunned = snap.stun == true
 			view.Slowed = snap.slow == true
+			view.MaxHp = snap.maxHp
+			view.Charge = snap.charge == true
+			view.Boost = snap.boost == true
+			view.Rage = snap.rage or 0
 			local fraction = math.clamp(snap.hp / snap.maxHp, 0, 1)
 			view.HpFill.Size = UDim2.fromScale(fraction, 1)
 			view.HpBar.Enabled = fraction < 1
@@ -1021,7 +1148,10 @@ local function updateUnit(view: UnitView, dt: number, ground: number)
 		view.Squash.V = 0
 		Effects.dust(Vector3.new(nextPos.X, ground, nextPos.Z), view.Height * 0.5 + 1)
 		Effects.ring(nextPos, GameConfig.TeamColors[view.Side], view.Height * 0.8 + 2, 0.4)
+		pcall(CardVFX.deploy, view)
 	end
+	pcall(CardVFX.step, view, localDt)
+	local fx = view.Fx
 	local spring = Juice.step(view.Squash, dt)
 
 	-- Verdoofde of bevroren troepen staan stil; gebouwen lopen en ademen niet.
@@ -1048,12 +1178,18 @@ local function updateUnit(view: UnitView, dt: number, ground: number)
 	if facing.Magnitude < 0.01 then
 		facing = Vector3.new(0, 0, -1)
 	end
-	local drawPos = nextPos + view.AttackDir * reach + jitter + Vector3.new(0, hop + drop, 0)
-	local lean = math.rad(-8) * view.Moving * alive
-	local height = 1 + spring + walkSquash + breath + attackSquash + fallStretch
+	-- Extra's van CardVFX: zweven/zwieren (Offset), over de rivier springen (Lift), draaitrap (Spin)
+	-- en een lage hurkhouding vóór een stormloop (Crouch).
+	local extra: Vector3 = fx.Offset or Vector3.zero
+	local lift: number = fx.Lift or 0
+	local spin: number = fx.Spin or 0
+	local crouch = fx.Crouch == true
+	local drawPos = nextPos + view.AttackDir * reach + jitter + extra + Vector3.new(0, hop + drop + lift, 0)
+	local lean = math.rad(if crouch then -22 else -8) * (if crouch then 1 else view.Moving) * alive
+	local height = 1 + spring + walkSquash + breath + attackSquash + fallStretch + (if crouch then -0.18 else 0)
 	Juice.pose(
 		view.Rig,
-		CFrame.lookAt(drawPos, drawPos + facing.Unit) * CFrame.Angles(lean, 0, waddle),
+		CFrame.lookAt(drawPos, drawPos + facing.Unit) * CFrame.Angles(0, spin, 0) * CFrame.Angles(lean, 0, waddle),
 		Juice.volume(height, stretch)
 	)
 	view.Ring.CFrame = CFrame.new(Vector3.new(nextPos.X, ground + 0.3, nextPos.Z)) * CFrame.Angles(0, 0, math.pi / 2)
@@ -1070,9 +1206,9 @@ local function updateUnit(view: UnitView, dt: number, ground: number)
 			h.FillColor = Color3.fromRGB(150, 220, 255)
 			h.FillTransparency = 0.45
 		elseif view.Slowed then
-			-- Vertraagd: paarse gloed.
-			h.FillColor = Color3.fromRGB(190, 140, 255)
-			h.FillTransparency = 0.7
+			-- Vertraagd: koele cyaan "slow-motion" gloed.
+			h.FillColor = Color3.fromRGB(130, 230, 240)
+			h.FillTransparency = 0.65
 		else
 			h.FillTransparency = 1
 		end
