@@ -1,28 +1,131 @@
 --!strict
--- Kist openen: de kist stuitert in beeld, elke tik laat het volgende te zien (goud, gems, dan de kaarten
--- van gewoon naar legendarisch), en aan het eind een overzicht van alles wat je kreeg.
+-- Kist openen (v3-stijl, zelfde plaatjes als het homescherm): de 3D-kist valt in beeld en stuitert,
+-- bij de eerste tik schudt hij steeds harder, een witte flits en hij gaat open. Elke tik vliegt het
+-- volgende uit de kist (goud, gems, dan kaarten van gewoon naar legendarisch). Zeldzame kaarten krijgen
+-- een eigen moment: even stil, donkerder scherm, stralen in hun kleur. Aan het eind een overzicht.
+-- Maten in mockup-pixels (1080x1920), zoals Hud.luau.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
 
 local BattleTypes = require(ReplicatedStorage.Shared.BattleTypes)
 local Cards = require(ReplicatedStorage.Shared.Cards)
 local Progression = require(ReplicatedStorage.Shared.Progression)
+local CharacterModels = require(script.Parent.CharacterModels)
+local HomeScreen = require(script.Parent.HomeScreen)
+local Hud = require(script.Parent.Hud)
 local LobbyArt = require(script.Parent.LobbyArt)
 local ProfileClient = require(script.Parent.ProfileClient)
-local UIKit = require(script.Parent.UIKit)
-
-local C = UIKit.Colors
 
 local ChestReveal = {}
 
+local W, H = 1080, 1920
+local CARD_W, CARD_H = 187, 238
 local RARITY_ORDER = { Common = 1, Rare = 2, Epic = 3, Legendary = 4 }
+local CREAM = Hud.Cream
+local INK_GOLD = Color3.fromRGB(58, 26, 4)
 
--- Toont het openen van een kist in `parent` (het lobbycanvas). `onDone` als je hem wegtikt.
--- Maar één kist-onthulling tegelijk; komen er meer binnen, dan wachten ze op hun beurt.
 local active = false
 local queue: { () -> () } = {}
 
+local function tween(
+	object: Instance,
+	time: number,
+	goal: { [string]: any },
+	style: Enum.EasingStyle?,
+	dir: Enum.EasingDirection?
+): Tween
+	local t = TweenService:Create(
+		object,
+		TweenInfo.new(time, style or Enum.EasingStyle.Quad, dir or Enum.EasingDirection.Out),
+		goal
+	)
+	t:Play()
+	return t
+end
+
+-- Groep die vanuit het midden kan ploffen; kinderen in eigen mockup-maten.
+local function group(parent: Instance, name: string, x: number, y: number, w: number, h: number): Frame
+	local holder = Hud.frame(parent, name, x, y, w, h)
+	local face = Instance.new("Frame")
+	face.Name = "Face"
+	face.BackgroundTransparency = 1
+	face.AnchorPoint = Vector2.new(0.5, 0.5)
+	face.Position = UDim2.fromScale(0.5, 0.5)
+	face.Size = UDim2.fromScale(1, 1)
+	Hud.setDesign(face, w, h)
+	face.Parent = holder
+	return face
+end
+
+local function popIn(face: GuiObject, time: number?)
+	face.Size = UDim2.fromScale(0.1, 0.1)
+	tween(face, time or 0.35, { Size = UDim2.fromScale(1, 1) }, Enum.EasingStyle.Back)
+end
+
+local function text(
+	parent: Instance,
+	value: string,
+	x: number,
+	y: number,
+	size: number,
+	opts: Hud.TextOptions?,
+	z: number?
+): Hud.Text
+	local t = Hud.text(parent, value, x, y, size, opts)
+	t.Frame.ZIndex = z or 6
+	return t
+end
+
+-- Kaart in dezelfde stijl als in het gevecht: 3D-poppetje over de hele kaart, dunne donkere rand,
+-- streepje in zeldzaamheidskleur. In kaartmaten 187x238.
+local function card(parent: Instance, cardId: string, x: number, y: number, w: number, z: number): Frame
+	local h = w * CARD_H / CARD_W
+	local root = Hud.frame(parent, "Card", x, y, w, h)
+	root.ZIndex = z
+	local holder = Instance.new("Frame")
+	holder.Name = "Holder"
+	holder.BackgroundTransparency = 1
+	holder.Size = UDim2.fromScale(1, 1)
+	holder.ZIndex = z
+	Hud.setDesign(holder, CARD_W, CARD_H)
+	holder.Parent = root
+	local data = Cards.get(cardId)
+	local color = if data then data.Color else Color3.new(0.6, 0.6, 0.7)
+	local backdrop = Hud.frame(holder, "Backdrop", 3, 3, CARD_W - 6, CARD_H - 6)
+	backdrop.BackgroundTransparency = 0
+	backdrop.BackgroundColor3 = Color3.new(1, 1, 1)
+	backdrop.ZIndex = z
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0.05, 0)
+	corner.Parent = backdrop
+	local g = Instance.new("UIGradient")
+	g.Rotation = 90
+	g.Color = ColorSequence.new(LobbyArt.tint(color, 0.35), LobbyArt.shade(color, 0.25))
+	g.Parent = backdrop
+	local viewport = Instance.new("ViewportFrame")
+	viewport.Name = "Portrait"
+	viewport.BackgroundTransparency = 1
+	viewport.ZIndex = z + 1
+	Hud.place(viewport, holder, 3, 3, CARD_W - 6, CARD_H - 6)
+	CharacterModels.showInViewport(viewport, cardId)
+	local vignette = Hud.image(holder, "cardVignette", 6, 6, CARD_W - 12, CARD_H - 12)
+	vignette.ZIndex = z + 2
+	local frame = Hud.image(holder, "cardFrame", 0, 0, CARD_W, CARD_H, w / CARD_W)
+	frame.ZIndex = z + 3
+	local strip = Hud.frame(holder, "Rarity", 12, 7, CARD_W - 24, 5)
+	strip.BackgroundTransparency = 0
+	strip.BackgroundColor3 = LobbyArt.RarityColors[data and data.Rarity or "Common"] or Color3.new(1, 1, 1)
+	strip.ZIndex = z + 4
+	local stripCorner = Instance.new("UICorner")
+	stripCorner.CornerRadius = UDim.new(0.5, 0)
+	stripCorner.Parent = strip
+	return root
+end
+
+-- Toont het openen van een kist over de hele kolom (`parent`). `onDone` als je hem wegtikt.
+-- Maar één kist-onthulling tegelijk; komen er meer binnen, dan wachten ze op hun beurt.
 function ChestReveal.play(parent: Frame, reward: BattleTypes.ChestReward, onDone: (() -> ())?)
 	if active then
 		table.insert(queue, function()
@@ -32,58 +135,80 @@ function ChestReveal.play(parent: Frame, reward: BattleTypes.ChestReward, onDone
 	end
 	active = true
 	local kind = Progression.Chests[reward.chest] or Progression.Chests.Snack
+	local chestPiece = HomeScreen.ChestArt[reward.chest] or "chest_snack"
 
-	local root = UIKit.frame(parent, "ChestReveal", UDim2.fromScale(1, 1), UDim2.fromScale(0, 0), Color3.new(0, 0, 0))
+	local root = Instance.new("Frame")
+	root.Name = "ChestReveal"
 	root.BackgroundTransparency = 1
+	root.Size = UDim2.fromScale(1, 1)
 	root.ZIndex = 80
-	root.Active = true
-	UIKit.tween(root, 0.3, { BackgroundTransparency = 0.25 })
+	root.Parent = parent
 
-	-- Draaiende lichtstralen achter de kist.
-	local rays = UIKit.frame(root, "Rays", UDim2.fromOffset(620, 620), UDim2.fromScale(0.5, 0.42))
-	rays.AnchorPoint = Vector2.new(0.5, 0.5)
-	rays.ZIndex = 81
-	for i = 0, 11 do
-		local holder = UIKit.frame(rays, "Ray", UDim2.fromScale(1, 1), UDim2.fromScale(0, 0))
-		holder.Rotation = i * 30
-		holder.ZIndex = 81
-		local beam = UIKit.frame(holder, "Beam", UDim2.fromScale(0.07, 0.5), UDim2.fromScale(0.465, 0), kind.Color)
-		beam.ZIndex = 81
-		local fade = Instance.new("UIGradient")
-		fade.Rotation = 90
-		fade.Transparency = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 1),
-			NumberSequenceKeypoint.new(0.6, 0.65),
-			NumberSequenceKeypoint.new(1, 0.85),
-		})
-		fade.Parent = beam
-	end
-	local spin = RunService.RenderStepped:Connect(function(dt: number)
-		rays.Rotation += dt * 12
-	end)
+	local backdrop = Instance.new("Frame")
+	backdrop.Name = "Backdrop"
+	backdrop.BorderSizePixel = 0
+	backdrop.BackgroundColor3 = Color3.fromRGB(10, 16, 64)
+	backdrop.BackgroundTransparency = 1
+	backdrop.Size = UDim2.fromScale(1, 1)
+	backdrop.ZIndex = 80
+	backdrop.Active = true
+	backdrop.Parent = root
+	tween(backdrop, 0.3, { BackgroundTransparency = 0.12 })
 
-	local title = LobbyArt.label(root, kind.Name, UDim2.new(1, -40, 0, 40), UDim2.new(0, 20, 0.12, 0), 30, 3)
-	title.ZIndex = 90
-	UIKit.gradient(title, Color3.fromRGB(255, 250, 200), C.Gold)
+	local flash = Instance.new("Frame")
+	flash.Name = "Flash"
+	flash.BorderSizePixel = 0
+	flash.BackgroundColor3 = Color3.new(1, 1, 1)
+	flash.BackgroundTransparency = 1
+	flash.Size = UDim2.fromScale(1, 1)
+	flash.ZIndex = 120
+	flash.Parent = root
 
-	local chestHolder = UIKit.frame(root, "ChestHolder", UDim2.fromOffset(170, 170), UDim2.fromScale(0.5, 0.42))
-	chestHolder.AnchorPoint = Vector2.new(0.5, 0.5)
-	chestHolder.ZIndex = 85
-	local chest = LobbyArt.chest(chestHolder, reward.chest, 170, UDim2.fromScale(0.5, 0.5))
-	UIKit.pop(chestHolder, 0.2, 0.5)
+	local page = Instance.new("Frame")
+	page.Name = "Page"
+	page.BackgroundTransparency = 1
+	page.AnchorPoint = Vector2.new(0.5, 0.5)
+	page.Position = UDim2.fromScale(0.5, 0.5)
+	page.Size = UDim2.fromScale(1, 1)
+	page.ZIndex = 81
+	Hud.setDesign(page, W, H)
+	local aspect = Instance.new("UIAspectRatioConstraint")
+	aspect.AspectRatio = W / H
+	aspect.Parent = page
+	page.Parent = root
 
-	local hint = LobbyArt.label(root, "Tik om te openen!", UDim2.new(1, 0, 0, 30), UDim2.new(0, 0, 0.66, 0), 20, 2)
-	hint.ZIndex = 90
+	-- Stralen en gloed in de kleur van de kist (later: van de kaart).
+	local glow = Hud.image(page, "glow", 90, 420, 900, 900)
+	glow.ImageColor3 = kind.Color
+	glow.ImageTransparency = 0.35
+	glow.ZIndex = 81
+	local rays = Hud.image(page, "rays", 90, 420, 900, 900)
+	rays.ImageColor3 = kind.Color
+	rays.ImageTransparency = 0.3
+	rays.ZIndex = 82
 
-	local counter = UIKit.frame(root, "Counter", UDim2.fromOffset(64, 64), UDim2.new(0.5, 70, 0.42, -70))
-	counter.AnchorPoint = Vector2.new(0.5, 0.5)
-	counter.BackgroundColor3 = C.White
-	counter.ZIndex = 91
-	UIKit.round(counter)
-	UIKit.stroke(counter, 2.5)
-	UIKit.gradient(counter, Color3.fromRGB(255, 120, 120), Color3.fromRGB(190, 30, 50))
-	local counterText = LobbyArt.label(counter, "", UDim2.fromScale(1, 1), UDim2.fromScale(0, 0), 26, 2)
-	counterText.ZIndex = 92
+	-- Titel op een gouden lint.
+	local ribbon = group(page, "Title", 150, 190, 780, 190)
+	Hud.image(ribbon, "ribbonGold", 0, 0, 780, 190, 1.58).ZIndex = 90
+	local title = text(ribbon, kind.Name, 390, 30, 70, { Align = 0.5, Ink = INK_GOLD }, 92)
+	popIn(ribbon)
+
+	-- De kist zelf.
+	local chestBox = Hud.frame(page, "ChestBox", 290, 660, 500, 440)
+	chestBox.ZIndex = 85
+	local chest = Hud.imageFit(chestBox, chestPiece, 0, 0, 500, 440)
+	chest.ZIndex = 85
+	local full = chest.Size
+	-- Valt van boven in beeld en stuitert.
+	chestBox.Position = UDim2.fromScale(290 / W, -0.3)
+	tween(chestBox, 0.55, { Position = UDim2.fromScale(290 / W, 660 / H) }, Enum.EasingStyle.Bounce)
+
+	-- Teller: hoeveel er nog in zit.
+	local counter = group(page, "Counter", 700, 610, 120, 120)
+	Hud.image(counter, "badge", 0, 0, 120, 120).ZIndex = 93
+	local counterText = text(counter, "", 60, 30, 60, { Align = 0.5 }, 95)
+
+	local hint = text(page, "Tik om te openen!", 540, 1250, 44, { Align = 0.5, Color = CREAM }, 92)
 
 	-- Wat er allemaal uit komt, in volgorde.
 	type Item = { Kind: string, Id: string?, Count: number }
@@ -108,147 +233,120 @@ function ChestReveal.play(parent: Frame, reward: BattleTypes.ChestReward, onDone
 		table.insert(items, { Kind = "card", Id = stack.id, Count = stack.count })
 	end
 
-	local shown: Frame? = nil
+	local shown: Instance? = nil
 	local index = 0
+	local opened = false
 	local busy = false
 	local finished = false
+	local shakeUntil = 0
+	local shakeStart = 0
 
 	local function setCounter()
 		local left = #items - index
 		counter.Visible = left > 0
-		counterText.Text = tostring(left)
+		counterText:set(tostring(left))
 	end
 	setCounter()
 
-	local function showItem(item: Item)
+	local spin = RunService.RenderStepped:Connect(function(dt: number)
+		rays.Rotation = (rays.Rotation + dt * 14) % 360
+		local t = os.clock()
+		if t < shakeUntil then
+			-- Schudden dat steeds harder gaat.
+			local p = (t - shakeStart) / math.max(0.01, shakeUntil - shakeStart)
+			chest.Rotation = math.sin(t * (30 + 50 * p)) * (3 + 10 * p)
+		elseif not opened then
+			-- Dichte kist: af en toe een wiebel, en de hint ademt.
+			local u = t % 1.6
+			chest.Rotation = if u < 0.4 then math.sin(u * 40) * 5 * (1 - u / 0.4) else 0
+			hint:setTransparency(0.15 + math.abs(math.sin(t * 3)) * 0.35)
+		else
+			chest.Rotation = 0
+		end
+	end)
+
+	local function clearShown()
 		local old = shown
 		if old then
 			old:Destroy()
 		end
-		local holder = UIKit.frame(root, "Item", UDim2.fromOffset(300, 260), UDim2.fromScale(0.5, 0.38))
-		holder.AnchorPoint = Vector2.new(0.5, 0.5)
+		shown = nil
+	end
+
+	local function showItem(item: Item)
+		clearShown()
+		local holder = group(page, "Item", 140, 380, 800, 820)
 		holder.ZIndex = 88
-		shown = holder
+		shown = holder.Parent
 		if item.Kind == "gold" or item.Kind == "gems" then
-			if item.Kind == "gold" then
-				LobbyArt.coin(holder, 110, UDim2.fromScale(0.5, 0.36))
-			else
-				LobbyArt.gem(holder, 120, UDim2.fromScale(0.5, 0.36))
-			end
-			local amount =
-				LobbyArt.label(holder, `x{item.Count}`, UDim2.new(1, 0, 0, 44), UDim2.new(0, 0, 0.66, 0), 36, 3)
-			amount.ZIndex = 95
-			local name = LobbyArt.label(
+			local icon = Hud.imageFit(holder, if item.Kind == "gold" then "coin" else "gem", 250, 60, 300, 300)
+			icon.ZIndex = 88
+			text(holder, `x{item.Count}`, 400, 400, 90, { Align = 0.5, Color = Color3.fromRGB(255, 230, 128) }, 90)
+			text(
 				holder,
 				if item.Kind == "gold" then "Goud" else "Gems",
-				UDim2.new(1, 0, 0, 26),
-				UDim2.new(0, 0, 0.86, 0),
-				20,
-				2
+				400,
+				520,
+				44,
+				{ Align = 0.5, Color = CREAM },
+				90
 			)
-			name.ZIndex = 95
+			rays.ImageColor3 = Color3.fromRGB(255, 220, 110)
+			glow.ImageColor3 = rays.ImageColor3
 		else
 			local id = item.Id or ""
-			local card = Cards.get(id)
-			local tile = LobbyArt.cardTile(holder, 130)
-			tile.Root.Position = UDim2.new(0.5, -65, 0, 0)
-			-- Het nieuwe profiel komt vlak na de kist binnen; een nieuwe kaart staat er dan in.
-			local data = ProfileClient.get()
-			local entry = (if data then data.Cards[id] else nil) or { Level = 1, Count = 0 }
-			local isNew = data ~= nil and data.NewCards[id] == true
-			LobbyArt.setCardTile(tile, id, entry, isNew)
-			local rarity = if card then card.Rarity else "Common"
-			local color = LobbyArt.RarityColors[rarity] or C.White
-			local amount =
-				LobbyArt.label(holder, `x{item.Count}`, UDim2.fromOffset(90, 44), UDim2.new(0.5, 66, 0, 60), 34, 3)
-			amount.TextXAlignment = Enum.TextXAlignment.Left
-			amount.ZIndex = 100
-			local name = LobbyArt.label(
-				holder,
-				if card then card.Name else id,
-				UDim2.new(1, 40, 0, 30),
-				UDim2.new(0, -20, 0, 186),
-				24,
-				2
-			)
-			name.ZIndex = 100
-			local rarityLabel = LobbyArt.label(
-				holder,
-				LobbyArt.RarityNames[rarity] or rarity,
-				UDim2.new(1, 0, 0, 22),
-				UDim2.new(0, 0, 0, 218),
-				17,
-				2
-			)
-			rarityLabel.TextColor3 = color
-			rarityLabel.ZIndex = 100
-			-- Zeldzamere kaarten: stralen in hun kleur.
-			for _, ray in rays:GetChildren() do
-				local beam = ray:FindFirstChild("Beam")
-				if beam and beam:IsA("Frame") then
-					beam.BackgroundColor3 = color
-				end
+			local data = Cards.get(id)
+			local rarity = if data then data.Rarity else "Common"
+			local color = LobbyArt.RarityColors[rarity] or Color3.new(1, 1, 1)
+			card(holder, id, 250, 0, 300, 88)
+			text(holder, `x{item.Count}`, 580, 200, 84, { Color = Color3.fromRGB(255, 230, 128) }, 95)
+			local profile = ProfileClient.get()
+			if profile and profile.NewCards[id] then
+				text(holder, "Nieuw!", 400, -60, 44, { Align = 0.5, Color = Color3.fromRGB(170, 255, 140) }, 95)
 			end
-			if rarity ~= "Common" then
-				UIKit.pop(rays, 1.4, 0.5)
-			end
+			text(holder, if data then data.Name else id, 400, 420, 60, { Align = 0.5 }, 95)
+			text(holder, LobbyArt.RarityNames[rarity] or rarity, 400, 500, 40, { Align = 0.5, Color = color }, 95)
+			rays.ImageColor3 = color
+			glow.ImageColor3 = color
 		end
-		UIKit.pop(holder, 0.3, 0.35)
+		popIn(holder, 0.35)
 	end
 
 	local function showSummary()
-		local old = shown
-		if old then
-			old:Destroy()
-		end
-		chest.Visible = false
+		clearShown()
+		chestBox.Visible = false
 		counter.Visible = false
-		hint.Text = "Tik om verder te gaan"
-		title.Text = "Je kreeg"
-		local grid = UIKit.frame(root, "Summary", UDim2.new(1, -40, 0, 330), UDim2.new(0, 20, 0.2, 0))
-		grid.ZIndex = 88
-		local layout = Instance.new("UIGridLayout")
-		layout.CellSize = UDim2.fromOffset(84, 128)
-		layout.CellPadding = UDim2.fromOffset(10, 10)
-		layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
-		layout.SortOrder = Enum.SortOrder.LayoutOrder
-		layout.Parent = grid
+		hint:set("Tik om verder te gaan")
+		hint:setVisible(true)
+		title:set("Je kreeg")
+		rays.ImageColor3 = kind.Color
+		glow.ImageColor3 = kind.Color
+		local holder = Hud.frame(page, "Summary", 60, 440, 960, 760)
+		holder.ZIndex = 88
+		shown = holder
+		local perRow = 4
+		local cellW, cellH = 220, 300
 		for i, item in items do
-			local cell = UIKit.frame(grid, "Cell", UDim2.fromOffset(84, 128), UDim2.fromScale(0, 0))
-			cell.LayoutOrder = i
-			cell.ZIndex = 89
+			local row, col = (i - 1) // perRow, (i - 1) % perRow
+			local inRow = math.min(perRow, #items - row * perRow)
+			local x0 = (960 - inRow * cellW) / 2
+			local cell = group(holder, "Cell", x0 + col * cellW, row * (cellH + 20), cellW, cellH)
+			cell.ZIndex = 88
 			if item.Kind == "card" then
-				local id = item.Id or ""
-				local tile = LobbyArt.cardTile(cell, 80)
-				tile.Root.Position = UDim2.fromOffset(2, 0)
-				local data = ProfileClient.get()
-				local entry = (if data then data.Cards[id] else nil) or { Level = 1, Count = 0 }
-				LobbyArt.setCardTile(tile, id, entry, false)
-				tile.Bar.Root.Visible = false
-				local amount =
-					LobbyArt.label(cell, `x{item.Count}`, UDim2.new(1, 0, 0, 22), UDim2.fromOffset(0, 100), 18)
-				amount.ZIndex = 120
+				card(cell, item.Id or "", 30, 0, 160, 88)
 			else
-				if item.Kind == "gold" then
-					LobbyArt.coin(cell, 56, UDim2.fromOffset(42, 46))
-				else
-					LobbyArt.gem(cell, 60, UDim2.fromOffset(42, 46))
-				end
-				local amount =
-					LobbyArt.label(cell, `x{item.Count}`, UDim2.new(1, 0, 0, 22), UDim2.fromOffset(0, 86), 18)
-				amount.ZIndex = 95
+				Hud.imageFit(cell, if item.Kind == "gold" then "coin" else "gem", 40, 20, 140, 140).ZIndex = 88
 			end
-			local s = UIKit.scale(cell)
-			s.Scale = 0
-			task.delay(i * 0.05, function()
-				UIKit.tween(s, 0.3, { Scale = 1 }, Enum.EasingStyle.Back)
+			text(cell, `x{item.Count}`, 110, 214, 44, { Align = 0.5 }, 95)
+			cell.Visible = false
+			task.delay(i * 0.06, function()
+				cell.Visible = true
+				popIn(cell, 0.3)
 			end)
 		end
-		shown = grid
 		finished = true
 	end
 
-	-- Ook als het scherm van buitenaf wordt opgeruimd, komt de volgende aan de beurt.
 	root.Destroying:Connect(function()
 		spin:Disconnect()
 		active = false
@@ -265,6 +363,63 @@ function ChestReveal.play(parent: Frame, reward: BattleTypes.ChestReward, onDone
 		end
 	end
 
+	-- Kist opent: schudden (versnellend), witte flits, kist zakt naar onderen.
+	local function open(thenDo: () -> ())
+		busy = true
+		hint:setVisible(false)
+		shakeStart = os.clock()
+		shakeUntil = shakeStart + 0.7
+		task.delay(0.7, function()
+			opened = true
+			flash.BackgroundTransparency = 0.1
+			tween(flash, 0.35, { BackgroundTransparency = 1 })
+			tween(
+				chestBox,
+				0.3,
+				{ Position = UDim2.fromScale(390 / W, 1300 / H), Size = UDim2.fromScale(300 / W, 264 / H) },
+				Enum.EasingStyle.Back
+			)
+			chest.Size = full
+			thenDo()
+		end)
+	end
+
+	local function next()
+		index += 1
+		if index > #items then
+			showSummary()
+			busy = false
+			return
+		end
+		local item = items[index]
+		local data = if item.Kind == "card" then Cards.get(item.Id or "") else nil
+		local rarity = if data then data.Rarity else "Common"
+		local rare = (RARITY_ORDER[rarity] or 1) >= 2
+		-- De kist spuugt het volgende uit.
+		chest.Size = UDim2.new(full.X.Scale * 1.12, 0, full.Y.Scale * 0.9, 0)
+		tween(chest, 0.25, { Size = full }, Enum.EasingStyle.Back)
+		if rare then
+			-- Zeldzaam of beter: even stil en donkerder, dan een flits in de kleur.
+			local color = LobbyArt.RarityColors[rarity] or Color3.new(1, 1, 1)
+			tween(backdrop, 0.2, { BackgroundTransparency = 0.02 })
+			rays.ImageColor3 = color
+			glow.ImageColor3 = color
+			task.delay(0.35, function()
+				flash.BackgroundColor3 = color
+				flash.BackgroundTransparency = 0.2
+				tween(flash, 0.4, { BackgroundTransparency = 1 })
+				tween(backdrop, 0.4, { BackgroundTransparency = 0.12 })
+				showItem(item)
+				setCounter()
+				busy = false
+			end)
+		else
+			showItem(item)
+			setCounter()
+			busy = false
+		end
+	end
+
 	local function advance()
 		if busy then
 			return
@@ -273,28 +428,12 @@ function ChestReveal.play(parent: Frame, reward: BattleTypes.ChestReward, onDone
 			close()
 			return
 		end
-		index += 1
-		if index > #items then
-			showSummary()
+		if not opened then
+			open(next)
 			return
 		end
 		busy = true
-		-- De kist schudt en "spuugt" het volgende uit.
-		chest.Rotation = 0
-		UIKit.tween(chest, 0.06, { Rotation = -8 })
-		task.delay(0.06, function()
-			UIKit.tween(chest, 0.1, { Rotation = 6 }, Enum.EasingStyle.Back)
-		end)
-		task.delay(0.16, function()
-			chest.Rotation = 0
-			chestHolder.Position = UDim2.fromScale(0.5, 0.74)
-			chestHolder.Size = UDim2.fromOffset(110, 110)
-			chest.Size = UDim2.fromOffset(110, 110)
-			hint.Visible = false
-			showItem(items[index])
-			setCounter()
-			busy = false
-		end)
+		next()
 	end
 
 	local tap = Instance.new("TextButton")
