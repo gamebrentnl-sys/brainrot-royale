@@ -166,7 +166,8 @@ local GameConfig = {
 	-- 3 = Night Market, 4 = Volcano Dojo, 5 = Snow Shrine, 6 = Aura Colosseum) en start een gevecht.
 	-- nil = de arena die bij je trofeeën hoort (de speluitleg speelt altijd in de Trainingsdojo).
 	-- Werkt alleen in Studio, nooit in de echte game.
-	StudioArena = nil :: number?,
+	-- Nu 1: om de gebakken Sakura School-arena (Arena1 in ArtModels) te testen. Daarna weer nil.
+	StudioArena = 1 :: number?,
 
 	-- Kleuren van de twee teams.
 	TeamColors = {
