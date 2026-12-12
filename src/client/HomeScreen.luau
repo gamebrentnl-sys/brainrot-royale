@@ -67,6 +67,7 @@ export type Callbacks = {
 	onCrown: () -> (),
 	onSlot: (index: number) -> (),
 	onShop: () -> (),
+	onPass: () -> (),
 	onDaily: () -> (),
 	onGift: () -> (),
 	onChallenges: () -> (),
@@ -145,6 +146,9 @@ local sideCanvas: Frame
 local dailyButton: SideButton
 local giftButton: SideButton
 local challengeButton: SideButton
+-- Rechts naast de arena: winkel en Aura Pass.
+local shopButton: SideButton
+local passButton: SideButton
 
 ---------------------------------------------------------------------------
 -- Hulpjes
@@ -481,6 +485,9 @@ local function buildSideButtons()
 	giftButton = buildSideButton(566, "GiftButton", "gift", "Cadeau", cb.onGift)
 	-- Rechts naast de arena: dagelijkse en wekelijkse challenges.
 	challengeButton = buildSideButton(336, "ChallengeButton", "medal", "Missies", cb.onChallenges, W - 22 - 150)
+	-- Daaronder: winkel en Aura Pass.
+	shopButton = buildSideButton(566, "ShopButton", "gem_pile", "Winkel", cb.onShop, W - 22 - 150)
+	passButton = buildSideButton(796, "PassButton", "crownBigOn", "Aura Pass", cb.onPass, W - 22 - 150)
 end
 
 local function buildHome(column: Frame)
@@ -871,6 +878,16 @@ function HomeScreen.updateRewards()
 	end
 end
 
+-- Winkel en Aura Pass op de rechter zijknoppen. `shopFree` = gratis deal ligt klaar,
+-- `passReady` = aantal pas-beloningen dat je kunt pakken.
+function HomeScreen.setShopState(shopFree: boolean, shopSub: string, passReady: number, passSub: string)
+	if not shopButton then
+		return
+	end
+	setSide(shopButton, shopFree, if shopFree then "Gratis!" else shopSub, "!")
+	setSide(passButton, passReady > 0, if passReady > 0 then "Pak!" else passSub, tostring(passReady))
+end
+
 function HomeScreen.refresh(data: Progression.ProfileData, badgeCount: number)
 	levelText:set(tostring(data.KingLevel))
 	local xpNeeded = Progression.KingXp[data.KingLevel]
@@ -947,7 +964,7 @@ function HomeScreen.step(_dt: number)
 		end
 	end
 	free.Chest.Rotation = if free.Ready then wobble(t, 0.9) else 0
-	for i, side in { dailyButton, giftButton } do
+	for i, side in { dailyButton, giftButton, challengeButton, shopButton, passButton } do
 		side.Icon.Rotation = if side.Ready then wobble(t, 0.5 + i * 0.6) else 0
 		if side.Ready then
 			side.Rays.Rotation = (t * 25) % 360
@@ -955,7 +972,19 @@ function HomeScreen.step(_dt: number)
 	end
 	crown.Chest.Rotation = if crown.Ready then wobble(t, 1.3) else 0
 	roadTrophy.Rotation = if roadBadge.Visible then wobble(t, 0.2) else 0
-	for _, badge in { free.Badge, crown.Badge, deckBadge, roadBadge, dailyButton.Badge, giftButton.Badge } do
+	for _, badge in
+		{
+			free.Badge,
+			crown.Badge,
+			deckBadge,
+			roadBadge,
+			dailyButton.Badge,
+			giftButton.Badge,
+			challengeButton.Badge,
+			shopButton.Badge,
+			passButton.Badge,
+		}
+	do
 		if badge.Visible then
 			badge.Rotation = math.sin(t * 4) * 4
 		end

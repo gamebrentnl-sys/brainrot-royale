@@ -37,6 +37,10 @@ local names: { [string]: string } = {
 	Notice = "Notice",
 	-- server -> client: ({ { Name, Trophies, UserId } }) de ranglijst
 	LeaderboardData = "LeaderboardData",
+	-- server -> client: (Shop.ShopInfo) winkelinstellingen voor deze speler (NL/BE-regels, VIP, prijzen)
+	ShopInfo = "ShopInfo",
+	-- server -> client: (Shop.ShopResult) iets gekocht of een pas-beloning gepakt
+	ShopResult = "ShopResult",
 	-- server -> client: (PublicProfile of nil) profiel van een andere speler (na "ViewProfile")
 	PublicProfile = "PublicProfile",
 }

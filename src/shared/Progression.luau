@@ -490,6 +490,24 @@ export type PublicProfile = {
 	CardLevels: { [string]: number },
 }
 
+-- Winkel (zie Shop.luau): een dagelijkse deal en de deals van één dag.
+export type DealItem = {
+	Card: string, -- kaart-Id
+	Count: number, -- hoeveel kaarten
+	Price: number, -- 0 = gratis
+	Currency: string, -- "Gold" of "Gems"
+	Bought: boolean,
+}
+export type ShopDeals = { Day: number, Items: { DealItem } }
+
+-- Inhoud van een kist die al vastligt (open kist in de winkel, voor Nederland en België).
+export type ChestContents = {
+	chest: string,
+	gold: number,
+	gems: number,
+	cards: { { id: string, count: number } },
+}
+
 export type ProfileData = {
 	Trophies: number,
 	BestTrophies: number,
@@ -520,6 +538,21 @@ export type ProfileData = {
 	Settings: Settings,
 	History: { HistoryEntry }, -- nieuwste eerst, maximaal Progression.HistorySize
 	CardPlays: { [string]: number }, -- hoe vaak je elke kaart in een gevecht hebt gespeeld (favoriete kaart)
+	-- Winkel
+	Purchases: { string }, -- laatste Robux-aankopen (PurchaseId), zodat niets dubbel wordt gegeven
+	RobuxSpent: number,
+	StarterBought: boolean,
+	Deals: ShopDeals,
+	ChestPreviews: { [string]: ChestContents }, -- open kisten in de winkel (vaste inhoud)
+	-- Aura Pass (seizoenspas)
+	PassSeason: number, -- seizoen waar PassXp en de beloningen bij horen
+	PassXp: number,
+	PassPremium: boolean, -- premium gekocht voor dit seizoen
+	PassFree: { [string]: boolean }, -- gepakte gratis treden ("1", "2", ...)
+	PassPaid: { [string]: boolean }, -- gepakte premium treden
+	-- Skins (cosmetisch)
+	Skins: { [string]: boolean },
+	EquippedSkins: { [string]: string }, -- kaart-Id -> skin-Id
 	Challenges: Challenges.State, -- dagelijkse en wekelijkse challenges (Shared/Challenges)
 	RoadClaimed: { [string]: boolean }, -- gepakte mijlpalen van de trofeeënweg (sleutel = trofeeën)
 	TutorialDone: boolean, -- speluitleg gespeeld (of overgeslagen)
@@ -565,6 +598,18 @@ function Progression.template(starterDeck: { string }): ProfileData
 		History = {},
 		TutorialDone = false,
 		CardPlays = {},
+		Purchases = {},
+		RobuxSpent = 0,
+		StarterBought = false,
+		Deals = { Day = -1, Items = {} },
+		ChestPreviews = {},
+		PassSeason = 0,
+		PassXp = 0,
+		PassPremium = false,
+		PassFree = {},
+		PassPaid = {},
+		Skins = {},
+		EquippedSkins = {},
 		Challenges = Challenges.empty(),
 		RoadClaimed = {},
 	}

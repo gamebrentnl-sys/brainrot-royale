@@ -216,6 +216,38 @@ Alle 32 kaarten zitten nu in het spel; je vindt ze in kisten en via nieuwe arena
 
 Sla het bestand op in VS Code terwijl `rojo serve` draait, stop het testen in Studio en druk weer op **Play**.
 
+## De winkel en de Aura Pass
+
+Rechts naast de arena op het homescherm staan twee knoppen: **Winkel** en **Aura Pass**. De **+** naast je goud en gems opent ook de winkel. Alle regels en prijzen staan in `src/shared/Shop.luau`.
+
+- **Dagelijkse deals**: elke dag (01:00 's nachts) zes nieuwe kaartaanbiedingen, de eerste is gratis.
+- **Kisten** voor gems, **goud** voor gems, **gems** voor Robux, een eenmalig **starterspakket** en **VIP** (2x goud na winst, kisten 25% sneller, +25% pas-XP).
+- **Aura Pass**: elk seizoen (4 weken) 30 treden. Je krijgt XP na elk gevecht (meer bij winst en per kroon). De gratis rij is voor iedereen, de premium rij koop je met Robux. Premium heeft geen kisten, dus niets willekeurigs.
+- **Nederland en België**: Roblox verbiedt daar betaalde willekeurige items. Die spelers zien in de winkel een *open kist*: precies wat erin zit, vóór ze kopen. Andere spelers zien de kansen.
+- **Skins**: de opslag en de winkelplek staan klaar, ze staan op "Binnenkort" tot ze in het gevecht te zien zijn.
+
+### Robux-producten aanmaken (eenmalig, als de game gepubliceerd is)
+
+1. Ga naar [create.roblox.com](https://create.roblox.com) > jouw game > **Monetization** > **Developer Products**.
+2. Maak deze producten (naam mag je zelf kiezen, prijs zoals hier):
+
+   | In `Shop.luau` | Prijs |
+   |---|---|
+   | `Gems1` (80 gems) | 49 |
+   | `Gems2` (500 gems) | 249 |
+   | `Gems3` (1.200 gems) | 499 |
+   | `Gems4` (2.500 gems) | 999 |
+   | `Gems5` (6.500 gems) | 2499 |
+   | `Gems6` (14.000 gems) | 4999 |
+   | `StarterPack` | 99 |
+   | `PassProduct` (Aura Pass Premium) | 399 |
+
+3. Kopieer bij elk product het **Product ID** en zet het in `src/shared/Shop.luau` bij `ProductId = 0` van dat product.
+4. Ga naar **Monetization** > **Passes**, maak een pas "VIP" voor 299 Robux, zet hem **On Sale** en zet het Pass ID bij `VIP.PassId`.
+5. Zet in Studio **Game Settings > Security > Enable Studio Access to API Services** aan.
+
+Zolang een ID nog `0` is, staat er in het echte spel "Binnenkort". **In Studio kun je alles al testen**: kopen geeft het meteen, zonder Robux (nep-aankoop, werkt alleen in Studio).
+
 ## UI-plaatjes aanzetten (eenmalig)
 
 De HUD (balken, panelen, kronen, gems, kaartlijst) kan getekende plaatjes gebruiken in plaats van vlakken uit code.

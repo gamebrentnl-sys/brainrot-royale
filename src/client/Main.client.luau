@@ -22,6 +22,7 @@ local MenuScreens = require(script.Parent.MenuScreens)
 local Placement = require(script.Parent.Placement)
 local ProfileClient = require(script.Parent.ProfileClient)
 local SceneLighting = require(script.Parent.SceneLighting)
+local ShopUI = require(script.Parent.ShopUI)
 local TutorialUI = require(script.Parent.TutorialUI)
 local UIAssets = require(script.Parent.UIAssets)
 
@@ -129,6 +130,14 @@ end)
 remotes.RewardClaimed.OnClientEvent:Connect(function(result: BattleTypes.RewardResult)
 	if lobbyOk then
 		LobbyUI.rewardClaimed(result)
+	end
+end)
+remotes.ShopInfo.OnClientEvent:Connect(function(info)
+	ShopUI.setInfo(info)
+end)
+remotes.ShopResult.OnClientEvent:Connect(function(result)
+	if lobbyOk then
+		ShopUI.result(result)
 	end
 end)
 remotes.Notice.OnClientEvent:Connect(function(text: string)

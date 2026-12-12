@@ -5,7 +5,7 @@
 
 local GameConfig = {
 	GameName = "Aura Royale", -- werktitel (anime-thema); "Anime Royale" is al bezet op Roblox
-	Version = "0.4.0",
+	Version = "0.5.0",
 	ResourceName = "Aura",
 
 	Battle = {

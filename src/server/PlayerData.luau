@@ -89,6 +89,31 @@ function PlayerData.view(userId: number): ProfileData?
 	return nil
 end
 
+-- Slaat het profiel nu op en wacht (maximaal ~20 s) tot de opgeslagen versie `check` doorstaat.
+-- Voor Robux-aankopen: pas als de aankoop echt is opgeslagen zeggen we Roblox dat hij gelukt is. Yields.
+function PlayerData.saveAndWait(player: Player, check: (saved: any) -> boolean): boolean
+	local profile = profiles[player]
+	if not profile then
+		return false
+	end
+	if profile.LastSavedData and check(profile.LastSavedData) then
+		return true
+	end
+	local done = false
+	local connection = profile.OnAfterSave:Connect(function(saved)
+		if check(saved) then
+			done = true
+		end
+	end)
+	profile:Save()
+	local deadline = os.clock() + 20
+	while not done and os.clock() < deadline and profile:IsActive() do
+		task.wait(0.2)
+	end
+	connection:Disconnect()
+	return done
+end
+
 -- Bij vertrekken: sla op en geef het profiel vrij.
 function PlayerData.release(player: Player)
 	local profile = profiles[player]

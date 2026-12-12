@@ -339,6 +339,10 @@ local function applyRewards(my: number, delay: number)
 		local arena = Progression.Arenas[r.newArena]
 		note:set(`Nieuwe arena: {if arena then arena.Name else ""}!`)
 		note:setColor(GOLD_TEXT)
+	elseif (r.passXp or 0) > 0 then
+		local vip = if (r.vipGold or 0) > 0 then " (VIP: 2x goud)" else ""
+		note:set(`+{r.passXp} Aura Pass XP{vip}`)
+		note:setColor(Color3.fromRGB(170, 255, 140))
 	end
 end
 
