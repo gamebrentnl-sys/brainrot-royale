@@ -19,7 +19,18 @@ local ChestReveal = {}
 local RARITY_ORDER = { Common = 1, Rare = 2, Epic = 3, Legendary = 4 }
 
 -- Toont het openen van een kist in `parent` (het lobbycanvas). `onDone` als je hem wegtikt.
+-- Maar één kist-onthulling tegelijk; komen er meer binnen, dan wachten ze op hun beurt.
+local active = false
+local queue: { () -> () } = {}
+
 function ChestReveal.play(parent: Frame, reward: BattleTypes.ChestReward, onDone: (() -> ())?)
+	if active then
+		table.insert(queue, function()
+			ChestReveal.play(parent, reward, onDone)
+		end)
+		return
+	end
+	active = true
 	local kind = Progression.Chests[reward.chest] or Progression.Chests.Snack
 
 	local root = UIKit.frame(parent, "ChestReveal", UDim2.fromScale(1, 1), UDim2.fromScale(0, 0), Color3.new(0, 0, 0))
@@ -237,8 +248,17 @@ function ChestReveal.play(parent: Frame, reward: BattleTypes.ChestReward, onDone
 		finished = true
 	end
 
-	local function close()
+	-- Ook als het scherm van buitenaf wordt opgeruimd, komt de volgende aan de beurt.
+	root.Destroying:Connect(function()
 		spin:Disconnect()
+		active = false
+		local nextReveal = table.remove(queue, 1)
+		if nextReveal then
+			task.defer(nextReveal)
+		end
+	end)
+
+	local function close()
 		root:Destroy()
 		if onDone then
 			onDone()
