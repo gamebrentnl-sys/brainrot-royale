@@ -469,7 +469,7 @@ local function updateUnits(snapshot: BattleTypes.Snapshot)
 				local now2 = os.clock()
 				killStep = if now2 - lastKill < KILL_WINDOW then killStep + 1 else 1
 				lastKill = now2
-				Audio.ladderNote("NoteBell", killStep, { volume = 0.8, delay = 0.05 })
+				Audio.ladderNote("NoteBell", killStep, { volume = 0.7, delay = 0.05 })
 			end
 		end
 	end
@@ -486,7 +486,7 @@ local function updateTowers(snapshot: BattleTypes.Snapshot)
 			if step > done then
 				towerSteps[tower.id] = step
 				lastTowerHit = os.clock()
-				Audio.ladderNote("NoteMarimba", step, { volume = 0.9 })
+				Audio.ladderNote("NoteMarimba", step, { volume = 0.7 })
 			end
 		end
 		if old then
