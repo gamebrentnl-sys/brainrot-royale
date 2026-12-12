@@ -1,0 +1,131 @@
+--!strict
+-- GEGENEREERD door tools/ui_v3/build_atlas.js: niet met de hand aanpassen.
+-- Plek van elk onderdeel in assets/ui/ui_atlas3.png (x, y, breedte, hoogte) en de 9-slice-marges.
+
+export type Piece = { Rect: { number }, Slice: { number }? }
+export type Glyph = { Outline: { number }, Fill: { number }, Advance: number }
+
+local HudAtlas = {}
+
+HudAtlas.Size = Vector2.new(1024, 977)
+
+HudAtlas.Pieces = {
+	tray = { Rect = { 264, 0, 120, 120 }, Slice = { 30, 18, 4, 4 } },
+	well = { Rect = { 691, 848, 64, 64 }, Slice = { 16, 14, 16, 14 } },
+	cardFrame = { Rect = { 239, 848, 64, 80 }, Slice = { 16, 16, 16, 16 } },
+	cardVignette = { Rect = { 388, 0, 96, 120 } },
+	cardHalo = { Rect = { 488, 0, 112, 112 }, Slice = { 36, 36, 36, 36 } },
+	drop = { Rect = { 0, 0, 128, 148 } },
+	dropGrey = { Rect = { 132, 0, 128, 148 } },
+	shieldBlue = { Rect = { 555, 848, 64, 76 } },
+	shieldRed = { Rect = { 623, 848, 64, 76 } },
+	barTrackBlue = { Rect = { 36, 935, 24, 18 }, Slice = { 7, 7, 7, 7 } },
+	barTrackRed = { Rect = { 64, 935, 24, 18 }, Slice = { 7, 7, 7, 7 } },
+	barBlue = { Rect = { 92, 935, 24, 14 }, Slice = { 5, 6, 5, 6 } },
+	barRed = { Rect = { 120, 935, 24, 14 }, Slice = { 5, 6, 5, 6 } },
+	timerBox = { Rect = { 759, 848, 64, 64 }, Slice = { 24, 2, 2, 24 } },
+	auraTrack = { Rect = { 827, 848, 48, 50 }, Slice = { 14, 14, 14, 14 } },
+	auraFill = { Rect = { 0, 935, 32, 42 }, Slice = { 10, 18, 10, 6 } },
+	crownOn = { Rect = { 879, 848, 56, 48 } },
+	crownOff = { Rect = { 939, 848, 56, 48 } },
+	buttonGreen = { Rect = { 307, 848, 120, 80 }, Slice = { 30, 30, 30, 34 } },
+	buttonGold = { Rect = { 431, 848, 120, 80 }, Slice = { 30, 30, 30, 34 } },
+} :: { [string]: Piece }
+
+-- Cijfers (Lilita One, 56 px): eerst alle randen tekenen, dan alle vullingen erover.
+HudAtlas.GlyphHeight = 83
+HudAtlas.GlyphPad = 8.0 -- links in elk vakje, voor de rand
+HudAtlas.FontSize = 56
+HudAtlas.Space = 10.5
+-- Baseline: zoveel atlaspixels onder de bovenkant van een vakje.
+HudAtlas.Baseline = 60.0
+HudAtlas.Glyphs = {
+	["0"] = { Outline = { 604, 0, 52, 83 }, Fill = { 660, 0, 52, 83 }, Advance = 35.8 },
+	["1"] = { Outline = { 716, 0, 39, 83 }, Fill = { 759, 0, 39, 83 }, Advance = 22.8 },
+	["2"] = { Outline = { 802, 0, 46, 83 }, Fill = { 852, 0, 46, 83 }, Advance = 29.4 },
+	["3"] = { Outline = { 902, 0, 46, 83 }, Fill = { 952, 0, 46, 83 }, Advance = 29.6 },
+	["4"] = { Outline = { 0, 152, 50, 83 }, Fill = { 54, 152, 50, 83 }, Advance = 33.5 },
+	["5"] = { Outline = { 108, 152, 46, 83 }, Fill = { 158, 152, 46, 83 }, Advance = 29.4 },
+	["6"] = { Outline = { 208, 152, 49, 83 }, Fill = { 261, 152, 49, 83 }, Advance = 32.2 },
+	["7"] = { Outline = { 314, 152, 44, 83 }, Fill = { 362, 152, 44, 83 }, Advance = 28.0 },
+	["8"] = { Outline = { 410, 152, 48, 83 }, Fill = { 462, 152, 48, 83 }, Advance = 31.9 },
+	["9"] = { Outline = { 514, 152, 48, 83 }, Fill = { 566, 152, 48, 83 }, Advance = 31.6 },
+	["A"] = { Outline = { 618, 152, 53, 83 }, Fill = { 675, 152, 53, 83 }, Advance = 36.7 },
+	["B"] = { Outline = { 732, 152, 50, 83 }, Fill = { 786, 152, 50, 83 }, Advance = 33.3 },
+	["C"] = { Outline = { 840, 152, 48, 83 }, Fill = { 892, 152, 48, 83 }, Advance = 31.4 },
+	["D"] = { Outline = { 944, 152, 51, 83 }, Fill = { 0, 239, 51, 83 }, Advance = 34.5 },
+	["E"] = { Outline = { 55, 239, 44, 83 }, Fill = { 103, 239, 44, 83 }, Advance = 27.6 },
+	["F"] = { Outline = { 151, 239, 43, 83 }, Fill = { 198, 239, 43, 83 }, Advance = 26.4 },
+	["G"] = { Outline = { 245, 239, 51, 83 }, Fill = { 300, 239, 51, 83 }, Advance = 34.8 },
+	["H"] = { Outline = { 355, 239, 53, 83 }, Fill = { 412, 239, 53, 83 }, Advance = 36.1 },
+	["I"] = { Outline = { 469, 239, 41, 83 }, Fill = { 514, 239, 41, 83 }, Advance = 24.0 },
+	["J"] = { Outline = { 559, 239, 42, 83 }, Fill = { 605, 239, 42, 83 }, Advance = 25.9 },
+	["K"] = { Outline = { 651, 239, 51, 83 }, Fill = { 706, 239, 51, 83 }, Advance = 34.7 },
+	["L"] = { Outline = { 761, 239, 41, 83 }, Fill = { 806, 239, 41, 83 }, Advance = 24.4 },
+	["M"] = { Outline = { 851, 239, 67, 83 }, Fill = { 922, 239, 67, 83 }, Advance = 50.8 },
+	["N"] = { Outline = { 0, 326, 53, 83 }, Fill = { 57, 326, 53, 83 }, Advance = 36.3 },
+	["O"] = { Outline = { 114, 326, 55, 83 }, Fill = { 173, 326, 55, 83 }, Advance = 39.0 },
+	["P"] = { Outline = { 232, 326, 48, 83 }, Fill = { 284, 326, 48, 83 }, Advance = 31.9 },
+	["Q"] = { Outline = { 336, 326, 56, 83 }, Fill = { 396, 326, 56, 83 }, Advance = 39.5 },
+	["R"] = { Outline = { 456, 326, 50, 83 }, Fill = { 510, 326, 50, 83 }, Advance = 33.0 },
+	["S"] = { Outline = { 564, 326, 46, 83 }, Fill = { 614, 326, 46, 83 }, Advance = 29.8 },
+	["T"] = { Outline = { 664, 326, 45, 83 }, Fill = { 713, 326, 45, 83 }, Advance = 28.1 },
+	["U"] = { Outline = { 762, 326, 52, 83 }, Fill = { 818, 326, 52, 83 }, Advance = 35.2 },
+	["V"] = { Outline = { 874, 326, 54, 83 }, Fill = { 932, 326, 54, 83 }, Advance = 37.0 },
+	["W"] = { Outline = { 0, 413, 70, 83 }, Fill = { 74, 413, 70, 83 }, Advance = 53.4 },
+	["X"] = { Outline = { 148, 413, 55, 83 }, Fill = { 207, 413, 55, 83 }, Advance = 38.3 },
+	["Y"] = { Outline = { 266, 413, 51, 83 }, Fill = { 321, 413, 51, 83 }, Advance = 34.5 },
+	["Z"] = { Outline = { 376, 413, 48, 83 }, Fill = { 428, 413, 48, 83 }, Advance = 31.5 },
+	["a"] = { Outline = { 480, 413, 45, 83 }, Fill = { 529, 413, 45, 83 }, Advance = 29.0 },
+	["b"] = { Outline = { 578, 413, 46, 83 }, Fill = { 628, 413, 46, 83 }, Advance = 29.1 },
+	["c"] = { Outline = { 678, 413, 40, 83 }, Fill = { 722, 413, 40, 83 }, Advance = 23.8 },
+	["d"] = { Outline = { 766, 413, 48, 83 }, Fill = { 818, 413, 48, 83 }, Advance = 31.6 },
+	["e"] = { Outline = { 870, 413, 44, 83 }, Fill = { 918, 413, 44, 83 }, Advance = 27.2 },
+	["f"] = { Outline = { 966, 413, 37, 83 }, Fill = { 0, 500, 37, 83 }, Advance = 21.0 },
+	["g"] = { Outline = { 41, 500, 45, 83 }, Fill = { 90, 500, 45, 83 }, Advance = 28.9 },
+	["h"] = { Outline = { 139, 500, 45, 83 }, Fill = { 188, 500, 45, 83 }, Advance = 28.1 },
+	["i"] = { Outline = { 237, 500, 32, 83 }, Fill = { 273, 500, 32, 83 }, Advance = 15.3 },
+	["j"] = { Outline = { 309, 500, 32, 83 }, Fill = { 345, 500, 32, 83 }, Advance = 15.2 },
+	["k"] = { Outline = { 381, 500, 46, 83 }, Fill = { 431, 500, 46, 83 }, Advance = 29.8 },
+	["l"] = { Outline = { 481, 500, 32, 83 }, Fill = { 517, 500, 32, 83 }, Advance = 15.2 },
+	["m"] = { Outline = { 553, 500, 61, 83 }, Fill = { 618, 500, 61, 83 }, Advance = 44.1 },
+	["n"] = { Outline = { 683, 500, 47, 83 }, Fill = { 734, 500, 47, 83 }, Advance = 30.9 },
+	["o"] = { Outline = { 785, 500, 45, 83 }, Fill = { 834, 500, 45, 83 }, Advance = 28.7 },
+	["p"] = { Outline = { 883, 500, 48, 83 }, Fill = { 935, 500, 48, 83 }, Advance = 31.1 },
+	["q"] = { Outline = { 0, 587, 45, 83 }, Fill = { 49, 587, 45, 83 }, Advance = 28.6 },
+	["r"] = { Outline = { 98, 587, 39, 83 }, Fill = { 141, 587, 39, 83 }, Advance = 22.2 },
+	["s"] = { Outline = { 184, 587, 42, 83 }, Fill = { 230, 587, 42, 83 }, Advance = 25.2 },
+	["t"] = { Outline = { 276, 587, 37, 83 }, Fill = { 317, 587, 37, 83 }, Advance = 20.6 },
+	["u"] = { Outline = { 358, 587, 47, 83 }, Fill = { 409, 587, 47, 83 }, Advance = 30.5 },
+	["v"] = { Outline = { 460, 587, 46, 83 }, Fill = { 510, 587, 46, 83 }, Advance = 29.2 },
+	["w"] = { Outline = { 560, 587, 59, 83 }, Fill = { 623, 587, 59, 83 }, Advance = 42.1 },
+	["x"] = { Outline = { 686, 587, 48, 83 }, Fill = { 738, 587, 48, 83 }, Advance = 31.2 },
+	["y"] = { Outline = { 790, 587, 47, 83 }, Fill = { 841, 587, 47, 83 }, Advance = 30.1 },
+	["z"] = { Outline = { 892, 587, 42, 83 }, Fill = { 938, 587, 42, 83 }, Advance = 25.4 },
+	[":"] = { Outline = { 984, 587, 32, 83 }, Fill = { 0, 674, 32, 83 }, Advance = 15.5 },
+	["+"] = { Outline = { 36, 674, 50, 83 }, Fill = { 90, 674, 50, 83 }, Advance = 33.7 },
+	["-"] = { Outline = { 144, 674, 46, 83 }, Fill = { 194, 674, 46, 83 }, Advance = 29.4 },
+	["!"] = { Outline = { 244, 674, 33, 83 }, Fill = { 281, 674, 33, 83 }, Advance = 16.1 },
+	["?"] = { Outline = { 318, 674, 49, 83 }, Fill = { 371, 674, 49, 83 }, Advance = 32.7 },
+	["."] = { Outline = { 424, 674, 29, 83 }, Fill = { 457, 674, 29, 83 }, Advance = 12.8 },
+	[","] = { Outline = { 490, 674, 34, 83 }, Fill = { 528, 674, 34, 83 }, Advance = 17.1 },
+	["'"] = { Outline = { 566, 674, 33, 83 }, Fill = { 603, 674, 33, 83 }, Advance = 16.9 },
+	["("] = { Outline = { 640, 674, 41, 83 }, Fill = { 685, 674, 41, 83 }, Advance = 24.1 },
+	[")"] = { Outline = { 730, 674, 40, 83 }, Fill = { 774, 674, 40, 83 }, Advance = 23.6 },
+	["/"] = { Outline = { 818, 674, 49, 83 }, Fill = { 871, 674, 49, 83 }, Advance = 32.1 },
+	["%"] = { Outline = { 924, 674, 61, 83 }, Fill = { 0, 761, 61, 83 }, Advance = 44.7 },
+	["#"] = { Outline = { 65, 761, 63, 83 }, Fill = { 132, 761, 63, 83 }, Advance = 46.7 },
+	["&"] = { Outline = { 199, 761, 54, 83 }, Fill = { 257, 761, 54, 83 }, Advance = 37.4 },
+	["é"] = { Outline = { 315, 761, 44, 83 }, Fill = { 363, 761, 44, 83 }, Advance = 27.2 },
+	["ë"] = { Outline = { 411, 761, 44, 83 }, Fill = { 459, 761, 44, 83 }, Advance = 27.2 },
+	["è"] = { Outline = { 507, 761, 44, 83 }, Fill = { 555, 761, 44, 83 }, Advance = 27.2 },
+	["ï"] = { Outline = { 603, 761, 31, 83 }, Fill = { 638, 761, 31, 83 }, Advance = 15.0 },
+	["ö"] = { Outline = { 673, 761, 45, 83 }, Fill = { 722, 761, 45, 83 }, Advance = 28.7 },
+	["ü"] = { Outline = { 771, 761, 47, 83 }, Fill = { 822, 761, 47, 83 }, Advance = 30.5 },
+	["á"] = { Outline = { 873, 761, 45, 83 }, Fill = { 922, 761, 45, 83 }, Advance = 29.0 },
+	["à"] = { Outline = { 971, 761, 45, 83 }, Fill = { 0, 848, 45, 83 }, Advance = 29.0 },
+	["ç"] = { Outline = { 49, 848, 40, 83 }, Fill = { 93, 848, 40, 83 }, Advance = 23.8 },
+	["ñ"] = { Outline = { 137, 848, 47, 83 }, Fill = { 188, 848, 47, 83 }, Advance = 30.9 },
+} :: { [string]: Glyph }
+
+return HudAtlas
