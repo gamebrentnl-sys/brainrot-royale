@@ -23,6 +23,9 @@ local ProfileClient = require(script.Parent.ProfileClient)
 
 local MenuScreens = {}
 
+-- Wordt gezet door Main.client: speelt de speluitleg opnieuw (knop in de instellingen).
+MenuScreens.onReplayTutorial = nil :: (() -> ())?
+
 local W, H = 1080, 1920
 local CARD_W, CARD_H = 187, 238
 
@@ -402,8 +405,8 @@ end
 
 function MenuScreens.openSettings()
 	local root = open()
-	local Y = 280
-	frame(root, Y, 1340, "Instellingen")
+	local Y = 210
+	frame(root, Y, 1500, "Instellingen")
 	text(root, "Geluid", 96, Y + 176, 40, { Color = CREAM })
 	image(root, "inset", 76, Y + 230, 928, 600, 1)
 	local rows = {
@@ -424,8 +427,18 @@ function MenuScreens.openSettings()
 	text(root, "Overig", 96, Y + 866, 40, { Color = CREAM })
 	toggle(root, Y + 920, "Geluid uit", "Muted")
 	toggle(root, Y + 1060, "Scherm schudden", "Shake")
-	text(root, `Speler-ID {Players.LocalPlayer.UserId}`, 96, Y + 1220, 30, { Color = CREAM })
-	text(root, `Versie {GameConfig.Version}`, 984, Y + 1220, 30, { Color = CREAM, Align = 1 })
+	-- Speluitleg nog een keer spelen (zonder nieuwe kist).
+	local replay = pressable(root, "ReplayTutorial", 76, Y + 1200, 928, 124, function()
+		local cb = MenuScreens.onReplayTutorial
+		MenuScreens.close()
+		if cb then
+			cb()
+		end
+	end)
+	image(replay, "panelBlue", 0, 0, 928, 124, 1)
+	text(replay, "Speluitleg opnieuw", 464, 34, 46, { Align = 0.5 }, 5)
+	text(root, `Speler-ID {Players.LocalPlayer.UserId}`, 96, Y + 1380, 30, { Color = CREAM })
+	text(root, `Versie {GameConfig.Version}`, 984, Y + 1380, 30, { Color = CREAM, Align = 1 })
 end
 
 ---------------------------------------------------------------------------
