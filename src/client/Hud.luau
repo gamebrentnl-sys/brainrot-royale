@@ -105,6 +105,29 @@ function Hud.frame(parent: Instance, name: string, x: number, y: number, w: numb
 	return f
 end
 
+-- De lobby gebruikt ZIndexBehavior.Sibling: de ZIndex van een plaatje telt alleen binnen zijn eigen
+-- groep. Een knopgroep met ZIndex 1 kwam daardoor achter een kopstrook met ZIndex 2 te liggen, ook
+-- al had het plaatje erin ZIndex 8. Dit tilt de groep mee naar de hoogste ZIndex van zijn inhoud.
+function Hud.raiseToContent(holder: GuiObject, face: GuiObject)
+	local function consider(z: number)
+		if z > holder.ZIndex then
+			holder.ZIndex = z
+		end
+	end
+	local function watch(child: Instance)
+		if child:IsA("GuiObject") then
+			consider(child.ZIndex)
+			child:GetPropertyChangedSignal("ZIndex"):Connect(function()
+				consider(child.ZIndex)
+			end)
+		end
+	end
+	for _, child in face:GetChildren() do
+		watch(child)
+	end
+	face.ChildAdded:Connect(watch)
+end
+
 ---------------------------------------------------------------------------
 -- Plaatjes uit de atlas
 ---------------------------------------------------------------------------

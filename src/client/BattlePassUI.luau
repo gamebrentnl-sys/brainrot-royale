@@ -600,6 +600,8 @@ local function render(view: View)
 	pop(ribbon, 0.4, 0.35)
 
 	local close = group(content, "Close", 954, 40, 110, 110)
+	local closeHolder = close.Parent :: Frame
+	closeHolder.ZIndex = 10 -- altijd boven de rest van het scherm
 	image(close, "closeButton", 0, 0, 110, 110)
 	makePressable(close, BattlePassUI.close)
 
