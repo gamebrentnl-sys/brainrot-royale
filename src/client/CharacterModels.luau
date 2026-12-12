@@ -11,6 +11,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Cards = require(ReplicatedStorage.Shared.Cards)
+local GameConfig = require(ReplicatedStorage.Shared.GameConfig)
 local ImportedModels = require(script.Parent.ImportedModels)
 
 local CharacterModels = {}
@@ -500,6 +501,8 @@ function CharacterModels.build(cardId: string, height: number): Model
 	local imported = ImportedModels.build(cardId, height)
 	if imported then
 		imported.Name = if card then card.Name else cardId
+		-- Standaard blauw (eigen team); BattleRenderer kleurt het daarna per team.
+		ImportedModels.tint(imported, GameConfig.TeamColors[1])
 		return imported
 	end
 	local design = designs[cardId] or fallbackDesign()

@@ -412,11 +412,7 @@ local function buildTower(parent: Instance, origin: Vector3, spot: ArenaLayout.T
 			child.Parent = model
 		end
 		-- Onderdelen met de naam "TeamColor" (de band en het vlaggetje) krijgen de teamkleur.
-		for _, descendant in model:GetDescendants() do
-			if descendant:IsA("BasePart") and descendant.Name == "TeamColor" then
-				descendant.Color = team
-			end
-		end
+		ImportedModels.tint(model, team)
 		imported:Destroy()
 		-- Schijf in de teamkleur onder de toren, zodat je ziet van wie hij is.
 		makePart({

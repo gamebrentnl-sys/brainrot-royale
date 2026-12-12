@@ -121,4 +121,17 @@ function ImportedModels.build(name: string, height: number?, width: number?): Mo
 	return model
 end
 
+-- Kleurt alle delen met de naam "TeamColor" (sjaal, sjerp, koptelefoon...) in de teamkleur.
+-- Een texture op een MeshPart verbergt Color, dus die halen we eerst weg.
+function ImportedModels.tint(model: Instance, color: Color3)
+	for _, descendant in model:GetDescendants() do
+		if descendant:IsA("BasePart") and descendant.Name == "TeamColor" then
+			if descendant:IsA("MeshPart") then
+				descendant.TextureID = ""
+			end
+			descendant.Color = color
+		end
+	end
+end
+
 return ImportedModels

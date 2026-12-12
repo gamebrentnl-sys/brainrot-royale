@@ -17,6 +17,7 @@ local GameConfig = require(ReplicatedStorage.Shared.GameConfig)
 local ArenaBuilder = require(script.Parent.ArenaBuilder)
 local CameraController = require(script.Parent.CameraController)
 local CharacterModels = require(script.Parent.CharacterModels)
+local ImportedModels = require(script.Parent.ImportedModels)
 local Effects = require(script.Parent.Effects)
 local Hud = require(script.Parent.Hud)
 local Juice = require(script.Parent.Juice)
@@ -273,6 +274,7 @@ local function createUnit(snap: BattleTypes.UnitSnapshot): UnitView?
 	local teamColor = GameConfig.TeamColors[snap.side]
 
 	local model = CharacterModels.build(snap.card, height)
+	ImportedModels.tint(model, teamColor)
 	local start = worldPosition(snap.x, snap.y)
 	local facing = if snap.side == 1 then Vector3.new(0, 0, -1) else Vector3.new(0, 0, 1)
 	model:PivotTo(CFrame.lookAt(start + Vector3.new(0, 10, 0), start + Vector3.new(0, 10, 0) + facing))
