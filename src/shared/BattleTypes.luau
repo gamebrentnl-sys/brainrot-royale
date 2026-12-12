@@ -83,6 +83,8 @@ export type BattleRewards = {
 	chestsFull: boolean, -- gewonnen, maar alle kistplekken waren vol
 	newArena: number, -- index van de nieuwe arena, 0 = geen
 	newCards: { string }, -- kaarten die je met de nieuwe arena vrijspeelt
+	passXp: number?, -- Aura Pass XP uit dit gevecht
+	vipGold: number?, -- extra goud door VIP (zit al in gold)
 }
 
 -- Inhoud van een geopende kist.

@@ -21,6 +21,7 @@ local MatchSearch = require(script.Parent.MatchSearch)
 local Placement = require(script.Parent.Placement)
 local ProfileClient = require(script.Parent.ProfileClient)
 local SceneLighting = require(script.Parent.SceneLighting)
+local ShopUI = require(script.Parent.ShopUI)
 local UIAssets = require(script.Parent.UIAssets)
 
 local player = Players.LocalPlayer
@@ -103,6 +104,14 @@ end)
 remotes.RewardClaimed.OnClientEvent:Connect(function(result: BattleTypes.RewardResult)
 	if lobbyOk then
 		LobbyUI.rewardClaimed(result)
+	end
+end)
+remotes.ShopInfo.OnClientEvent:Connect(function(info)
+	ShopUI.setInfo(info)
+end)
+remotes.ShopResult.OnClientEvent:Connect(function(result)
+	if lobbyOk then
+		ShopUI.result(result)
 	end
 end)
 remotes.Notice.OnClientEvent:Connect(function(text: string)

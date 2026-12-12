@@ -167,6 +167,7 @@ local function grantCards(data: ProfileData, id: string, count: number)
 		data.NewCards[id] = true
 	end
 end
+Progress.grantCards = grantCards
 
 -- Verwerkt de uitslag: trofeeën, goud, kroonkist, een kist uit de vaste volgorde en een nieuwe arena.
 function Progress.battleResult(

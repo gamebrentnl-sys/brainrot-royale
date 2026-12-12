@@ -64,6 +64,7 @@ export type Callbacks = {
 	onCrown: () -> (),
 	onSlot: (index: number) -> (),
 	onShop: () -> (),
+	onPass: () -> (),
 	onDaily: () -> (),
 	onGift: () -> (),
 	onSettings: () -> (),
@@ -137,6 +138,9 @@ type SideButton = {
 local sideCanvas: Frame
 local dailyButton: SideButton
 local giftButton: SideButton
+-- Rechts naast de arena: winkel en Aura Pass.
+local shopButton: SideButton
+local passButton: SideButton
 
 ---------------------------------------------------------------------------
 -- Hulpjes
@@ -429,8 +433,15 @@ local function buildBackground()
 end
 
 -- Ronde knop met 3D-icoon, label en een pil eronder (mockup-beloningen.png, links naast de arena).
-local function buildSideButton(y: number, name: string, iconPiece: string, label: string, onClick: () -> ()): SideButton
-	local face = pressable(sideCanvas, name, 22, y, 150, 196, onClick)
+local function buildSideButton(
+	y: number,
+	name: string,
+	iconPiece: string,
+	label: string,
+	onClick: () -> (),
+	x: number?
+): SideButton
+	local face = pressable(sideCanvas, name, x or 22, y, 150, 196, onClick)
 	local rays = image(face, "rays", -40, -45, 230, 230, nil, 0)
 	rays.ImageColor3 = Color3.fromRGB(255, 243, 160)
 	rays.ImageTransparency = 0.3
@@ -449,6 +460,8 @@ local function buildSideButtons()
 	sideCanvas = canvas(homeLayer, "SideButtons", 800, 0, 2)
 	dailyButton = buildSideButton(336, "DailyButton", "calendar", "Dagelijks", cb.onDaily)
 	giftButton = buildSideButton(566, "GiftButton", "gift", "Cadeau", cb.onGift)
+	shopButton = buildSideButton(336, "ShopButton", "gem_pile", "Winkel", cb.onShop, W - 172)
+	passButton = buildSideButton(566, "PassButton", "medal", "Aura Pass", cb.onPass, W - 172)
 end
 
 local function buildHome(column: Frame)
@@ -820,6 +833,16 @@ function HomeScreen.updateRewards()
 	end
 end
 
+-- Winkel en Aura Pass op de rechter zijknoppen. `shopFree` = gratis deal ligt klaar,
+-- `passReady` = aantal pas-beloningen dat je kunt pakken.
+function HomeScreen.setShopState(shopFree: boolean, shopSub: string, passReady: number, passSub: string)
+	if not shopButton then
+		return
+	end
+	setSide(shopButton, shopFree, if shopFree then "Gratis!" else shopSub, "!")
+	setSide(passButton, passReady > 0, if passReady > 0 then "Pak!" else passSub, tostring(passReady))
+end
+
 function HomeScreen.refresh(data: Progression.ProfileData, badgeCount: number)
 	levelText:set(tostring(data.KingLevel))
 	local xpNeeded = Progression.KingXp[data.KingLevel]
@@ -891,14 +914,16 @@ function HomeScreen.step(_dt: number)
 		end
 	end
 	free.Chest.Rotation = if free.Ready then wobble(t, 0.9) else 0
-	for i, side in { dailyButton, giftButton } do
+	for i, side in { dailyButton, giftButton, shopButton, passButton } do
 		side.Icon.Rotation = if side.Ready then wobble(t, 0.5 + i * 0.6) else 0
 		if side.Ready then
 			side.Rays.Rotation = (t * 25) % 360
 		end
 	end
 	crown.Chest.Rotation = if crown.Ready then wobble(t, 1.3) else 0
-	for _, badge in { free.Badge, crown.Badge, deckBadge, dailyButton.Badge, giftButton.Badge } do
+	for _, badge in
+		{ free.Badge, crown.Badge, deckBadge, dailyButton.Badge, giftButton.Badge, shopButton.Badge, passButton.Badge }
+	do
 		if badge.Visible then
 			badge.Rotation = math.sin(t * 4) * 4
 		end

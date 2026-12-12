@@ -19,6 +19,7 @@ local Matchmaking = require(script.Parent.Matchmaking)
 local PlayerData = require(script.Parent.PlayerData)
 local Progress = require(script.Parent.Progress)
 local ServerTypes = require(script.Parent.ServerTypes)
+local ShopServer = require(script.Parent.ShopServer)
 
 type Battle = ServerTypes.Battle
 -- Geen poppetjes: je bent de "generaal" die van bovenaf kijkt.
@@ -207,6 +208,8 @@ local function finishSide(match: Match, side: number, player: Player, result: st
 		Deck = table.clone(sides[side].Deck),
 		OppDeck = table.clone(sides[3 - side].Deck),
 	}, sides[side].Plays)
+	-- VIP-goud en Aura Pass XP (past `rewards` aan voor het eindscherm).
+	ShopServer.onBattle(player, data, result, sides[side].Crowns, rewards)
 	Leaderboard.submit(player, data.Trophies)
 	PlayerData.push(player)
 	return rewards
@@ -270,6 +273,7 @@ Players.PlayerRemoving:Connect(function(player)
 		end
 	end
 	leaveMatch(player)
+	ShopServer.playerRemoving(player)
 	Leaderboard.flush(player)
 	PlayerData.release(player)
 	lastAction[player] = nil
@@ -337,6 +341,7 @@ end)
 ----------------------------------------------------------------------------------------------------
 
 PlayerData.init(remotes.ProfileData)
+ShopServer.init(remotes)
 
 local function onlineEntries(): { Leaderboard.Entry }
 	local list: { Leaderboard.Entry } = {}
@@ -378,7 +383,15 @@ end
 local function onPlayerAdded(player: Player)
 	PlayerData.load(player, function(_, data)
 		Progress.refresh(data, os.time())
+		ShopServer.refresh(player, data, os.time())
 		PlayerData.push(player)
+		task.spawn(function()
+			-- Winkelregels voor deze speler (NL/BE, VIP). Yields, dus los van de rest.
+			ShopServer.playerAdded(player, data)
+			if player.Parent then
+				PlayerData.push(player)
+			end
+		end)
 		Leaderboard.submit(player, data.Trophies)
 		onArrived(player)
 	end)
@@ -420,7 +433,7 @@ task.spawn(function()
 end)
 
 -- Alle knoppen in de lobby komen hier binnen. Controleer alles: de client kan liegen.
-remotes.LobbyAction.OnServerEvent:Connect(function(player: Player, action: unknown, a: unknown, b: unknown)
+remotes.LobbyAction.OnServerEvent:Connect(function(player: Player, action: unknown, a: unknown, b: unknown, c: unknown)
 	if typeof(action) ~= "string" then
 		return
 	end
@@ -436,6 +449,7 @@ remotes.LobbyAction.OnServerEvent:Connect(function(player: Player, action: unkno
 	end
 	local time = os.time()
 	Progress.refresh(data, time)
+	ShopServer.refresh(player, data, time)
 
 	local ok, err = true, nil :: string?
 	local reward: BattleTypes.ChestReward? = nil
@@ -463,6 +477,9 @@ remotes.LobbyAction.OnServerEvent:Connect(function(player: Player, action: unkno
 	elseif action == "UnlockChest" then
 		if typeof(a) == "number" then
 			ok, err = Progress.startUnlock(data, a, time)
+			if ok then
+				ShopServer.afterUnlock(player, data, a, time)
+			end
 		end
 	elseif action == "OpenChest" then
 		if typeof(a) == "number" then
@@ -481,6 +498,12 @@ remotes.LobbyAction.OnServerEvent:Connect(function(player: Player, action: unkno
 		end
 		if result then
 			remotes.RewardClaimed:FireClient(player, result)
+		end
+	elseif action == "Shop" then
+		local shopResult
+		ok, err, shopResult = ShopServer.action(player, data, a, b, c, time)
+		if shopResult then
+			remotes.ShopResult:FireClient(player, shopResult)
 		end
 	elseif action == "SetSettings" then
 		ok = Progress.setSettings(data, a)
@@ -544,7 +567,7 @@ task.spawn(function()
 		local time = os.time()
 		for _, p in Players:GetPlayers() do
 			local data = PlayerData.get(p)
-			if data and Progress.addPlaytime(data, dt, time) then
+			if data and (Progress.addPlaytime(data, dt, time) or ShopServer.refresh(p, data, time)) then
 				PlayerData.push(p)
 			end
 		end
