@@ -1,5 +1,5 @@
 --!strict
--- Bouwt de arena op het scherm van de speler (client) met onderdelen (Parts): een plein van grote warme stenen platen,
+-- Bouwt de arena op het scherm van de speler (client) met onderdelen (Parts): een gras-dambord per tegel met zandpaden,
 -- een gloeiende Aura-stroom met bruggen, stenen muurtjes, decoratie eromheen en zes blokvormige torens.
 -- De koningstoren heeft een groot roze brein met een kroon (dat is het "koning-brein" van Brainrot Royale).
 -- Alles is van simpele vormen gemaakt; later kunnen we onderdelen vervangen door echte 3D-modellen uit Studio.
@@ -50,10 +50,11 @@ local COLORS = {
 	Stone = Color3.fromRGB(232, 214, 186),
 	StoneMid = Color3.fromRGB(196, 172, 144),
 	StoneDark = Color3.fromRGB(126, 104, 92),
-	FloorA = Color3.fromRGB(198, 150, 114),
-	FloorB = Color3.fromRGB(186, 138, 106),
-	FloorLight = Color3.fromRGB(218, 176, 136),
-	Mortar = Color3.fromRGB(104, 76, 66),
+	-- Speelveld: gras-dambord (twee tinten die ~7% verschillen) en zandpaden in twee tinten.
+	CheckerA = Color3.fromRGB(122, 190, 72),
+	CheckerB = Color3.fromRGB(110, 176, 64),
+	PathA = Color3.fromRGB(226, 194, 132),
+	PathB = Color3.fromRGB(212, 178, 116),
 	Aura = Color3.fromRGB(196, 84, 255),
 	AuraLight = Color3.fromRGB(255, 176, 255),
 	AuraBed = Color3.fromRGB(52, 20, 78),
@@ -620,23 +621,52 @@ function ArenaBuilder.build(origin: Vector3, name: string): Folder
 	ground.Name = "Ground"
 	ground.Parent = folder
 
-	-- De grond volgt precies het speelraster (18 x 32 tegels, zoals in het genre): elke tegel is één stenen
-	-- plaat, om en om een fractie lichter en donkerder (een zacht dambordpatroon, zonder voegen).
-	-- Zo zie je altijd waar een tegel ligt, zonder dat het een hard raster wordt.
+	-- De grond volgt precies het speelraster (18 x 32 tegels), zoals in het genre: gras in een zacht dambord
+	-- (elke tegel om en om een tint lichter of donkerder, geen voegen), zandpaden van 3 tegels breed van elke
+	-- zijtoren naar zijn brug, en een stenen plein rond de koningstoren. Alles ligt precies op hele tegels.
 	local random = Random.new(42)
 	local halves = { { 0, riverMin }, { riverMax, l } }
+	local function surface(tx: number, ty: number): string
+		local localY = if ty < riverMin then ty else l - 1 - ty
+		-- Pad: kolommen 2-4 en 13-15, van vlak voor de zijtoren tot aan de rivier.
+		if (tx >= 2 and tx <= 4 or tx >= 13 and tx <= 15) and localY >= 8 then
+			return "Path"
+		end
+		-- Plein rond de koningstoren: kolommen 6-11, rijen 0-5.
+		if tx >= 6 and tx <= 11 and localY <= 5 then
+			return "Plaza"
+		end
+		return "Grass"
+	end
+	type Surface = { A: Color3, B: Color3, Material: Enum.Material }
+	local PALETTE: { [string]: Surface } = {
+		Grass = { A = COLORS.CheckerA, B = COLORS.CheckerB, Material = Enum.Material.Grass },
+		Path = { A = COLORS.PathA, B = COLORS.PathB, Material = Enum.Material.Sand },
+		Plaza = { A = COLORS.Stone, B = COLORS.StoneMid, Material = Enum.Material.Slate },
+	}
 	for _, half in halves do
-		local under = rect(ground, "Mortar", origin, 0, w, half[1], half[2], 0, 2, COLORS.Mortar, Enum.Material.Slate)
+		local under = rect(ground, "Under", origin, 0, w, half[1], half[2], 0, 2, COLORS.CheckerB, Enum.Material.Grass)
 		under.CastShadow = false
 		for ty = half[1], half[2] - 1 do
 			for tx = 0, w - 1 do
-				local light = (tx + ty) % 2 == 0
-				local color = (if light then COLORS.FloorA else COLORS.FloorB):Lerp(
-					COLORS.FloorLight,
-					random:NextNumber(0, 0.08)
+				local kind = surface(tx, ty)
+				local palette = PALETTE[kind]
+				local color = if (tx + ty) % 2 == 0 then palette.A else palette.B
+				-- Stenen pleintegels hebben een dunne voeg, gras en zand niet.
+				local gap = if kind == "Plaza" then 0.05 else 0
+				local tile = rect(
+					ground,
+					kind,
+					origin,
+					tx + gap,
+					tx + 1 - gap,
+					ty + gap,
+					ty + 1 - gap,
+					if kind == "Grass" then 0.1 elseif kind == "Path" then 0.11 else 0.14,
+					0.4,
+					color,
+					palette.Material
 				)
-				local tile =
-					rect(ground, "Tile", origin, tx, tx + 1, ty, ty + 1, 0.1, 0.4, color, Enum.Material.Concrete)
 				tile.CastShadow = false
 			end
 		end

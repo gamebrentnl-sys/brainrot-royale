@@ -98,7 +98,7 @@ local function showZone(cardId: string)
 
 	local troop = card.Troop
 	if troop then
-		local white = Color3.fromRGB(255, 255, 255)
+		-- Zoals in het genre: alleen waar het níet mag kleurt rood; je eigen veld blijft gewoon zichtbaar.
 		local red = Color3.fromRGB(220, 40, 50)
 		for row = 0, ArenaLayout.Length - 1 do
 			local y = row + 0.5
@@ -112,12 +112,8 @@ local function showZone(cardId: string)
 				elseif not forbidden and runStart ~= nil then
 					local startCol: number = runStart
 					local center = ArenaLayout.toWorld(o, (startCol + col) / 2, y, 0.32)
-					plainPart(folder, Vector3.new((col - startCol) * TILE, 0.1, TILE), CFrame.new(center), red, 0.6)
+					plainPart(folder, Vector3.new((col - startCol) * TILE, 0.1, TILE), CFrame.new(center), red, 0.55)
 					runStart = nil
-				end
-				if allowed then
-					local center = ArenaLayout.toWorld(o, col + 0.5, y, 0.32)
-					plainPart(folder, Vector3.new(TILE * 0.88, 0.1, TILE * 0.88), CFrame.new(center), white, 0.72)
 				end
 			end
 		end
