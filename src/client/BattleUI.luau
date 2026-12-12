@@ -18,6 +18,7 @@ local Cards = require(ReplicatedStorage.Shared.Cards)
 local GameConfig = require(ReplicatedStorage.Shared.GameConfig)
 local CharacterModels = require(script.Parent.CharacterModels)
 local Hud = require(script.Parent.Hud)
+local ResultScreen = require(script.Parent.ResultScreen)
 local UIKit = require(script.Parent.UIKit)
 
 local BattleUI = {}
@@ -32,7 +33,6 @@ local layoutChanged = Instance.new("BindableEvent")
 BattleUI.LayoutChanged = layoutChanged.Event
 
 local C = UIKit.Colors
-local F = UIKit.Fonts
 local MAX_AURA = GameConfig.Battle.MaxAura
 
 -- Ontwerpmaten (mockup-pixels).
@@ -92,16 +92,6 @@ local shownCrowns = { 0, 0 }
 local banner: { Holder: Frame, Text: Hud.Text }? = nil
 local toastFrame: Frame? = nil
 local toastText: Hud.Text? = nil
-local result: {
-	Frame: Frame,
-	Rays: Frame,
-	Title: TextLabel,
-	TitleGradient: UIGradient,
-	Crowns: { Frame },
-	Score: TextLabel,
-	Button: TextButton,
-}? =
-	nil
 local blur: BlurEffect? = nil
 local timeAlarm: UIStroke? = nil
 local alarmOn = false
@@ -497,72 +487,10 @@ local function buildOverlays(root: ScreenGui, column: Frame, onRematch: () -> ()
 	toastFrame = toast
 	toastText = t
 
-	-- Eindscherm.
-	local frame = UIKit.frame(root, "Result", UDim2.fromScale(1, 1), UDim2.fromScale(0, 0), Color3.new(0, 0, 0))
-	frame.BackgroundTransparency = 1
-	frame.Visible = false
-	frame.ZIndex = 20
-	frame.Active = true
-
-	local rays = UIKit.frame(frame, "Rays", UDim2.fromScale(1.2, 1.2), UDim2.fromScale(0.5, 0.3))
-	rays.AnchorPoint = Vector2.new(0.5, 0.5)
-	rays.SizeConstraint = Enum.SizeConstraint.RelativeXX
-	for i = 0, 11 do
-		local rayHolder = UIKit.frame(rays, "Ray", UDim2.fromScale(1, 1), UDim2.fromScale(0, 0))
-		rayHolder.Rotation = i * 30
-		local beam = UIKit.frame(rayHolder, "Beam", UDim2.fromScale(0.08, 0.5), UDim2.fromScale(0.46, 0), C.White)
-		local beamFade = Instance.new("UIGradient")
-		beamFade.Rotation = 90
-		beamFade.Transparency = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 1),
-			NumberSequenceKeypoint.new(0.6, 0.7),
-			NumberSequenceKeypoint.new(1, 0.85),
-		})
-		beamFade.Parent = beam
-	end
-
-	local title = UIKit.text(frame, "", UDim2.fromScale(0.92, 0.11), UDim2.fromScale(0.5, 0.24), F.Title, 4)
-	title.AnchorPoint = Vector2.new(0.5, 0.5)
-	local titleGradient = UIKit.gradient(title, C.Gold, C.GoldDark)
-
-	local crownRow = UIKit.frame(frame, "Crowns", UDim2.fromScale(0.6, 0.1), UDim2.fromScale(0.5, 0.37))
-	crownRow.AnchorPoint = Vector2.new(0.5, 0.5)
-	local layout = Instance.new("UIListLayout")
-	layout.FillDirection = Enum.FillDirection.Horizontal
-	layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
-	layout.VerticalAlignment = Enum.VerticalAlignment.Center
-	layout.Padding = UDim.new(0.03, 0)
-	layout.Parent = crownRow
-	local crowns: { Frame } = {}
-	for i = 1, 3 do
-		local crown = UIKit.crown(crownRow, UDim2.fromScale(0.3, 1), UDim2.fromScale(0, 0))
-		crown.LayoutOrder = i
-		crowns[i] = crown
-	end
-
-	local score = UIKit.text(frame, "", UDim2.fromScale(0.8, 0.05), UDim2.fromScale(0.5, 0.47), F.Body, 2)
-	score.AnchorPoint = Vector2.new(0.5, 0.5)
-
-	-- Terug naar de lobby (daar zie je je nieuwe trofeeën en kist).
-	local button = UIKit.button(frame, "OK", C.Green, C.GreenDark)
-	button.AnchorPoint = Vector2.new(0.5, 0.5)
-	button.Position = UDim2.fromScale(0.5, 0.82)
-	button.Size = UDim2.fromScale(0.5, 0.09)
-	UIKit.aspect(button, 3.4)
-	button.Activated:Connect(function()
-		frame.Visible = false
+	-- Eindscherm (v3, ResultScreen.luau). OK = terug naar de lobby.
+	ResultScreen.build(column, function()
 		onRematch()
 	end)
-
-	result = {
-		Frame = frame,
-		Rays = rays,
-		Title = title,
-		TitleGradient = titleGradient,
-		Crowns = crowns,
-		Score = score,
-		Button = button,
-	}
 end
 
 function BattleUI.init(playerGui: PlayerGui, onRematch: () -> ())
@@ -726,10 +654,7 @@ function BattleUI.init(playerGui: PlayerGui, onRematch: () -> ())
 			alarm.Transparency = if alarmOn then 0.35 + math.abs(math.sin(os.clock() * 4)) * 0.6 else 1
 		end
 
-		local r = result
-		if r and r.Frame.Visible then
-			r.Rays.Rotation += dt * 10
-		end
+		ResultScreen.step(dt)
 	end)
 end
 
@@ -911,10 +836,8 @@ end
 
 -- Begin van een gevecht. `event` (van de server) geeft naam, arena en torenlevels van de tegenstander.
 function BattleUI.showStart(event: BattleTypes.BattleEvent?)
-	local r = result
-	if r then
-		r.Frame.Visible = false
-	end
+	ResultScreen.hide()
+	ResultScreen.setNames(event and event.opponentName or "Bot", event and event.arenaTitle or "")
 	local b = blur
 	if b then
 		UIKit.tween(b, 0.3, { Size = 0 })
@@ -936,61 +859,20 @@ function BattleUI.showStart(event: BattleTypes.BattleEvent?)
 end
 
 function BattleUI.showResult(outcome: string, crowns: { number })
-	local r = result
-	if not r then
-		return
-	end
 	local b = banner
 	if b then
 		b.Holder.Visible = false
 	end
-
-	local mine, theirs = crowns[1] or 0, crowns[2] or 0
-	if outcome == "win" then
-		r.Title.Text = "GEWONNEN!"
-		r.TitleGradient.Color = ColorSequence.new(Color3.fromRGB(255, 240, 120), C.GoldDark)
-	elseif outcome == "lose" then
-		r.Title.Text = "VERLOREN"
-		r.TitleGradient.Color = ColorSequence.new(Color3.fromRGB(255, 150, 150), Color3.fromRGB(200, 50, 70))
-	else
-		r.Title.Text = "GELIJKSPEL"
-		r.TitleGradient.Color = ColorSequence.new(Color3.fromRGB(220, 235, 255), Color3.fromRGB(120, 160, 230))
-	end
-	r.Score.Text = `Jij {mine}  -  {theirs} Bot`
-
-	-- Opbouw: donker scherm, titel ploft erin, kronen één voor één, dan de knop.
-	r.Frame.Visible = true
-	r.Frame.BackgroundTransparency = 1
-	UIKit.tween(r.Frame, 0.4, { BackgroundTransparency = 0.4 })
 	local bl = blur
 	if bl then
 		UIKit.tween(bl, 0.4, { Size = 14 })
 	end
-	for _, ray in r.Rays:GetChildren() do
-		local beam = ray:FindFirstChild("Beam")
-		if beam and beam:IsA("Frame") then
-			beam.BackgroundColor3 = if outcome == "win" then C.Gold else Color3.fromRGB(160, 170, 210)
-		end
-	end
-	UIKit.pop(r.Title, 2.6, 0.5)
-	for i, crown in r.Crowns do
-		UIKit.setCrown(crown, false)
-		if i <= mine then
-			task.delay(0.35 + i * 0.3, function()
-				UIKit.setCrown(crown, true)
-				UIKit.pop(crown, 2.4, 0.4)
-			end)
-		end
-	end
-	r.Score.TextTransparency = 1
-	task.delay(0.4, function()
-		UIKit.tween(r.Score, 0.3, { TextTransparency = 0 })
-	end)
-	r.Button.Visible = false
-	task.delay(0.6 + mine * 0.3, function()
-		r.Button.Visible = true
-		UIKit.pop(r.Button, 0.4, 0.4)
-	end)
+	ResultScreen.show(outcome, crowns)
+end
+
+-- Beloningen van het gevecht (trofeeën, goud, kist) op het eindscherm.
+function BattleUI.showRewards(rewards: BattleTypes.BattleRewards?)
+	ResultScreen.setRewards(rewards)
 end
 
 function BattleUI.getGui(): ScreenGui?

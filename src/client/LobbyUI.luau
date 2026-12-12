@@ -5,6 +5,8 @@
 --  * op Gevecht: je trofeeën, je arena (tik voor alle arena's), de grote GEVECHT-knop,
 --    de gratis kist, de kroonkist en je 4 kistplekken.
 -- Achter de UI staat een echte 3D-arena (LobbyScene). Alle getallen komen van de server (ProfileClient).
+-- Bovenbalk, Gevecht-pagina en onderbalk zijn v3-stijl en staan in HomeScreen.luau (mockup-pixels);
+-- de kaartenpagina, ranglijst en pop-ups staan hier nog op het oude 420-brede canvas.
 
 local GuiService = game:GetService("GuiService")
 local Lighting = game:GetService("Lighting")
@@ -16,6 +18,8 @@ local BattleTypes = require(ReplicatedStorage.Shared.BattleTypes)
 local Progression = require(ReplicatedStorage.Shared.Progression)
 local ChestReveal = require(script.Parent.ChestReveal)
 local DeckPage = require(script.Parent.DeckPage)
+local HomeScreen = require(script.Parent.HomeScreen)
+local Hud = require(script.Parent.Hud)
 local LobbyArt = require(script.Parent.LobbyArt)
 local LobbyScene = require(script.Parent.LobbyScene)
 local ProfileClient = require(script.Parent.ProfileClient)
@@ -27,46 +31,16 @@ local L = LobbyArt.Colors
 local LobbyUI = {}
 
 local WIDTH = 420 -- ontwerpbreedte; alles schaalt mee met de kolom
-local TAB_HEIGHT = 78
+local TAB_HEIGHT = 84 -- onderbalk (HomeScreen.NavHeight = 216 mockup-px) in 420-breed-maten
 local TABS = { "Kaarten", "Gevecht", "Ranglijst" }
-
-type ChestSlotView = {
-	Button: TextButton,
-	Plate: Frame,
-	ChestHolder: Frame,
-	Chest: Frame?,
-	Kind: string,
-	Top: TextLabel,
-	Bottom: TextLabel,
-	GemIcon: Frame,
-	Empty: TextLabel,
-}
 
 local gui: ScreenGui
 local canvas: Frame
 local overlay: Frame
 local pageHolder: Frame
 local pages: { Frame } = {}
-local tabButtons: { { Button: TextButton, Face: Frame, Label: TextLabel, Badge: Frame } } = {}
+local overlayCanvas: Frame
 local onBattle: () -> () = function() end
-
--- Bovenbalk
-local kingShield: TextLabel
-local nameLabel: TextLabel
-local xpBar: LobbyArt.Bar
-local goldLabel: TextLabel
-local gemLabel: TextLabel
-
--- Gevecht-pagina
-local trophyLabel: TextLabel
-local arenaBanner: Frame
-local arenaNumber: TextLabel
-local arenaName: TextLabel
-local arenaBar: LobbyArt.Bar
-local battleButton: TextButton
-local slotViews: { ChestSlotView } = {}
-local freeChest: { Button: TextButton, Label: TextLabel, Badge: Frame, BadgeText: TextLabel }
-local crownChest: { Button: TextButton, Label: TextLabel, Bar: LobbyArt.Bar }
 
 -- Ranglijst
 local rankList: ScrollingFrame
@@ -127,14 +101,7 @@ local function selectTab(index: number, instant: boolean?)
 	else
 		UIKit.tween(pageHolder, 0.28, { Position = goal }, Enum.EasingStyle.Quint)
 	end
-	for i, tab in tabButtons do
-		local active = i == index
-		LobbyArt.setButtonColor(tab.Face, if active then L.Yellow else L.BlueDark)
-		tab.Label.TextColor3 = if active then C.White else Color3.fromRGB(190, 205, 255)
-		UIKit.tween(tab.Button, 0.15, {
-			Size = UDim2.fromOffset(if active then 150 else 124, if active then 62 else 52),
-		}, Enum.EasingStyle.Back)
-	end
+	HomeScreen.selectTab(index, instant)
 	if index ~= 1 then
 		DeckPage.cancelSwap()
 	end
@@ -143,78 +110,6 @@ local function selectTab(index: number, instant: boolean?)
 		rankStatus.Visible = #rankList:GetChildren() <= 1
 		ProfileClient.send("Leaderboard")
 	end
-end
-
-local function buildTabBar()
-	local bar = UIKit.frame(canvas, "Tabs", UDim2.new(1, 0, 0, TAB_HEIGHT), UDim2.new(0, 0, 1, -TAB_HEIGHT), C.Ink)
-	bar.BackgroundTransparency = 0.2
-	bar.ZIndex = 30
-	UIKit.gradient(bar, Color3.fromRGB(40, 50, 110), C.Ink)
-	local line = UIKit.frame(bar, "Line", UDim2.new(1, 0, 0, 2), UDim2.fromScale(0, 0), C.White)
-	line.BackgroundTransparency = 0.7
-	line.ZIndex = 31
-	for i, name in TABS do
-		local button, face, label = LobbyArt.button(
-			bar,
-			string.upper(name),
-			L.BlueDark,
-			LobbyArt.shade(L.BlueDark, 0.4),
-			UDim2.fromOffset(124, 52),
-			UDim2.new(0, 70 + (i - 1) * 140, 0.5, -4),
-			16
-		)
-		local badge = UIKit.frame(button, "Badge", UDim2.fromOffset(26, 26), UDim2.new(1, 4, 0, -8), C.White)
-		badge.AnchorPoint = Vector2.new(1, 0)
-		badge.ZIndex = button.ZIndex + 10
-		badge.Visible = false
-		UIKit.round(badge)
-		UIKit.stroke(badge, 2)
-		UIKit.gradient(badge, Color3.fromRGB(255, 120, 120), L.RedDark)
-		local badgeText = LobbyArt.label(badge, "", UDim2.fromScale(1, 1), UDim2.fromScale(0, 0), 14)
-		badgeText.Name = "Count"
-		button.Activated:Connect(function()
-			selectTab(i)
-		end)
-		tabButtons[i] = { Button = button, Face = face, Label = label, Badge = badge }
-	end
-end
-
-----------------------------------------------------------------------------------------------------
--- Bovenbalk
-----------------------------------------------------------------------------------------------------
-
-local topBar: Frame
-
-local function buildTopBar()
-	local bar = UIKit.frame(canvas, "TopBar", UDim2.new(1, 0, 0, 52), UDim2.fromOffset(0, 0))
-	bar.ZIndex = 30
-	topBar = bar
-	local back = UIKit.frame(bar, "Shade", UDim2.new(1, 0, 1, 20), UDim2.fromOffset(0, -10), C.Ink)
-	back.ZIndex = 30
-	local fade = Instance.new("UIGradient")
-	fade.Rotation = 90
-	fade.Transparency = NumberSequence.new(0.35, 1)
-	fade.Parent = back
-
-	local _, shieldText = LobbyArt.levelShield(bar, 1, 40, UDim2.fromOffset(30, 26))
-	kingShield = shieldText
-	nameLabel =
-		LobbyArt.label(bar, Players.LocalPlayer.DisplayName, UDim2.fromOffset(150, 22), UDim2.fromOffset(56, 4), 17)
-	nameLabel.TextXAlignment = Enum.TextXAlignment.Left
-	nameLabel.ZIndex = 33
-	xpBar = LobbyArt.bar(bar, UDim2.fromOffset(120, 16), UDim2.fromOffset(56, 29), L.Blue, 10)
-	xpBar.Root.ZIndex = 31
-
-	local goldPill, goldValue = LobbyArt.pill(bar, 112, UDim2.new(1, -228, 0, 11))
-	goldPill.ZIndex = 31
-	goldValue.ZIndex = 34
-	LobbyArt.coin(goldPill, 30, UDim2.fromOffset(6, 15)).ZIndex = 35
-	goldLabel = goldValue
-	local gemPill, gemValue = LobbyArt.pill(bar, 100, UDim2.new(1, -108, 0, 11))
-	gemPill.ZIndex = 31
-	gemValue.ZIndex = 34
-	LobbyArt.gem(gemPill, 32, UDim2.fromOffset(6, 15)).ZIndex = 35
-	gemLabel = gemValue
 end
 
 ----------------------------------------------------------------------------------------------------
@@ -462,331 +357,47 @@ end
 -- Gevecht-pagina
 ----------------------------------------------------------------------------------------------------
 
-local function makeChestSlot(parent: Frame, index: number): ChestSlotView
-	local button = Instance.new("TextButton")
-	button.Name = "ChestSlot" .. index
-	button.Text = ""
-	button.AutoButtonColor = false
-	button.BackgroundTransparency = 1
-	button.Size = UDim2.fromOffset(96, 112)
-	button.ZIndex = 10
-	button.Parent = parent
-	local plate = UIKit.frame(button, "Plate", UDim2.fromScale(1, 1), UDim2.fromScale(0, 0), C.Ink)
-	plate.BackgroundTransparency = 0.35
-	plate.ZIndex = 10
-	UIKit.corner(plate, 8)
-	UIKit.stroke(plate, 2, C.White, 0.75)
-	local holder = UIKit.frame(button, "ChestHolder", UDim2.fromOffset(70, 70), UDim2.new(0.5, 0, 0, 44))
-	holder.AnchorPoint = Vector2.new(0.5, 0.5)
-	holder.ZIndex = 11
-	local top = LobbyArt.label(button, "", UDim2.new(1, -6, 0, 18), UDim2.fromOffset(3, 4), 13)
-	top.ZIndex = 20
-	local bottom = LobbyArt.label(button, "", UDim2.new(1, -6, 0, 20), UDim2.new(0, 3, 1, -26), 15)
-	bottom.ZIndex = 20
-	local gemIcon = LobbyArt.gem(button, 20, UDim2.new(0, 18, 1, -16))
-	gemIcon.ZIndex = 21
-	gemIcon.Visible = false
-	local empty = LobbyArt.label(button, "Kistplek", UDim2.new(1, -8, 1, 0), UDim2.fromOffset(4, 0), 14)
-	empty.TextColor3 = Color3.fromRGB(170, 180, 220)
-	empty.TextTransparency = 0.3
-	empty.ZIndex = 20
-	button.Activated:Connect(function()
-		local data = ProfileClient.get()
-		local slot = data and data.Chests[index]
-		if not slot or slot.Kind == "" then
-			return
-		end
-		if slot.UnlockAt > 0 and ProfileClient.now() >= slot.UnlockAt then
-			ProfileClient.send("OpenChest", index)
-		else
-			openChestInfo(index)
-		end
-	end)
-	return {
-		Button = button,
-		Plate = plate,
-		ChestHolder = holder,
-		Chest = nil,
-		Kind = "",
-		Top = top,
-		Bottom = bottom,
-		GemIcon = gemIcon,
-		Empty = empty,
-	}
-end
-
-local function buildBattlePage(page: Frame)
-	-- Trofeeën bovenaan, tik = alle arena's.
-	local trophyButton = Instance.new("TextButton")
-	trophyButton.Name = "Trophies"
-	trophyButton.Text = ""
-	trophyButton.AutoButtonColor = false
-	trophyButton.BackgroundTransparency = 1
-	trophyButton.Size = UDim2.fromOffset(150, 40)
-	trophyButton.AnchorPoint = Vector2.new(0.5, 0)
-	trophyButton.Position = UDim2.new(0.5, 0, 0, 62)
-	trophyButton.ZIndex = 10
-	trophyButton.Parent = page
-	local trophyPill = UIKit.hudBox(trophyButton, "Pill", UDim2.fromScale(1, 1), UDim2.fromScale(0, 0))
-	trophyPill.ZIndex = 10
-	LobbyArt.trophy(trophyPill, 36, UDim2.fromOffset(24, 19))
-	trophyLabel = LobbyArt.label(trophyPill, "0", UDim2.new(1, -52, 1, 0), UDim2.fromOffset(46, 0), 22, 2)
-	trophyLabel.TextXAlignment = Enum.TextXAlignment.Left
-	trophyLabel.TextColor3 = Color3.fromRGB(255, 230, 110)
-	trophyButton.Activated:Connect(openArenaRoad)
-
-	-- Arenabanner.
-	local bannerButton = Instance.new("TextButton")
-	bannerButton.Name = "ArenaBanner"
-	bannerButton.Text = ""
-	bannerButton.AutoButtonColor = false
-	bannerButton.BackgroundTransparency = 1
-	bannerButton.Size = UDim2.fromOffset(340, 96)
-	bannerButton.AnchorPoint = Vector2.new(0.5, 0)
-	bannerButton.Position = UDim2.new(0.5, 0, 0, 112)
-	bannerButton.ZIndex = 10
-	bannerButton.Parent = page
-	local banner = UIKit.plate(bannerButton, "Plate", UDim2.fromScale(1, 1), UDim2.fromScale(0, 0), L.Blue, 0.15)
-	banner.ZIndex = 10
-	arenaBanner = banner
-	arenaNumber = LobbyArt.label(banner, "ARENA 1", UDim2.new(1, 0, 0, 18), UDim2.fromOffset(0, 8), 14)
-	arenaNumber.TextColor3 = Color3.fromRGB(255, 240, 200)
-	arenaName = LobbyArt.label(banner, "", UDim2.new(1, -20, 0, 34), UDim2.fromOffset(10, 26), 28, 3)
-	arenaBar = LobbyArt.bar(banner, UDim2.new(1, -60, 0, 18), UDim2.new(0, 30, 0, 66), C.Gold, 11)
-	bannerButton.Activated:Connect(openArenaRoad)
-
-	-- Gratis kist (links) en kroonkist (rechts) naast de gevechtsknop.
-	local function sideButton(x: number): TextButton
-		local button = Instance.new("TextButton")
-		button.Text = ""
-		button.AutoButtonColor = false
-		button.BackgroundTransparency = 1
-		button.Size = UDim2.fromOffset(88, 92)
-		button.AnchorPoint = Vector2.new(0.5, 0.5)
-		button.Position = UDim2.new(0, x, 1, -TAB_HEIGHT - 196)
-		button.ZIndex = 10
-		button.Parent = page
-		local plate = UIKit.hudBox(button, "Plate", UDim2.fromScale(1, 1), UDim2.fromScale(0, 0))
-		plate.ZIndex = 10
-		return button
-	end
-	local freeButton = sideButton(56)
-	LobbyArt.chest(freeButton, "Free", 58, UDim2.fromOffset(44, 36))
-	local freeLabel = LobbyArt.label(freeButton, "", UDim2.new(1, -4, 0, 18), UDim2.new(0, 2, 1, -22), 12)
-	freeLabel.ZIndex = 20
-	local freeBadge = UIKit.frame(freeButton, "Badge", UDim2.fromOffset(24, 24), UDim2.new(1, 6, 0, -6), C.White)
-	freeBadge.AnchorPoint = Vector2.new(1, 0)
-	freeBadge.ZIndex = 22
-	UIKit.round(freeBadge)
-	UIKit.stroke(freeBadge, 2)
-	UIKit.gradient(freeBadge, Color3.fromRGB(255, 120, 120), L.RedDark)
-	local freeBadgeText = LobbyArt.label(freeBadge, "", UDim2.fromScale(1, 1), UDim2.fromScale(0, 0), 13)
-	freeBadgeText.ZIndex = 23
-	freeButton.Activated:Connect(function()
-		local data = ProfileClient.get()
-		if data and data.FreeChests > 0 then
-			ProfileClient.send("FreeChest")
-		else
-			LobbyUI.toast("Elke 4 uur staat er een gratis kist klaar")
-		end
-	end)
-	freeChest = { Button = freeButton, Label = freeLabel, Badge = freeBadge, BadgeText = freeBadgeText }
-
-	local crownButton = sideButton(WIDTH - 56)
-	LobbyArt.chest(crownButton, "Crown", 58, UDim2.fromOffset(44, 34))
-	local crownBar = LobbyArt.bar(crownButton, UDim2.new(1, -12, 0, 16), UDim2.new(0, 6, 1, -24), C.Gold, 11)
-	crownBar.Root.ZIndex = 18
-	crownBar.Fill.ZIndex = 19
-	crownBar.Label.ZIndex = 21
-	local crownLabel = LobbyArt.label(crownButton, "", UDim2.new(1, -4, 0, 16), UDim2.new(0, 2, 1, -24), 12)
-	crownLabel.ZIndex = 22
-	crownButton.Activated:Connect(function()
-		local data = ProfileClient.get()
-		if data and data.CrownChestAt == 0 and data.CrownCount >= Progression.CrownsForChest then
-			ProfileClient.send("CrownChest")
-		elseif data and data.CrownChestAt > 0 then
-			LobbyUI.toast("Nieuwe kroonkist over " .. ProfileClient.formatLeft(data.CrownChestAt - ProfileClient.now()))
-		else
-			LobbyUI.toast(`Verzamel {Progression.CrownsForChest} kronen in gevechten voor de kroonkist`)
-		end
-	end)
-	crownChest = { Button = crownButton, Label = crownLabel, Bar = crownBar }
-
-	-- De grote gevechtsknop.
-	local button = LobbyArt.button(
-		page,
-		"GEVECHT!",
-		L.Yellow,
-		L.YellowDark,
-		UDim2.fromOffset(200, 82),
-		UDim2.new(0.5, 0, 1, -TAB_HEIGHT - 200),
-		32
-	)
-	battleButton = button
-	button.Activated:Connect(function()
-		if ProfileClient.get() then
-			onBattle()
-		end
-	end)
-
-	-- Vier kistplekken.
-	local row =
-		UIKit.frame(page, "ChestSlots", UDim2.fromOffset(4 * 96 + 3 * 6, 112), UDim2.new(0.5, 0, 1, -TAB_HEIGHT - 10))
-	row.AnchorPoint = Vector2.new(0.5, 1)
-	row.ZIndex = 10
-	local layout = Instance.new("UIListLayout")
-	layout.FillDirection = Enum.FillDirection.Horizontal
-	layout.Padding = UDim.new(0, 6)
-	layout.SortOrder = Enum.SortOrder.LayoutOrder
-	layout.Parent = row
-	for i = 1, Progression.ChestSlots do
-		local view = makeChestSlot(row, i)
-		view.Button.LayoutOrder = i
-		slotViews[i] = view
-	end
-end
-
--- Teksten die elke halve seconde veranderen (aftellen van kisten).
-local function updateTimers()
+local function onSlot(index: number)
 	local data = ProfileClient.get()
-	if not data then
+	local slot = data and data.Chests[index]
+	if not slot or slot.Kind == "" then
 		return
 	end
-	local now = ProfileClient.now()
-	for i, view in slotViews do
-		local slot = data.Chests[i]
-		if not slot or slot.Kind == "" then
-			continue
-		end
-		local kind = Progression.Chests[slot.Kind] or Progression.Chests.Snack
-		view.GemIcon.Visible = false
-		if slot.UnlockAt > 0 and now >= slot.UnlockAt then
-			view.Top.Text = ""
-			view.Bottom.Text = "OPEN!"
-			view.Bottom.TextColor3 = Color3.fromRGB(150, 255, 140)
-			view.Plate.BackgroundColor3 = Color3.fromRGB(40, 120, 60)
-			local s = UIKit.scale(view.ChestHolder)
-			s.Scale = 1 + math.abs(math.sin(os.clock() * 4)) * 0.08
-		elseif slot.UnlockAt > 0 then
-			view.Top.Text = ProfileClient.formatLeft(slot.UnlockAt - now)
-			view.Top.TextColor3 = C.White
-			view.Bottom.Text = tostring(Progression.gemsToOpen(slot.UnlockAt - now))
-			view.Bottom.TextColor3 = C.White
-			view.GemIcon.Visible = true
-			view.Plate.BackgroundColor3 = Color3.fromRGB(30, 70, 150)
-		else
-			view.Top.Text = ProfileClient.formatDuration(Progression.scaled(kind.UnlockTime))
-			view.Top.TextColor3 = Color3.fromRGB(255, 230, 110)
-			view.Bottom.Text = "Openen"
-			view.Bottom.TextColor3 = C.White
-			view.Plate.BackgroundColor3 = C.Ink
-		end
-	end
-
-	-- Gratis kist.
-	if data.FreeChests > 0 then
-		freeChest.Label.Text = "OPEN!"
-		freeChest.Label.TextColor3 = Color3.fromRGB(150, 255, 140)
-		freeChest.Badge.Visible = true
-		freeChest.BadgeText.Text = tostring(data.FreeChests)
+	if slot.UnlockAt > 0 and ProfileClient.now() >= slot.UnlockAt then
+		ProfileClient.send("OpenChest", index)
 	else
-		freeChest.Label.Text = ProfileClient.formatLeft(data.FreeChestAt - now)
-		freeChest.Label.TextColor3 = C.White
-		freeChest.Badge.Visible = false
+		openChestInfo(index)
 	end
+end
 
-	-- Kroonkist.
-	if data.CrownChestAt > 0 then
-		LobbyArt.setBar(crownChest.Bar, 0, "")
-		crownChest.Label.Text = ProfileClient.formatLeft(data.CrownChestAt - now)
-	elseif data.CrownCount >= Progression.CrownsForChest then
-		LobbyArt.setBar(crownChest.Bar, 1, "", C.Green)
-		crownChest.Label.Text = "OPEN!"
+local function onFree()
+	local data = ProfileClient.get()
+	if data and data.FreeChests > 0 then
+		ProfileClient.send("FreeChest")
 	else
-		LobbyArt.setBar(crownChest.Bar, data.CrownCount / Progression.CrownsForChest, "", C.Gold)
-		crownChest.Label.Text = `{data.CrownCount}/{Progression.CrownsForChest}`
+		LobbyUI.toast("Elke 4 uur staat er een gratis kist klaar")
+	end
+end
+
+local function onCrown()
+	local data = ProfileClient.get()
+	if data and data.CrownChestAt == 0 and data.CrownCount >= Progression.CrownsForChest then
+		ProfileClient.send("CrownChest")
+	elseif data and data.CrownChestAt > 0 then
+		LobbyUI.toast("Nieuwe kroonkist over " .. ProfileClient.formatLeft(data.CrownChestAt - ProfileClient.now()))
+	else
+		LobbyUI.toast(`Verzamel {Progression.CrownsForChest} kronen in gevechten voor de kroonkist`)
 	end
 end
 
 -- Alles wat uit het profiel komt opnieuw tonen.
 local function refresh(data: Progression.ProfileData)
-	kingShield.Text = tostring(data.KingLevel)
-	local xpNeeded = Progression.KingXp[data.KingLevel]
-	if xpNeeded then
-		LobbyArt.setBar(xpBar, data.Xp / xpNeeded, `{data.Xp}/{xpNeeded}`)
-	else
-		LobbyArt.setBar(xpBar, 1, "MAX", C.Gold)
-	end
-	goldLabel.Text = tostring(data.Gold)
-	gemLabel.Text = tostring(data.Gems)
-	trophyLabel.Text = tostring(data.Trophies)
-
-	local arena = Progression.arenaFor(data.Trophies)
-	arenaNumber.Text = `ARENA {arena.Index}`
-	arenaName.Text = arena.Name
-	local skin = arenaBanner:FindFirstChild("Skin")
-	if skin and skin:IsA("ImageLabel") then
-		skin.ImageColor3 = arena.Color
-	else
-		local gradient = arenaBanner:FindFirstChildOfClass("UIGradient")
-		if gradient then
-			gradient.Color = ColorSequence.new(LobbyArt.tint(arena.Color, 0.1), LobbyArt.shade(arena.Color, 0.3))
-		end
-	end
-	local nextArena = Progression.Arenas[arena.Index + 1]
-	if nextArena then
-		local span = nextArena.Trophies - arena.Trophies
-		LobbyArt.setBar(
-			arenaBar,
-			(data.Trophies - arena.Trophies) / span,
-			`{data.Trophies}/{nextArena.Trophies} naar {nextArena.Name}`
-		)
-	else
-		LobbyArt.setBar(arenaBar, 1, "Hoogste arena!")
-	end
-
-	for i, view in slotViews do
-		local slot = data.Chests[i]
-		local kind = if slot then slot.Kind else ""
-		if kind ~= view.Kind then
-			view.Kind = kind
-			local old = view.Chest
-			if old then
-				old:Destroy()
-			end
-			view.Chest = nil
-			if kind ~= "" then
-				view.Chest = LobbyArt.chest(view.ChestHolder, kind, 70, UDim2.fromScale(0.5, 0.5))
-				UIKit.pop(view.ChestHolder, 0.3, 0.4)
-			else
-				UIKit.scale(view.ChestHolder).Scale = 1
-			end
-		end
-		view.Empty.Visible = kind == ""
-		view.Top.Visible = kind ~= ""
-		view.Bottom.Visible = kind ~= ""
-		if kind == "" then
-			view.GemIcon.Visible = false
-			view.Plate.BackgroundColor3 = C.Ink
-		end
-	end
-	updateTimers()
-
 	DeckPage.refresh(data)
-	local upgrades = DeckPage.upgradeCount(data)
 	local newCount = 0
 	for _ in data.NewCards do
 		newCount += 1
 	end
-	local deckTab = tabButtons[1]
-	if deckTab then
-		local count = upgrades + newCount
-		deckTab.Badge.Visible = count > 0
-		local text = deckTab.Badge:FindFirstChild("Count")
-		if text and text:IsA("TextLabel") then
-			text.Text = tostring(count)
-		end
-	end
+	HomeScreen.refresh(data, DeckPage.upgradeCount(data) + newCount)
 	LobbyScene.setCrowd(data.Deck)
 end
 
@@ -892,7 +503,12 @@ function LobbyUI.init(playerGui: PlayerGui, battleCallback: () -> ())
 	column.ClipsDescendants = true
 
 	canvas = UIKit.frame(column, "Canvas", UDim2.fromOffset(WIDTH, 800), UDim2.fromScale(0, 0))
+	canvas.ZIndex = 1
 	local scale = UIKit.scale(canvas)
+	-- Pop-ups en meldingen liggen boven de v3-boven- en onderbalk, op een eigen (420-breed) vlak.
+	overlayCanvas = UIKit.frame(column, "OverlayCanvas", UDim2.fromOffset(WIDTH, 800), UDim2.fromScale(0, 0))
+	overlayCanvas.ZIndex = 10
+	local overlayScale = UIKit.scale(overlayCanvas)
 
 	pageHolder = UIKit.frame(canvas, "Pages", UDim2.fromScale(1, 1), UDim2.fromScale(0, 0))
 	for i = 1, #TABS do
@@ -902,20 +518,34 @@ function LobbyUI.init(playerGui: PlayerGui, battleCallback: () -> ())
 	end
 	pageBackground(pages[1], Color3.fromRGB(60, 100, 200))
 	DeckPage.build(pages[1], {
-		Overlay = canvas,
+		Overlay = overlayCanvas,
 		toast = function(text)
 			LobbyUI.toast(text)
 		end,
 	})
-	buildBattlePage(pages[2])
 	buildRankPage(pages[3])
-	buildTopBar()
-	buildTabBar()
+	HomeScreen.build(column, {
+		onTab = function(i)
+			selectTab(i)
+		end,
+		onBattle = function()
+			if ProfileClient.get() then
+				onBattle()
+			end
+		end,
+		onArena = openArenaRoad,
+		onFree = onFree,
+		onCrown = onCrown,
+		onSlot = onSlot,
+		onShop = function()
+			LobbyUI.toast("De winkel komt binnenkort!")
+		end,
+	})
 
-	overlay = UIKit.frame(canvas, "Overlay", UDim2.fromScale(1, 1), UDim2.fromScale(0, 0))
+	overlay = UIKit.frame(overlayCanvas, "Overlay", UDim2.fromScale(1, 1), UDim2.fromScale(0, 0))
 	overlay.ZIndex = 50
 
-	local toast = UIKit.frame(canvas, "Toast", UDim2.fromOffset(340, 44), UDim2.new(0.5, 0, 0, 120), C.Ink)
+	local toast = UIKit.frame(overlayCanvas, "Toast", UDim2.fromOffset(340, 44), UDim2.new(0.5, 0, 0, 120), C.Ink)
 	toast.AnchorPoint = Vector2.new(0.5, 0)
 	toast.BackgroundTransparency = 0.1
 	toast.ZIndex = 120
@@ -942,12 +572,15 @@ function LobbyUI.init(playerGui: PlayerGui, battleCallback: () -> ())
 		shades[2].Position = UDim2.new(1, -spare, 0, 0)
 		local s = width / WIDTH
 		scale.Scale = s
+		overlayScale.Scale = s
 		local height = size.Y / s
 		canvas.Size = UDim2.fromOffset(WIDTH, height)
+		overlayCanvas.Size = UDim2.fromOffset(WIDTH, height)
+		Hud.setScale(width / Hud.DesignWidth)
 		-- Op een telefoon staan de Roblox-knoppen linksboven over de kolom: schuif de bovenbalk eronder.
 		local inset = GuiService:GetGuiInset().Y
 		insetTop = if spare < 60 then inset / s else 0
-		topBar.Position = UDim2.fromOffset(0, insetTop + 4)
+		HomeScreen.fit(width, size.Y, if spare < 60 then inset else 0)
 		for _, page in pages do
 			for _, child in page:GetChildren() do
 				local base = child:GetAttribute("BaseY")
@@ -956,7 +589,7 @@ function LobbyUI.init(playerGui: PlayerGui, battleCallback: () -> ())
 				end
 			end
 		end
-		DeckPage.setInsets(insetTop + 60, TAB_HEIGHT + 4)
+		DeckPage.setInsets(insetTop + HomeScreen.TopHeight * WIDTH / Hud.DesignWidth + 4, TAB_HEIGHT + 4)
 		rankList.Size = UDim2.new(1, -20, 1, -(130 + insetTop + TAB_HEIGHT + 10))
 		toast.Position = UDim2.new(0.5, 0, 0, insetTop + 64)
 	end
@@ -973,6 +606,7 @@ function LobbyUI.init(playerGui: PlayerGui, battleCallback: () -> ())
 	selectTab(2, true)
 	root.Parent = playerGui
 	fit()
+	Hud.preload()
 
 	ProfileClient.Changed:Connect(function(data)
 		refresh(data)
@@ -991,12 +625,13 @@ function LobbyUI.init(playerGui: PlayerGui, battleCallback: () -> ())
 		timer += dt
 		if timer >= 0.25 then
 			timer = 0
-			updateTimers()
+			local data = ProfileClient.get()
+			if data then
+				HomeScreen.updateTimers(data)
+			end
 		end
 		DeckPage.step(dt)
-		-- De gevechtsknop "ademt" zachtjes.
-		local s = UIKit.scale(battleButton)
-		s.Scale = 1 + math.sin(os.clock() * 3) * 0.025
+		HomeScreen.step(dt)
 	end)
 end
 
@@ -1024,12 +659,9 @@ function LobbyUI.show(rewards: BattleTypes.BattleRewards?)
 		if data then
 			for i, slot in data.Chests do
 				if slot.Kind == r.chest and slot.UnlockAt == 0 then
-					local view = slotViews[i]
-					if view then
-						task.delay(0.3, function()
-							UIKit.pop(view.ChestHolder, 1.6, 0.5)
-						end)
-					end
+					task.delay(0.3, function()
+						HomeScreen.popSlot(i)
+					end)
 				end
 			end
 		end
@@ -1051,7 +683,7 @@ end
 
 -- Een kist gaat open (bericht van de server).
 function LobbyUI.playChest(reward: BattleTypes.ChestReward)
-	ChestReveal.play(canvas, reward, nil)
+	ChestReveal.play(overlayCanvas, reward, nil)
 end
 
 return LobbyUI

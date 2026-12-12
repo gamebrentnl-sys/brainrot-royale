@@ -8,11 +8,16 @@
 -- met het scherm. 9-slice-hoeken (SliceScale) schalen we zelf mee met Hud.scale.
 
 local HudAtlas = require(script.Parent.HudAtlas)
+local LobbyAtlas = require(script.Parent.LobbyAtlas)
 
 local Hud = {}
 
 -- Asset-ID van ui_atlas3.png na het uploaden (Image-ID, niet het Decal-ID).
 Hud.Atlas = "rbxassetid://102740545374262"
+-- Asset-ID van ui_atlas4.png (homescherm en eindscherm: kisten, munten, knoppen, linten). Image-ID.
+Hud.LobbyAtlas = "rbxassetid://109950093105998"
+-- Asset-ID van ui_home_arena.png (de 3D-arena midden op het homescherm). Image-ID.
+Hud.HomeArena = "rbxassetid://108165797289345"
 
 Hud.DesignWidth = 1080
 
@@ -92,22 +97,72 @@ end
 
 -- Laadt het plaatje vooraf en zet een duidelijke melding in de Output als dat niet lukt
 -- (meestal: een Decal-ID ingevuld in plaats van het Image-ID).
+-- Controle: zijn de twee lobby-plaatjes niet omgewisseld? (Kijkt naar de naam van het geüploade plaatje.)
+-- Zo ja: wissel ze om en zet alle al getekende plaatjes goed.
+local function checkSwapped()
+	local MarketplaceService = game:GetService("MarketplaceService")
+	local function nameOf(id: string): string
+		local num = tonumber(string.match(id, "%d+"))
+		if not num then
+			return ""
+		end
+		local ok, info = pcall(function()
+			return MarketplaceService:GetProductInfo(num, Enum.InfoType.Asset)
+		end)
+		return if ok and type(info) == "table" and type(info.Name) == "string" then string.lower(info.Name) else ""
+	end
+	local lobbyName, arenaName = nameOf(Hud.LobbyAtlas), nameOf(Hud.HomeArena)
+	if string.find(lobbyName, "arena") and not string.find(arenaName, "arena") then
+		local a, b = Hud.LobbyAtlas, Hud.HomeArena
+		Hud.LobbyAtlas, Hud.HomeArena = b, a
+		local player = game:GetService("Players").LocalPlayer
+		local gui = player and player:FindFirstChildOfClass("PlayerGui")
+		if gui then
+			for _, d in gui:GetDescendants() do
+				if d:IsA("ImageLabel") or d:IsA("ImageButton") then
+					if d.Image == a then
+						d.Image = b
+					elseif d.Image == b then
+						d.Image = a
+					end
+				end
+			end
+		end
+		warn("[Hud] LobbyAtlas en HomeArena waren omgewisseld; zet ze om in src/client/Hud.luau.")
+	end
+end
+
+local preloaded = false
 function Hud.preload()
-	if Hud.Atlas == "" then
-		warn("[Hud] Hud.Atlas is leeg: upload assets/ui/ui_atlas3.png en zet het Image-ID in src/client/Hud.luau.")
+	if preloaded then
 		return
 	end
-	task.spawn(function()
-		local ok = false
-		pcall(function()
-			game:GetService("ContentProvider"):PreloadAsync({ Hud.Atlas }, function(_, status)
-				ok = status == Enum.AssetFetchStatus.Success
-			end)
-		end)
-		if not ok then
-			warn(`[Hud] Kon {Hud.Atlas} niet laden. Is dit het Image-ID (niet het Decal-ID)?`)
+	preloaded = true
+	task.spawn(checkSwapped)
+	for _, entry in
+		{
+			{ Hud.Atlas, "ui_atlas3.png", "Atlas" },
+			{ Hud.LobbyAtlas, "ui_atlas4.png", "LobbyAtlas" },
+			{ Hud.HomeArena, "ui_home_arena.png", "HomeArena" },
+		}
+	do
+		local id, file, field = entry[1], entry[2], entry[3]
+		if id == "" then
+			warn(`[Hud] Hud.{field} is leeg: upload assets/ui/{file} en zet het Image-ID in src/client/Hud.luau.`)
+			continue
 		end
-	end)
+		task.spawn(function()
+			local ok = false
+			pcall(function()
+				game:GetService("ContentProvider"):PreloadAsync({ id }, function(_, status)
+					ok = status == Enum.AssetFetchStatus.Success
+				end)
+			end)
+			if not ok then
+				warn(`[Hud] Kon {id} niet laden. Is dit het Image-ID (niet het Decal-ID)?`)
+			end
+		end)
+	end
 end
 
 function Hud.has(): boolean
@@ -117,8 +172,13 @@ end
 -- Zet een onderdeel op een ImageLabel. `detail` = hoeveel mockup-pixels één atlaspixel is (1 = zelfde maat).
 function Hud.apply(image: ImageLabel, piece: string, detail: number?)
 	local p = HudAtlas.Pieces[piece]
+	local sheet = Hud.Atlas
+	if not p then
+		p = LobbyAtlas.Pieces[piece]
+		sheet = Hud.LobbyAtlas
+	end
 	assert(p, "Hud: onbekend onderdeel " .. piece)
-	image.Image = Hud.Atlas
+	image.Image = sheet
 	image.ImageRectOffset = Vector2.new(p.Rect[1], p.Rect[2])
 	image.ImageRectSize = Vector2.new(p.Rect[3], p.Rect[4])
 	local s = p.Slice
@@ -149,6 +209,24 @@ function Hud.image(
 	image.BorderSizePixel = 0
 	Hud.place(image, parent, x, y, w, h)
 	Hud.apply(image, piece, detail)
+	return image
+end
+
+-- Plaatje dat in het vak (x, y, w, h) past met behoud van verhouding, in het midden ervan
+-- (zoals "object-fit: contain" in de mockup). Voor de 3D-iconen.
+function Hud.imageFit(parent: Instance, piece: string, x: number, y: number, w: number, h: number): ImageLabel
+	local image = Hud.image(parent, piece, x, y, w, h)
+	local p = HudAtlas.Pieces[piece] or LobbyAtlas.Pieces[piece]
+	image.AnchorPoint = Vector2.new(0.5, 0.5)
+	image.Position = UDim2.new(
+		image.Position.X.Scale + image.Size.X.Scale / 2,
+		0,
+		image.Position.Y.Scale + image.Size.Y.Scale / 2,
+		0
+	)
+	local aspect = Instance.new("UIAspectRatioConstraint")
+	aspect.AspectRatio = p.Rect[3] / p.Rect[4]
+	aspect.Parent = image
 	return image
 end
 
