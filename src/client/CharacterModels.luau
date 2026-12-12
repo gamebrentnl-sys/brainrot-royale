@@ -537,6 +537,9 @@ function CharacterModels.showInViewport(viewport: ViewportFrame, cardId: string)
 	viewport:ClearAllChildren()
 	local h = 4
 	local model = CharacterModels.build(cardId, h)
+	if ImportedModels.has(cardId) then
+		model:PivotTo(model:GetPivot() * CFrame.Angles(0, math.rad(GameConfig.ImportedModels.CardYaw), 0))
+	end
 	model.Parent = viewport
 
 	local camera = Instance.new("Camera")

@@ -7,23 +7,31 @@
 -- ontwerpmaat (attributen DW/DH), en kinderen krijgen hun plek als fractie daarvan. Zo schaalt alles mee
 -- met het scherm. 9-slice-hoeken (SliceScale) schalen we zelf mee met Hud.scale.
 
+local EmoteAtlas = require(script.Parent.EmoteAtlas)
 local HudAtlas = require(script.Parent.HudAtlas)
 local LobbyAtlas = require(script.Parent.LobbyAtlas)
 local RewardAtlas = require(script.Parent.RewardAtlas)
 local MenuAtlas = require(script.Parent.MenuAtlas)
+local AnimeAtlas = require(script.Parent.AnimeAtlas)
 
 local Hud = {}
 
 -- Asset-ID van ui_atlas3.png na het uploaden (Image-ID, niet het Decal-ID).
-Hud.Atlas = "rbxassetid://102740545374262"
+Hud.Atlas = "rbxassetid://94951476219847"
 -- Asset-ID van ui_atlas4.png (homescherm en eindscherm: kisten, munten, knoppen, linten). Image-ID.
-Hud.LobbyAtlas = "rbxassetid://109950093105998"
+Hud.LobbyAtlas = "rbxassetid://74675805686457"
 -- Asset-ID van ui_home_arena.png (de 3D-arena midden op het homescherm). Image-ID.
-Hud.HomeArena = "rbxassetid://108165797289345"
+Hud.HomeArena = "rbxassetid://123765536403133"
 -- Asset-ID van ui_atlas_rewards.png (dagelijkse beloning en speeltijd-cadeaus). Image-ID.
-Hud.RewardAtlas = "rbxassetid://79462775822580"
+Hud.RewardAtlas = "rbxassetid://90305872960054"
 -- Asset-ID van ui_atlas5.png (instellingen en profiel: tandwiel, schuifjes, schakelaars, pop-up). Image-ID.
-Hud.MenuAtlas = "rbxassetid://127466555309922"
+Hud.MenuAtlas = "rbxassetid://120208439887706"
+-- Asset-ID van ui_atlas_emotes.png (anime-emotes, emote-knop, ballon, mute-knop). Image-ID.
+-- Leeg = de emotes tonen een emoji als reserve tot het plaatje geüpload is.
+Hud.EmoteAtlas = "rbxassetid://82462211136954"
+-- Asset-ID van ui_atlas_anime.png (anime-extra's: kaartranden per zeldzaamheid, sakura-blaadjes,
+-- snelheidslijnen, golfjestegel). Image-ID. Leeg = die extra's worden gewoon overgeslagen.
+Hud.AnimeAtlas = "rbxassetid://92985458905034"
 
 Hud.DesignWidth = 1080
 
@@ -97,6 +105,29 @@ function Hud.frame(parent: Instance, name: string, x: number, y: number, w: numb
 	return f
 end
 
+-- De lobby gebruikt ZIndexBehavior.Sibling: de ZIndex van een plaatje telt alleen binnen zijn eigen
+-- groep. Een knopgroep met ZIndex 1 kwam daardoor achter een kopstrook met ZIndex 2 te liggen, ook
+-- al had het plaatje erin ZIndex 8. Dit tilt de groep mee naar de hoogste ZIndex van zijn inhoud.
+function Hud.raiseToContent(holder: GuiObject, face: GuiObject)
+	local function consider(z: number)
+		if z > holder.ZIndex then
+			holder.ZIndex = z
+		end
+	end
+	local function watch(child: Instance)
+		if child:IsA("GuiObject") then
+			consider(child.ZIndex)
+			child:GetPropertyChangedSignal("ZIndex"):Connect(function()
+				consider(child.ZIndex)
+			end)
+		end
+	end
+	for _, child in face:GetChildren() do
+		watch(child)
+	end
+	face.ChildAdded:Connect(watch)
+end
+
 ---------------------------------------------------------------------------
 -- Plaatjes uit de atlas
 ---------------------------------------------------------------------------
@@ -152,6 +183,8 @@ function Hud.preload()
 			{ Hud.HomeArena, "ui_home_arena.png", "HomeArena" },
 			{ Hud.RewardAtlas, "ui_atlas_rewards.png", "RewardAtlas" },
 			{ Hud.MenuAtlas, "ui_atlas5.png", "MenuAtlas" },
+			{ Hud.EmoteAtlas, "ui_atlas_emotes.png", "EmoteAtlas" },
+			{ Hud.AnimeAtlas, "ui_atlas_anime.png", "AnimeAtlas" },
 		}
 	do
 		local id, file, field = entry[1], entry[2], entry[3]
@@ -177,6 +210,21 @@ function Hud.has(): boolean
 	return Hud.Atlas ~= ""
 end
 
+-- Is het anime-extraplaatje er (kaartranden, blaadjes, snelheidslijnen)?
+function Hud.hasAnime(): boolean
+	return Hud.AnimeAtlas ~= ""
+end
+
+-- Kaartrand voor een zeldzaamheid: gekleurde rand (vanaf episch met gouden hoekbeslag) uit de anime-atlas,
+-- of de gewone donkere rand als die atlas er nog niet is.
+function Hud.cardFrame(rarity: string?): string
+	local name = "cardFrame" .. (rarity or "Common")
+	if Hud.hasAnime() and AnimeAtlas.Pieces[name] then
+		return name
+	end
+	return "cardFrame"
+end
+
 -- Zet een onderdeel op een ImageLabel. `detail` = hoeveel mockup-pixels één atlaspixel is (1 = zelfde maat).
 function Hud.apply(image: ImageLabel, piece: string, detail: number?)
 	local p = HudAtlas.Pieces[piece]
@@ -192,6 +240,14 @@ function Hud.apply(image: ImageLabel, piece: string, detail: number?)
 	if not p then
 		p = MenuAtlas.Pieces[piece]
 		sheet = Hud.MenuAtlas
+	end
+	if not p then
+		p = EmoteAtlas.Pieces[piece]
+		sheet = Hud.EmoteAtlas
+	end
+	if not p then
+		p = AnimeAtlas.Pieces[piece]
+		sheet = Hud.AnimeAtlas
 	end
 	assert(p, "Hud: onbekend onderdeel " .. piece)
 	image.Image = sheet
@@ -232,7 +288,12 @@ end
 -- (zoals "object-fit: contain" in de mockup). Voor de 3D-iconen.
 function Hud.imageFit(parent: Instance, piece: string, x: number, y: number, w: number, h: number): ImageLabel
 	local image = Hud.image(parent, piece, x, y, w, h)
-	local p = HudAtlas.Pieces[piece] or LobbyAtlas.Pieces[piece] or RewardAtlas.Pieces[piece] or MenuAtlas.Pieces[piece]
+	local p = HudAtlas.Pieces[piece]
+		or LobbyAtlas.Pieces[piece]
+		or RewardAtlas.Pieces[piece]
+		or MenuAtlas.Pieces[piece]
+		or EmoteAtlas.Pieces[piece]
+		or AnimeAtlas.Pieces[piece]
 	image.AnchorPoint = Vector2.new(0.5, 0.5)
 	image.Position = UDim2.new(
 		image.Position.X.Scale + image.Size.X.Scale / 2,
@@ -265,6 +326,7 @@ export type TextOptions = {
 	Color: Color3?, -- kleur van de letters
 	Ink: Color3?, -- kleur van rand en schaduw
 	Transparency: number?,
+	Gradient: ColorSequence?, -- verloop over de letters (van boven naar onder), bv. wit -> lichtgoud
 }
 
 export type Text = {
@@ -288,6 +350,10 @@ function Hud.text(parent: Instance, text: string, x: number, y: number, size: nu
 	local color = opts.Color or Hud.TextColor
 	local ink = opts.Ink or Hud.Inks.Default
 	local transparency = opts.Transparency or 0
+	local gradient = opts.Gradient
+	if gradient then
+		color = Color3.new(1, 1, 1)
+	end
 
 	local holder = Instance.new("Frame")
 	holder.Name = "Text"
@@ -309,6 +375,12 @@ function Hud.text(parent: Instance, text: string, x: number, y: number, size: nu
 		image.Image = Hud.Atlas
 		image.ScaleType = Enum.ScaleType.Stretch
 		image.ZIndex = holder.ZIndex + (if isFill then 1 else 0)
+		if isFill and gradient then
+			local g = Instance.new("UIGradient")
+			g.Rotation = 90
+			g.Color = gradient
+			g.Parent = image
+		end
 		image.Parent = holder
 		list[i] = image
 		return image

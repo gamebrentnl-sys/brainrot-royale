@@ -66,6 +66,8 @@ export type SideState = {
 	BaseLevel: number, -- level voor kaarten die niet in Levels staan (bijv. opgeroepen troepjes)
 	Deck: { string }, -- het deck waarmee deze kant begon (voor de gevechtsgeschiedenis)
 	Plays: { [string]: number }, -- hoe vaak elke kaart is gespeeld in dit gevecht
+	Kills: number, -- vijandelijke troepen verslagen (voor challenges)
+	Towers: number, -- vijandelijke torens vernietigd (voor challenges)
 }
 
 -- Wat een kant meeneemt naar een gevecht: deck, kaartlevels en torenlevel.
@@ -97,10 +99,37 @@ export type Zone = {
 	HitsAir: boolean,
 }
 
+-- Het "brein" van de computer-tegenstander (zie Bot.luau en BotBrain.luau).
+-- Alle plekken die de bot onthoudt zijn in zijn eigen beeld: zijn eigen kant onderaan.
 export type BotBrain = {
-	ThinkTimer: number,
-	ReactTimer: number,
-	NextPushAura: number,
+	Difficulty: string, -- "Easy", "Normal" of "Hard"
+	ThinkTimer: number, -- tijd tot hij weer nadenkt
+	ReactTimer: number, -- > 0 = hij heeft een aanval gezien en "denkt na"; IDLE = niets gezien
+	NextPushAura: number, -- bij zoveel Aura begint hij een aanval
+	PushLane: number, -- 0 = geen aanval bezig, 1 = linkerbaan, 2 = rechterbaan (in zijn eigen beeld)
+	PushUntil: number, -- battle.Clock waarop de aanval "op" is
+	PushAnchor: number, -- Id van de tank/aanvaller die de aanval leidt (0 = geen)
+	PushSupports: number, -- hoeveel steuntroepen er al achter de aanval staan
+	SeenPlays: { [string]: number }, -- hoe vaak hij elke vijandelijke kaart al zag
+	LastSeen: { [string]: number }, -- vijandelijke kaart -> bij welke zet hij hem het laatst zag
+	EnemyPlays: number, -- hoeveel kaarten de vijand in totaal speelde
+	SkipThreat: number, -- Easy: battle.Clock tot wanneer hij een aanval expres negeert
+	LastDefense: number, -- battle.Clock van zijn laatste verdediging
+}
+
+-- Speluitleg (tutorial): welke stap, wat de speler al mag en of het gevecht stilstaat.
+export type TutorialState = {
+	Step: string,
+	Index: number, -- telt op bij elke nieuwe stap (zo ziet de client dat er iets veranderd is)
+	StepTime: number, -- seconden in deze stap (alleen als het gevecht loopt)
+	Cards: number, -- hoeveel kaarten van je hand je mag gebruiken (2 of 4)
+	ShowNext: boolean, -- "volgende kaart" al laten zien?
+	Frozen: boolean, -- true = het gevecht staat stil tot de speler iets doet
+	WaitPlay: boolean, -- true = wacht tot de speler een kaart speelt
+	Played: number, -- hoeveel kaarten de speler heeft gespeeld
+	PlayedAtStart: number, -- Played bij het begin van deze stap
+	BotTimer: number,
+	CrownShown: boolean,
 }
 
 export type Battle = {
@@ -120,6 +149,7 @@ export type Battle = {
 	Result: number?, -- winnende side, 0 = gelijkspel, nil = nog bezig
 	EndAnnounced: boolean,
 	Bot: BotBrain,
+	Tutorial: TutorialState?, -- alleen bij de speluitleg
 }
 
 return {}

@@ -9,7 +9,10 @@ local Workspace = game:GetService("Workspace")
 local ArenaLayout = require(ReplicatedStorage.Shared.ArenaLayout)
 local Cards = require(ReplicatedStorage.Shared.Cards)
 local ArenaBuilder = require(script.Parent.ArenaBuilder)
+local ArenaThemes = require(script.Parent.ArenaThemes)
+local BakedArena = require(script.Parent.BakedArena)
 local CharacterModels = require(script.Parent.CharacterModels)
+local SceneLighting = require(script.Parent.SceneLighting)
 
 local LobbyScene = {}
 
@@ -23,11 +26,47 @@ local crowdIds = ""
 local connection: RBXScriptConnection? = nil
 local models: { { Model: Model, Base: CFrame, Phase: number } } = {}
 
-local function build()
-	if arena and arena.Parent then
+-- De lobby laat de arena zien waar je nu in zit (volgens je trofeeën).
+local arenaIndex = 1
+local showing = false
+
+local function build(force: boolean?)
+	local current = arena
+	if current and current.Parent then
+		if current:GetAttribute("ArenaIndex") == arenaIndex and not force then
+			return
+		end
+		current:Destroy()
+	end
+	arena = ArenaBuilder.build(ORIGIN, "LobbyArena", arenaIndex)
+end
+
+-- Licht passend bij de arena die er nu staat (een gebakken arena krijgt neutraal licht, zie SceneLighting).
+local function applyLight()
+	local current = arena
+	SceneLighting.setMood(ArenaThemes.get(arenaIndex).Mood, current ~= nil and current:GetAttribute("Baked") == true)
+end
+
+-- Komt de gebakken arena pas binnen nadat de lobby al gebouwd is (de server laadt hem bij het starten), bouw dan
+-- opnieuw zodat je meteen de mooie versie ziet.
+BakedArena.onTemplateAdded(function(index: number)
+	local current = arena
+	if showing and index == arenaIndex and not (current and current:GetAttribute("Baked")) then
+		build(true)
+		applyLight()
+	end
+end)
+
+-- Kies welke arena de lobby toont (0 = Trainingsdojo, 1-6 = arena's). Bouwt opnieuw als hij al zichtbaar is.
+function LobbyScene.setArena(index: number)
+	if index == arenaIndex then
 		return
 	end
-	arena = ArenaBuilder.build(ORIGIN, "LobbyArena")
+	arenaIndex = index
+	if showing then
+		build()
+		applyLight()
+	end
 end
 
 -- Zet tot 4 poppetjes uit je deck voor de koningstoren.
@@ -62,7 +101,13 @@ function LobbyScene.setCrowd(deck: { string })
 end
 
 function LobbyScene.show()
+	showing = true
 	build()
+	local current = arena
+	if current then
+		current:SetAttribute("Paused", nil)
+	end
+	applyLight()
 	local camera = Workspace.CurrentCamera
 	camera.CameraType = Enum.CameraType.Scriptable
 	camera.FieldOfView = 40
@@ -90,6 +135,12 @@ function LobbyScene.show()
 end
 
 function LobbyScene.hide()
+	showing = false
+	-- Zwevende deeltjes van de lobby-arena stilzetten zolang je in een gevecht zit.
+	local current = arena
+	if current then
+		current:SetAttribute("Paused", true)
+	end
 	if connection then
 		connection:Disconnect()
 		connection = nil

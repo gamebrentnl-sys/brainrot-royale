@@ -23,20 +23,20 @@ export type SoundDef = {
 
 local Sounds: { [string]: SoundDef } = {
 	-- Menu en kaarten
-	UiClick = { Id = "rbxassetid://76769594613460", Group = "UI", Volume = 0.5, Voices = 3, Gap = 0.03 },
-	UiOpen = { Id = "rbxassetid://109978800373587", Group = "UI", Volume = 0.5, Voices = 2 },
-	CardSelect = { Id = "rbxassetid://131269123778031", Group = "UI", Volume = 0.55, Voices = 2, Gap = 0.03 },
-	CardDeny = { Id = "rbxassetid://113424930662225", Group = "UI", Volume = 0.5, Voices = 1, Gap = 0.2 },
+	UiClick = { Id = "rbxassetid://137875664069022", Group = "UI", Volume = 0.5, Voices = 3, Gap = 0.03 },
+	UiOpen = { Id = "rbxassetid://125369308652172", Group = "UI", Volume = 0.5, Voices = 2 },
+	CardSelect = { Id = "rbxassetid://81522367129426", Group = "UI", Volume = 0.55, Voices = 2, Gap = 0.03 },
+	CardDeny = { Id = "rbxassetid://126853930452216", Group = "UI", Volume = 0.5, Voices = 1, Gap = 0.2 },
 
 	-- Neerzetten en spreuken
-	Deploy = { Id = "rbxassetid://117072561818183", Group = "SFX", Volume = 0.6, Voices = 3, Gap = 0.05 },
+	Deploy = { Id = "rbxassetid://79879225310535", Group = "SFX", Volume = 0.6, Voices = 3, Gap = 0.05 },
 	DeployHeavy = { Id = "rbxassetid://109450996766623", Group = "SFX", Volume = 0.75, Voices = 2, Gap = 0.1 },
-	SpellCast = { Id = "rbxassetid://120774518959743", Group = "SFX", Volume = 0.55, Voices = 2, Gap = 0.1 },
+	SpellCast = { Id = "rbxassetid://110869869467691", Group = "SFX", Volume = 0.55, Voices = 2, Gap = 0.1 },
 
 	-- Aanvallen van troepen
 	HitLight = { Id = "rbxassetid://83276219939947", Group = "SFX", Volume = 0.35, Voices = 4, Gap = 0.04 },
 	HitHeavy = { Id = "rbxassetid://136490584994243", Group = "SFX", Volume = 0.5, Voices = 3, Gap = 0.06 },
-	HitBlade = { Id = "rbxassetid://109956055700502", Group = "SFX", Volume = 0.35, Voices = 4, Gap = 0.04 },
+	HitBlade = { Id = "rbxassetid://91679802458064", Group = "SFX", Volume = 0.35, Voices = 4, Gap = 0.04 },
 	HitBonk = { Id = "rbxassetid://109478820006220", Group = "SFX", Volume = 0.35, Voices = 3, Gap = 0.05 },
 	HitBite = { Id = "rbxassetid://111609026415025", Group = "SFX", Volume = 0.3, Voices = 4, Gap = 0.04 },
 	ShotThrow = { Id = "rbxassetid://131219380067381", Group = "SFX", Volume = 0.35, Voices = 3, Gap = 0.05 },
@@ -65,7 +65,7 @@ local Sounds: { [string]: SoundDef } = {
 	CrownLost = { Id = "rbxassetid://108129457079189", Group = "SFX", Volume = 0.65, Voices = 1 },
 
 	-- Verloop van het gevecht
-	CountdownGo = { Id = "rbxassetid://119056927063658", Group = "SFX", Volume = 0.75, Voices = 1 },
+	CountdownGo = { Id = "rbxassetid://98141321025081", Group = "SFX", Volume = 0.75, Voices = 1 },
 	ClockTick = { Id = "rbxassetid://122257758683806", Group = "SFX", Volume = 0.45, Voices = 1 },
 	DoubleAura = { Id = "rbxassetid://139870426768378", Group = "SFX", Volume = 0.7, Voices = 1 },
 	Overtime = { Id = "rbxassetid://116103987342368", Group = "SFX", Volume = 0.75, Voices = 1 },
@@ -78,17 +78,20 @@ local Sounds: { [string]: SoundDef } = {
 	NoteMarimba = { Id = "rbxassetid://140048543216812", Group = "SFX", Volume = 0.28, Voices = 6, Gap = 0.02 },
 	NoteBell = { Id = "rbxassetid://100893802874982", Group = "SFX", Volume = 0.22, Voices = 6, Gap = 0.02 },
 
-	-- Personages (set v3, tools/audio/creatures.py), geüpload door de eigenaar op 12-12-2026.
-	-- Stemmen: korte lettergrepen die BattleAudio per kaart tot een eigen "zinnetje" rijgt.
-	VoiceBa = { Id = "rbxassetid://95719439554434", Group = "SFX", Volume = 0.45, Voices = 4, Gap = 0.03 },
-	VoiceTi = { Id = "rbxassetid://86844317934743", Group = "SFX", Volume = 0.42, Voices = 4, Gap = 0.03 },
-	VoiceKo = { Id = "rbxassetid://109085427716101", Group = "SFX", Volume = 0.45, Voices = 4, Gap = 0.03 },
-	VoiceLu = { Id = "rbxassetid://82709234019364", Group = "SFX", Volume = 0.42, Voices = 4, Gap = 0.03 },
-	VoiceMe = { Id = "rbxassetid://98759581893247", Group = "SFX", Volume = 0.42, Voices = 4, Gap = 0.03 },
-	VoiceHurt = { Id = "rbxassetid://89729026981845", Group = "SFX", Volume = 0.3, Voices = 3, Gap = 0.12 },
-	VoiceDie = { Id = "rbxassetid://84166929827424", Group = "SFX", Volume = 0.35, Voices = 3, Gap = 0.12 },
-	VoiceYell = { Id = "rbxassetid://136896339189683", Group = "SFX", Volume = 0.4, Voices = 2, Gap = 0.25 },
-	VoiceLaugh = { Id = "rbxassetid://129916821662652", Group = "SFX", Volume = 0.4, Voices = 2, Gap = 0.3 },
+	-- Personages. Stemmen (set v4, anime, tools/audio/anime_sfx.py): Japanse lettergrepen
+	-- ("ha", "ki", "yo", "shi", "ra") die BattleAudio per held tot een eigen kreetje rijgt.
+	-- LET OP: tot de v4-bestanden geüpload zijn, staan hier nog de ID's van de oude
+	-- brainrot-lettergrepen (Ba, Ti, Ko, Lu, Me), zodat er niets stil valt.
+	VoiceHa = { Id = "rbxassetid://125724329711574", Group = "SFX", Volume = 0.45, Voices = 4, Gap = 0.03 },
+	VoiceKi = { Id = "rbxassetid://119062333824752", Group = "SFX", Volume = 0.42, Voices = 4, Gap = 0.03 },
+	VoiceYo = { Id = "rbxassetid://106128464295409", Group = "SFX", Volume = 0.45, Voices = 4, Gap = 0.03 },
+	VoiceRa = { Id = "rbxassetid://128746270320244", Group = "SFX", Volume = 0.42, Voices = 4, Gap = 0.03 },
+	VoiceShi = { Id = "rbxassetid://134818125228551", Group = "SFX", Volume = 0.42, Voices = 4, Gap = 0.03 },
+	-- Kreten (v4): "ngh!" (geraakt), "gwaah..." (verslagen), kiai "hyaaah!", "fufufu" (lachje).
+	VoiceHurt = { Id = "rbxassetid://76210772677580", Group = "SFX", Volume = 0.3, Voices = 3, Gap = 0.12 },
+	VoiceDie = { Id = "rbxassetid://85835992412020", Group = "SFX", Volume = 0.35, Voices = 3, Gap = 0.12 },
+	VoiceYell = { Id = "rbxassetid://132463942845102", Group = "SFX", Volume = 0.4, Voices = 2, Gap = 0.25 },
+	VoiceLaugh = { Id = "rbxassetid://131836181428562", Group = "SFX", Volume = 0.4, Voices = 2, Gap = 0.3 },
 	-- Materialen, aanloop en bewegen
 	HitMetal = { Id = "rbxassetid://71943663085489", Group = "SFX", Volume = 0.3, Voices = 4, Gap = 0.04 },
 	HitSquish = { Id = "rbxassetid://90086336033072", Group = "SFX", Volume = 0.35, Voices = 4, Gap = 0.04 },
@@ -109,12 +112,22 @@ local Sounds: { [string]: SoundDef } = {
 	ShotStar = { Id = "rbxassetid://109287840537872", Group = "SFX", Volume = 0.4, Voices = 2, Gap = 0.08 },
 	LegendaryArrive = { Id = "rbxassetid://135393245220346", Group = "SFX", Volume = 0.6, Voices = 1, Gap = 0.5 },
 
-	-- Muziek, C-majeur, 128,57 BPM (1 Aura = 6 tellen). Base/Harmony/Melody zijn lagen
-	-- van hetzelfde stuk en lopen samen; Final is de laatste minuut (en overtime).
-	MusicBase = { Id = "rbxassetid://104111778641757", Group = "Music", Volume = 0.45, Looped = true },
-	MusicHarmony = { Id = "rbxassetid://75119506271352", Group = "Music", Volume = 0.45, Looped = true },
-	MusicMelody = { Id = "rbxassetid://108234037423421", Group = "Music", Volume = 0.45, Looped = true },
-	MusicFinal = { Id = "rbxassetid://81515810414104", Group = "Music", Volume = 0.5, Looped = true },
+	-- Muziek v4 (anime, tools/audio/anime_music.py): C-majeur, 128,57 BPM (1 Aura = 6 tellen).
+	-- Base/Harmony/Melody zijn lagen van hetzelfde stuk en lopen samen; Final is de laatste minuut
+	-- (en overtime). MusicArena<Naam> is een extra laag per arena die precies meeloopt met de
+	-- gevechtsmuziek (zie BattleAudio.ARENA_LAYER). Leeg Id = die laag speelt (nog) niet.
+	MusicBase = { Id = "rbxassetid://119168473137982", Group = "Music", Volume = 0.45, Looped = true },
+	MusicHarmony = { Id = "rbxassetid://84943213724864", Group = "Music", Volume = 0.45, Looped = true },
+	MusicMelody = { Id = "rbxassetid://95108039621265", Group = "Music", Volume = 0.45, Looped = true },
+	MusicFinal = { Id = "rbxassetid://77574373646900", Group = "Music", Volume = 0.5, Looped = true },
+	MusicArenaSakura = { Id = "rbxassetid://135255015030023", Group = "Music", Volume = 0.45, Looped = true },
+	MusicArenaNeon = { Id = "rbxassetid://73133578203775", Group = "Music", Volume = 0.45, Looped = true },
+	MusicArenaMarket = { Id = "rbxassetid://92026545508450", Group = "Music", Volume = 0.45, Looped = true },
+	MusicArenaVolcano = { Id = "rbxassetid://118633415912461", Group = "Music", Volume = 0.45, Looped = true },
+	MusicArenaSnow = { Id = "rbxassetid://99730931662690", Group = "Music", Volume = 0.45, Looped = true },
+	MusicArenaColosseum = { Id = "rbxassetid://116879291088458", Group = "Music", Volume = 0.45, Looped = true },
+	-- Rustig thema in de lobby (piano, bamboefluit, koto).
+	MusicLobby = { Id = "rbxassetid://91907980036223", Group = "Music", Volume = 0.4, Looped = true },
 }
 
 return Sounds

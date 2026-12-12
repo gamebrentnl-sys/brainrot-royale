@@ -238,7 +238,8 @@ function Units.explode(
 	y: number,
 	radius: number,
 	damage: number,
-	towerMultiplier: number
+	towerMultiplier: number,
+	cardId: string?
 )
 	for _, e in Units.enemiesInRadius(battle, side, x, y, radius, true) do
 		Units.dealDamage(battle, e, if e.IsTower then damage * towerMultiplier else damage)
@@ -246,6 +247,7 @@ function Units.explode(
 	table.insert(battle.Effects, {
 		kind = "boom",
 		side = side,
+		card = cardId,
 		x = x,
 		y = y,
 		radius = radius,
