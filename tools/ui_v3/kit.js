@@ -508,6 +508,43 @@ function rays(w, h, color) {
   const g = id('g');
   return svg(w, h, `<g fill="url(#${g})">${p}</g>`, `<radialGradient id="${g}" gradientUnits="userSpaceOnUse" cx="${w / 2}" cy="${h / 2}" r="${Math.min(w, h) / 2}"><stop offset="0" stop-color="${color}" stop-opacity="0.75"/><stop offset="1" stop-color="${color}" stop-opacity="0"/></radialGradient>`);
 }
+
+// ======================= Lobby v3 (na "niet Supercell genoeg"): stevige verlichte vakken =======================
+const PAL3 = {
+  slot: { top: '#6f9bff', mid: '#4470ea', bot: '#2d4cc4', lip: '#1a2a80', rim: '#b4ccff' },
+  slotDark: { top: '#33408f', mid: '#28327a', bot: '#1f2763', lip: '#121845', rim: '#4b58b0' },
+  slotGold: { top: '#fff1a0', mid: '#ffcb3c', bot: '#f0a21a', lip: '#9c5206', rim: '#fffbe0' },
+  slotSteel: { top: '#a7b4d8', mid: '#7f8db8', bot: '#5f6c98', lip: '#353f66', rim: '#e0e8ff' },
+};
+function panel3(w, h, pal, r = 22) {
+  const s = slab(w, h, r, pal, { lip: 10, outline: 5, glossA: 0.12, rimTopOnly: true });
+  return svg(w, h, s.body, s.defs);
+}
+// Leeg kistvak: ingezakt, met binnenschaduw bovenaan.
+function slotEmpty3(w, h) {
+  const g = id('g');
+  return svg(w, h, `<path d="${rr(3, 3, w - 6, h - 6, 20)}" fill="url(#${g})" stroke="${INK}" stroke-width="5"/>
+  <path d="${rr(8, 8, w - 16, 18, 12)}" fill="#000" opacity="0.25"/>
+  <path d="${rr(6, h - 14, w - 12, 6, 3)}" fill="#fff" opacity="0.08"/>`, grad(g, [[0, '#18205a'], [1, '#232c74']]));
+}
+function navBar3(w, h) {
+  const g = id('g');
+  return svg(w, h, `<rect width="${w}" height="${h}" fill="url(#${g})"/><rect width="${w}" height="6" fill="#0b0f3a"/><rect y="6" width="${w}" height="4" fill="#6b7dff" opacity="0.8"/>`,
+    grad(g, [[0, '#2c3a9e'], [1, '#141a5c']]));
+}
+function navActive3(w, h) {
+  const g = id('g');
+  return svg(w, h, `<path d="${rr(3, 3, w - 6, h + 30, 26)}" fill="url(#${g})" stroke="${INK}" stroke-width="5"/>
+  <path d="${rr(10, 9, w - 20, 12, 6)}" fill="#fff" opacity="0.35"/>`,
+    grad(g, [[0, '#8fb4ff'], [0.35, '#5a86ff'], [1, '#2f55d6']]));
+}
+function homeBg(w, h) {
+  const g = id('g'), pt = id('p');
+  return svg(w, h, `<rect width="${w}" height="${h}" fill="url(#${g})"/>
+  <rect width="${w}" height="${h}" fill="url(#${pt})" opacity="0.07"/>`,
+    grad(g, [[0, '#1d3fae'], [0.45, '#3a74ea'], [1, '#1c2f8c']]) +
+    `<pattern id="${pt}" width="90" height="90" patternUnits="userSpaceOnUse" patternTransform="rotate(30)"><rect width="45" height="90" fill="#fff"/></pattern>`);
+}
 if (typeof module !== 'undefined') {
-  module.exports = { PAL, INK, svg, rr, cardFrame, cardBack, auraDrop, shield, barTrack, barFill, hudBox, tray, auraTrack, auraFill, crown, orb, button, trophy, auraTrackPlain, softShadow, INK_RED, INK_BLUE, INK_CARD, cardFrame2, cardVignette, cardHalo, rarityStrip, tray2, well, drop2, PAL_GREY, barTrack2, barFill2, shield2, timerBox, auraTrack2, auraFill2, slab, coin, gem, plusButton, pill, badge, ribbon, bigButton, chest, navIcon, navBar, navActive, slot, rays };
+  module.exports = { PAL, INK, svg, rr, cardFrame, cardBack, auraDrop, shield, barTrack, barFill, hudBox, tray, auraTrack, auraFill, crown, orb, button, trophy, auraTrackPlain, softShadow, INK_RED, INK_BLUE, INK_CARD, cardFrame2, cardVignette, cardHalo, rarityStrip, tray2, well, drop2, PAL_GREY, barTrack2, barFill2, shield2, timerBox, auraTrack2, auraFill2, slab, coin, gem, plusButton, pill, badge, ribbon, bigButton, chest, navIcon, navBar, navActive, slot, rays, PAL3, panel3, slotEmpty3, navBar3, navActive3, homeBg };
 }
