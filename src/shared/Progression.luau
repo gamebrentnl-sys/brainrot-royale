@@ -464,6 +464,11 @@ end
 function Progression.favoriteCard(data: ProfileData): (string, number)
 	local best, count = "", 0
 	local plays: { [string]: number } = data.CardPlays or {}
+	-- Zelf gekozen favoriet (ster in de kaartenpagina) gaat voor de meest gespeelde kaart.
+	local chosen = data.FavoriteCard
+	if type(chosen) == "string" and chosen ~= "" and data.Cards[chosen] then
+		return chosen, plays[chosen] or 0
+	end
 	for id, n in plays do
 		if n > count or (n == count and id < best) then
 			best, count = id, n
@@ -538,6 +543,7 @@ export type ProfileData = {
 	Settings: Settings,
 	History: { HistoryEntry }, -- nieuwste eerst, maximaal Progression.HistorySize
 	CardPlays: { [string]: number }, -- hoe vaak je elke kaart in een gevecht hebt gespeeld (favoriete kaart)
+	FavoriteCard: string, -- zelf gekozen favoriete kaart ("" = meest gespeelde kaart)
 	EmoteDeck: { string }, -- je 8 emotes in een gevecht
 	-- Winkel
 	Purchases: { string }, -- laatste Robux-aankopen (PurchaseId), zodat niets dubbel wordt gegeven
@@ -601,6 +607,7 @@ function Progression.template(starterDeck: { string }): ProfileData
 		History = {},
 		TutorialDone = false,
 		CardPlays = {},
+		FavoriteCard = "",
 		EmoteDeck = {}, -- Progress.refresh vult hem met de standaard emotes
 		Purchases = {},
 		RobuxSpent = 0,

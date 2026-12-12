@@ -849,6 +849,15 @@ function Progress.upgrade(data: ProfileData, cardId: string): (boolean, string?)
 end
 
 -- Zet een kaart op een plek in je deck. Zit hij al in je deck, dan ruilen de twee van plek.
+-- Favoriete kaart kiezen (te zien op je profiel). "" = weer de meest gespeelde kaart.
+function Progress.setFavorite(data: ProfileData, cardId: string): (boolean, string?)
+	if cardId ~= "" and not data.Cards[cardId] then
+		return false, "Die kaart heb je nog niet"
+	end
+	data.FavoriteCard = cardId
+	return true, nil
+end
+
 function Progress.setDeck(data: ProfileData, slotIndex: number, cardId: string): (boolean, string?)
 	if slotIndex < 1 or slotIndex > 8 or slotIndex % 1 ~= 0 then
 		return false, "Ongeldige plek"

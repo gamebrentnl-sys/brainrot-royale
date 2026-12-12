@@ -1,6 +1,8 @@
 --!strict
 -- Kaartenpagina van de lobby: je gevechtsdeck (8 kaarten) bovenaan, daaronder je collectie
--- en de kaarten die je nog kunt vinden. Tik op een kaart voor info, upgraden of in je deck zetten.
+-- met filters (soort, zeldzaamheid) en sorteren (arena, zeldzaamheid, kosten). Kaarten die je nog
+-- niet hebt staan er als grijs silhouet tussen met de arena waar je ze vindt. Tik op een kaart
+-- voor info, upgraden, in je deck zetten of als favoriet (op je profiel) markeren.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -34,36 +36,34 @@ local avgLabel: TextLabel
 local swapBanner: Frame
 local swapCard: string? = nil
 local collectionHeader: TextLabel
-local foundGrid: Frame
-local lockedHeader: Frame
-local lockedGrid: Frame
+local sortButton: TextLabel
+local typeChips: { [string]: GuiObject } = {}
+local rarityChips: { [string]: GuiObject } = {}
+local groupsHolder: Frame
+local favoriteStars: { Instance } = {}
 local collectionTiles: { [string]: LobbyArt.CardTile } = {}
 local layoutKey = ""
 local lastLevels: { [string]: number } = {}
 local wiggle = 0
 
 local RARITY_ORDER = { Common = 1, Rare = 2, Epic = 3, Legendary = 4 }
+local RARITIES = { "Common", "Rare", "Epic", "Legendary" }
 
-local function sortCards(list: { Cards.Card })
-	table.sort(list, function(a, b)
-		local ra, rb = RARITY_ORDER[a.Rarity] or 1, RARITY_ORDER[b.Rarity] or 1
-		if ra ~= rb then
-			return ra < rb
-		end
-		if a.Cost ~= b.Cost then
-			return a.Cost < b.Cost
-		end
-		return a.Name < b.Name
-	end)
-end
+-- Filters en sorteren van de collectie (blijven bewaard zolang je in het spel bent).
+local SORTS = { "Arena", "Zeldzaamheid", "Kosten" }
+local TYPES = { { "Alles", "Alles" }, { "Troep", "Troepen" }, { "Gebouw", "Gebouwen" }, { "Spreuk", "Spreuken" } }
+local sortMode = 1
+local typeFilter = "Alles"
+local rarityFilter = "Alles"
+local lastData: Progression.ProfileData? = nil
 
 local function gridHeight(count: number): number
 	local rows = math.max(1, math.ceil(count / COLUMNS))
 	return rows * TILE_H + (rows - 1) * GAP_Y + 8
 end
 
-local function makeGrid(name: string, order: number): Frame
-	local grid = UIKit.frame(scroll, name, UDim2.new(1, 0, 0, 100), UDim2.fromScale(0, 0))
+local function makeGrid(name: string, order: number, parent: Instance?): Frame
+	local grid = UIKit.frame(parent or scroll, name, UDim2.new(1, 0, 0, 100), UDim2.fromScale(0, 0))
 	grid.LayoutOrder = order
 	grid.ZIndex = 3
 	local layout = Instance.new("UIGridLayout")
@@ -75,8 +75,8 @@ local function makeGrid(name: string, order: number): Frame
 	return grid
 end
 
-local function sectionHeader(text: string, order: number): (TextLabel, Frame)
-	local holder = UIKit.frame(scroll, "Header", UDim2.new(1, 0, 0, 34), UDim2.fromScale(0, 0))
+local function sectionHeader(text: string, order: number, parent: Instance?): (TextLabel, Frame)
+	local holder = UIKit.frame(parent or scroll, "Header", UDim2.new(1, 0, 0, 34), UDim2.fromScale(0, 0))
 	holder.LayoutOrder = order
 	holder.ZIndex = 3
 	local label = LobbyArt.label(holder, text, UDim2.new(1, -32, 1, 0), UDim2.fromOffset(16, 0), 20, 2)
@@ -217,7 +217,7 @@ local function openCard(cardId: string, deckSlot: number?)
 	)
 	rarityLabel.TextXAlignment = Enum.TextXAlignment.Left
 	rarityLabel.TextColor3 = rarityColor
-	local levelText = if entry then `Level {entry.Level}` else `Te vinden in arena {card.Arena}`
+	local levelText = if entry then `Level {entry.Level}` else `Te vinden in {LobbyArt.arenaName(card.Arena)}`
 	local levelLabel = LobbyArt.label(body, levelText, UDim2.fromOffset(220, 22), UDim2.fromOffset(148, 32), 16)
 	levelLabel.TextXAlignment = Enum.TextXAlignment.Left
 	local typeLabel = LobbyArt.label(body, cardType(card), UDim2.fromOffset(220, 20), UDim2.fromOffset(148, 56), 15)
@@ -261,6 +261,29 @@ local function openCard(cardId: string, deckSlot: number?)
 		hint.TextWrapped = true
 		return
 	end
+
+	-- Ster: favoriete kaart (staat op je profiel).
+	local isFavorite = data.FavoriteCard == cardId
+	local star = Instance.new("TextButton")
+	star.Name = "Favorite"
+	star.AutoButtonColor = false
+	star.BackgroundColor3 = if isFavorite then C.Gold else C.Ink
+	star.BackgroundTransparency = if isFavorite then 0 else 0.35
+	star.Size = UDim2.fromOffset(40, 40)
+	star.Position = UDim2.fromOffset(102, 0)
+	star.Text = "★"
+	star.Font = Enum.Font.GothamBlack
+	star.TextSize = 26
+	star.TextColor3 = if isFavorite then C.White else Color3.fromRGB(170, 175, 200)
+	star.ZIndex = body.ZIndex + 20
+	star.Parent = body
+	UIKit.corner(star, 20)
+	UIKit.stroke(star, 2.5)
+	star.Activated:Connect(function()
+		ProfileClient.send("SetFavorite", if isFavorite then "" else cardId)
+		ctx.toast(if isFavorite then "Favoriet weggehaald" else `{card.Name} is nu je favoriete kaart!`)
+		popup.Root:Destroy()
+	end)
 
 	-- Knoppen: in je deck zetten en upgraden.
 	local inDeck = table.find(data.Deck, cardId) ~= nil
@@ -434,14 +457,180 @@ function DeckPage.build(page: Frame, context: Context)
 	cancel.Activated:Connect(DeckPage.cancelSwap)
 	swapBanner = banner
 
-	collectionHeader = sectionHeader("Collectie", 2)
-	foundGrid = makeGrid("Found", 3)
-	local _, lockedHolder = sectionHeader("Nog te vinden", 4)
-	lockedHeader = lockedHolder
-	lockedGrid = makeGrid("Locked", 5)
+	-- Kop van de collectie met een sorteerknop rechts.
+	local header, headerHolder = sectionHeader("Collectie", 2)
+	collectionHeader = header
+	header.Size = UDim2.new(1, -170, 1, 0)
+	local sort, _, sortLabel =
+		LobbyArt.button(headerHolder, "", L.Blue, L.BlueDark, UDim2.fromOffset(150, 32), UDim2.new(1, -91, 0.5, 0), 13)
+	sortButton = sortLabel
+	sort.Activated:Connect(function()
+		sortMode = sortMode % #SORTS + 1
+		DeckPage.applyFilters()
+	end)
+
+	-- Filters: soort kaart en zeldzaamheid.
+	local filters = UIKit.frame(s, "Filters", UDim2.fromOffset(400, 76), UDim2.fromScale(0, 0), C.Ink)
+	filters.BackgroundTransparency = 0.55
+	filters.LayoutOrder = 3
+	filters.ZIndex = 3
+	UIKit.corner(filters, 8)
+	local function chip(text: string, x: number, y: number, w: number, color: Color3, onTap: () -> ()): GuiObject
+		local button = Instance.new("TextButton")
+		button.Name = text
+		button.Text = ""
+		button.AutoButtonColor = false
+		button.Size = UDim2.fromOffset(w, 30)
+		button.Position = UDim2.fromOffset(x, y)
+		button.BackgroundColor3 = color
+		button.ZIndex = 4
+		button.Parent = filters
+		UIKit.corner(button, 8)
+		UIKit.stroke(button, 2)
+		local label = LobbyArt.label(button, text, UDim2.new(1, -4, 1, 0), UDim2.fromOffset(2, 0), 13)
+		label.ZIndex = 6
+		button.Activated:Connect(onTap)
+		return button
+	end
+	local typeW = 94
+	for i, entry in TYPES do
+		local id, text = entry[1], entry[2]
+		typeChips[id] = chip(text, 6 + (i - 1) * (typeW + 3), 6, typeW, L.Blue, function()
+			typeFilter = id
+			DeckPage.applyFilters()
+		end)
+	end
+	local rarityW = 75
+	rarityChips.Alles = chip("Alles", 6, 40, rarityW, L.Blue, function()
+		rarityFilter = "Alles"
+		DeckPage.applyFilters()
+	end)
+	for i, rarity in RARITIES do
+		local color = LobbyArt.shade(LobbyArt.RarityColors[rarity], 0.15)
+		rarityChips[rarity] = chip(LobbyArt.RarityNames[rarity], 6 + i * (rarityW + 3), 40, rarityW, color, function()
+			rarityFilter = if rarityFilter == rarity then "Alles" else rarity
+			DeckPage.applyFilters()
+		end)
+	end
+
+	-- Hier komen de groepen (kop + raster) van de collectie.
+	local holder = UIKit.frame(s, "Groups", UDim2.fromOffset(400, 0), UDim2.fromScale(0, 0))
+	holder.AutomaticSize = Enum.AutomaticSize.Y
+	holder.LayoutOrder = 4
+	holder.ZIndex = 3
+	local groupList = Instance.new("UIListLayout")
+	groupList.SortOrder = Enum.SortOrder.LayoutOrder
+	groupList.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	groupList.Padding = UDim.new(0, 6)
+	groupList.Parent = holder
+	groupsHolder = holder
 
 	-- Emote-deck en emote-collectie onderaan de pagina.
 	EmotePage.build(s, context, 10)
+end
+
+local function filterType(card: Cards.Card): string
+	if card.Spell then
+		return "Spreuk"
+	elseif card.Troop and card.Troop.Building then
+		return "Gebouw"
+	end
+	return "Troep"
+end
+
+local function passesFilter(card: Cards.Card): boolean
+	if typeFilter ~= "Alles" and filterType(card) ~= typeFilter then
+		return false
+	end
+	return rarityFilter == "Alles" or card.Rarity == rarityFilter
+end
+
+-- Gevonden kaarten eerst, dan op kosten en naam.
+local function byOwnedCost(data: Progression.ProfileData): (Cards.Card, Cards.Card) -> boolean
+	return function(a, b)
+		local oa, ob = data.Cards[a.Id] ~= nil, data.Cards[b.Id] ~= nil
+		if oa ~= ob then
+			return oa
+		end
+		if a.Cost ~= b.Cost then
+			return a.Cost < b.Cost
+		end
+		return a.Name < b.Name
+	end
+end
+
+type Group = { Title: string, Color: Color3?, Cards: { Cards.Card } }
+
+local function makeGroups(data: Progression.ProfileData, cards: { Cards.Card }): { Group }
+	local groups: { Group } = {}
+	local mode = SORTS[sortMode]
+	if mode == "Arena" then
+		for slot = 1, #Progression.Arenas + 1 do
+			local arena = slot - 1
+			local info = Progression.Arenas[arena]
+			table.insert(
+				groups,
+				{ Title = LobbyArt.arenaName(arena), Color = if info then info.Color else nil, Cards = {} }
+			)
+		end
+		for _, card in cards do
+			table.insert(groups[math.clamp(card.Arena, 0, #Progression.Arenas) + 1].Cards, card)
+		end
+		for _, group in groups do
+			table.sort(group.Cards, function(a, b)
+				local oa, ob = data.Cards[a.Id] ~= nil, data.Cards[b.Id] ~= nil
+				if oa ~= ob then
+					return oa
+				end
+				local ra, rb = RARITY_ORDER[a.Rarity] or 1, RARITY_ORDER[b.Rarity] or 1
+				if ra ~= rb then
+					return ra < rb
+				end
+				return a.Cost < b.Cost
+			end)
+		end
+	elseif mode == "Zeldzaamheid" then
+		for _, rarity in RARITIES do
+			table.insert(
+				groups,
+				{ Title = LobbyArt.RarityNames[rarity], Color = LobbyArt.RarityColors[rarity], Cards = {} }
+			)
+		end
+		for _, card in cards do
+			table.insert(groups[RARITY_ORDER[card.Rarity] or 1].Cards, card)
+		end
+		for _, group in groups do
+			table.sort(group.Cards, byOwnedCost(data))
+		end
+	else
+		local found: Group = { Title = "Gevonden", Color = nil, Cards = {} }
+		local missing: Group = { Title = "Nog te vinden", Color = nil, Cards = {} }
+		for _, card in cards do
+			table.insert(if data.Cards[card.Id] then found.Cards else missing.Cards, card)
+		end
+		local function byCost(a: Cards.Card, b: Cards.Card): boolean
+			if a.Cost ~= b.Cost then
+				return a.Cost < b.Cost
+			end
+			return a.Name < b.Name
+		end
+		table.sort(found.Cards, byCost)
+		table.sort(missing.Cards, byCost)
+		groups = { found, missing }
+	end
+	return groups
+end
+
+local function setChip(chipFrame: GuiObject?, active: boolean)
+	if not chipFrame then
+		return
+	end
+	local stroke = chipFrame:FindFirstChildOfClass("UIStroke")
+	if stroke then
+		stroke.Color = if active then C.White else C.Ink
+		stroke.Thickness = if active then 3 else 2
+	end
+	chipFrame.BackgroundTransparency = if active then 0 else 0.55
 end
 
 local function rebuildCollection(data: Progression.ProfileData)
@@ -449,49 +638,94 @@ local function rebuildCollection(data: Progression.ProfileData)
 		tile.Root:Destroy()
 	end
 	collectionTiles = {}
-	local found, locked = {}, {}
+	for _, star in favoriteStars do
+		star:Destroy()
+	end
+	favoriteStars = {}
+	for _, child in groupsHolder:GetChildren() do
+		if child:IsA("GuiObject") then
+			child:Destroy()
+		end
+	end
+
+	-- Kaarten in je deck staan al bovenaan; de rest (gevonden en nog niet) komt in de collectie.
+	local shown: { Cards.Card } = {}
 	for _, card in Cards.List do
-		if data.Cards[card.Id] then
-			if not table.find(data.Deck, card.Id) then
-				table.insert(found, card)
+		if not table.find(data.Deck, card.Id) and passesFilter(card) then
+			table.insert(shown, card)
+		end
+	end
+
+	local order = 0
+	for _, group in makeGroups(data, shown) do
+		if #group.Cards == 0 then
+			continue
+		end
+		local owned = 0
+		for _, card in group.Cards do
+			if data.Cards[card.Id] then
+				owned += 1
 			end
-		else
-			table.insert(locked, card)
+		end
+		order += 1
+		local label = sectionHeader(`{group.Title}  {owned}/{#group.Cards}`, order, groupsHolder)
+		UIKit.textSize(label, 17)
+		if group.Color then
+			label.TextColor3 = LobbyArt.tint(group.Color, 0.3)
+		end
+		order += 1
+		local grid = makeGrid(group.Title, order, groupsHolder)
+		grid.Size = UDim2.new(1, 0, 0, gridHeight(#group.Cards))
+		for i, card in group.Cards do
+			local tile = LobbyArt.cardTile(grid, TILE)
+			tile.Root.LayoutOrder = i
+			tile.Root.Activated:Connect(function()
+				openCard(card.Id, nil)
+			end)
+			collectionTiles[card.Id] = tile
 		end
 	end
-	sortCards(found)
-	table.sort(locked, function(a, b)
-		if a.Arena ~= b.Arena then
-			return a.Arena < b.Arena
+	if order == 0 then
+		local empty = sectionHeader("Geen kaarten met dit filter", 1, groupsHolder)
+		empty.TextXAlignment = Enum.TextXAlignment.Center
+		empty.TextColor3 = Color3.fromRGB(200, 210, 255)
+	end
+
+	-- Ster op je favoriete kaart (ook als die in je deck zit).
+	local favorite = data.FavoriteCard
+	if favorite and favorite ~= "" then
+		local index = table.find(data.Deck, favorite)
+		local tile = if index then deckTiles[index] else collectionTiles[favorite]
+		if tile then
+			local star = LobbyArt.label(tile.Root, "★", UDim2.fromOffset(26, 26), UDim2.new(1, -20, 0, -8), 22, 2)
+			star.Name = "FavoriteStar"
+			star.TextColor3 = C.Gold
+			star.ZIndex = tile.Root.ZIndex + 10
+			table.insert(favoriteStars, star)
 		end
-		return (RARITY_ORDER[a.Rarity] or 1) < (RARITY_ORDER[b.Rarity] or 1)
-	end)
-	for i, card in found do
-		local tile = LobbyArt.cardTile(foundGrid, TILE)
-		tile.Root.LayoutOrder = i
-		tile.Root.Activated:Connect(function()
-			openCard(card.Id, nil)
-		end)
-		collectionTiles[card.Id] = tile
 	end
-	for i, card in locked do
-		local tile = LobbyArt.cardTile(lockedGrid, TILE)
-		tile.Root.LayoutOrder = i
-		tile.Root.Activated:Connect(function()
-			openCard(card.Id, nil)
-		end)
-		collectionTiles[card.Id] = tile
-	end
-	foundGrid.Size = UDim2.new(1, 0, 0, if #found > 0 then gridHeight(#found) else 0)
-	foundGrid.Visible = #found > 0
-	lockedGrid.Size = UDim2.new(1, 0, 0, gridHeight(#locked))
-	lockedGrid.Visible = #locked > 0
-	lockedHeader.Visible = #locked > 0
-	local owned = 0
+
+	local owned, total = 0, #Cards.List
 	for _ in data.Cards do
 		owned += 1
 	end
-	collectionHeader.Text = `Collectie  {owned}/{#Cards.List}`
+	collectionHeader.Text = `Collectie  {owned}/{total}`
+	sortButton.Text = `Sorteer: {SORTS[sortMode]}`
+	for id, chipFrame in typeChips do
+		setChip(chipFrame, id == typeFilter)
+	end
+	for id, chipFrame in rarityChips do
+		setChip(chipFrame, id == rarityFilter)
+	end
+end
+
+-- Na een tik op een filter of de sorteerknop: collectie opnieuw opbouwen.
+function DeckPage.applyFilters()
+	layoutKey = ""
+	local data = lastData
+	if data then
+		DeckPage.refresh(data)
+	end
 end
 
 function DeckPage.refresh(data: Progression.ProfileData)
@@ -504,7 +738,11 @@ function DeckPage.refresh(data: Progression.ProfileData)
 		table.insert(owned, id)
 	end
 	table.sort(owned)
-	local key = table.concat(data.Deck, ",") .. "|" .. table.concat(owned, ",")
+	lastData = data
+	local key = table.concat(data.Deck, ",")
+		.. "|"
+		.. table.concat(owned, ",")
+		.. `|{data.FavoriteCard}|{sortMode}|{typeFilter}|{rarityFilter}`
 	if key ~= layoutKey then
 		layoutKey = key
 		rebuildCollection(data)
