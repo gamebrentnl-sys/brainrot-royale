@@ -15,6 +15,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
 
+local Challenges = require(ReplicatedStorage.Shared.Challenges)
 local Progression = require(ReplicatedStorage.Shared.Progression)
 local Hud = require(script.Parent.Hud)
 local LobbyAtlas = require(script.Parent.LobbyAtlas)
@@ -66,6 +67,7 @@ export type Callbacks = {
 	onShop: () -> (),
 	onDaily: () -> (),
 	onGift: () -> (),
+	onChallenges: () -> (),
 	onSettings: () -> (),
 	onProfile: () -> (),
 }
@@ -137,6 +139,7 @@ type SideButton = {
 local sideCanvas: Frame
 local dailyButton: SideButton
 local giftButton: SideButton
+local challengeButton: SideButton
 
 ---------------------------------------------------------------------------
 -- Hulpjes
@@ -429,8 +432,15 @@ local function buildBackground()
 end
 
 -- Ronde knop met 3D-icoon, label en een pil eronder (mockup-beloningen.png, links naast de arena).
-local function buildSideButton(y: number, name: string, iconPiece: string, label: string, onClick: () -> ()): SideButton
-	local face = pressable(sideCanvas, name, 22, y, 150, 196, onClick)
+local function buildSideButton(
+	y: number,
+	name: string,
+	iconPiece: string,
+	label: string,
+	onClick: () -> (),
+	x: number?
+): SideButton
+	local face = pressable(sideCanvas, name, x or 22, y, 150, 196, onClick)
 	local rays = image(face, "rays", -40, -45, 230, 230, nil, 0)
 	rays.ImageColor3 = Color3.fromRGB(255, 243, 160)
 	rays.ImageTransparency = 0.3
@@ -449,6 +459,8 @@ local function buildSideButtons()
 	sideCanvas = canvas(homeLayer, "SideButtons", 800, 0, 2)
 	dailyButton = buildSideButton(336, "DailyButton", "calendar", "Dagelijks", cb.onDaily)
 	giftButton = buildSideButton(566, "GiftButton", "gift", "Cadeau", cb.onGift)
+	-- Rechts naast de arena: dagelijkse en wekelijkse challenges.
+	challengeButton = buildSideButton(336, "ChallengeButton", "medal", "Missies", cb.onChallenges, W - 22 - 150)
 end
 
 local function buildHome(column: Frame)
@@ -817,6 +829,23 @@ function HomeScreen.updateRewards()
 		setSide(giftButton, false, ProfileClient.formatLeft(left), "")
 	else
 		setSide(giftButton, false, tomorrow, "")
+	end
+	local data = ProfileClient.get()
+	local day = Progression.dayIndex(now)
+	local challenges = if data then data.Challenges else nil
+	local claimable = Challenges.readyCount(challenges, day)
+	if claimable > 0 then
+		setSide(challengeButton, true, "Pak!", tostring(claimable))
+	elseif challenges and challenges.Day == day then
+		local done = 0
+		for _, slot in challenges.Daily do
+			if slot.Claimed then
+				done += 1
+			end
+		end
+		setSide(challengeButton, false, `{done}/{#challenges.Daily}`, "")
+	else
+		setSide(challengeButton, false, "", "")
 	end
 end
 

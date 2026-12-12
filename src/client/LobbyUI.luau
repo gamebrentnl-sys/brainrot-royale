@@ -15,6 +15,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local BattleTypes = require(ReplicatedStorage.Shared.BattleTypes)
+local Challenges = require(ReplicatedStorage.Shared.Challenges)
 local Progression = require(ReplicatedStorage.Shared.Progression)
 local ChestReveal = require(script.Parent.ChestReveal)
 local DeckPage = require(script.Parent.DeckPage)
@@ -54,6 +55,7 @@ local toastLabel: TextLabel
 local toastToken = 0
 local visible = false
 local pendingRewards: BattleTypes.BattleRewards? = nil
+local shownChallengeReady = 0 -- hoeveel klare missies we al meldden
 local insetTop = 0
 
 ----------------------------------------------------------------------------------------------------
@@ -562,6 +564,7 @@ function LobbyUI.init(playerGui: PlayerGui, battleCallback: () -> ())
 		end,
 		onDaily = RewardsUI.openDaily,
 		onGift = RewardsUI.openGift,
+		onChallenges = RewardsUI.openChallenges,
 		onSettings = MenuScreens.openSettings,
 		onProfile = MenuScreens.openOwnProfile,
 	})
@@ -636,6 +639,9 @@ function LobbyUI.init(playerGui: PlayerGui, battleCallback: () -> ())
 
 	ProfileClient.Changed:Connect(function(data)
 		refresh(data)
+		-- Missie gepakt: dan mag een nieuwe klare missie weer gemeld worden.
+		local ready = Challenges.readyCount(data.Challenges, Progression.dayIndex(ProfileClient.now()))
+		shownChallengeReady = math.min(shownChallengeReady, ready)
 		if visible and not pendingRewards then
 			RewardsUI.autoShow()
 		end
@@ -689,6 +695,20 @@ function LobbyUI.show(rewards: BattleTypes.BattleRewards?)
 			if visible then
 				RewardsUI.autoShow()
 			end
+		end)
+	end
+	-- Missie gehaald in het laatste gevecht? Even melden (de knop rechts krijgt ook een rondje).
+	if r then
+		task.delay(1, function()
+			local data = ProfileClient.get()
+			if not visible or not data then
+				return
+			end
+			local ready = Challenges.readyCount(data.Challenges, Progression.dayIndex(ProfileClient.now()))
+			if ready > shownChallengeReady then
+				LobbyUI.toast("Missie gehaald! Pak je beloning bij Missies.")
+			end
+			shownChallengeReady = ready
 		end)
 	end
 	-- Nieuwe kist in je kistplekken: even laten stuiteren.

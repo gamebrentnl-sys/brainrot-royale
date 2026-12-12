@@ -54,6 +54,8 @@ local function newSide(side: number, player: Player?, setup: SideSetup): SideSta
 		BaseLevel = setup.BaseLevel,
 		Deck = table.clone(setup.Deck),
 		Plays = {},
+		Kills = 0,
+		Towers = 0,
 	}
 end
 
@@ -251,6 +253,7 @@ local function handleDeaths(battle: Battle)
 				if not battle.Destroyed[e.TowerId] then
 					battle.Destroyed[e.TowerId] = true
 					local enemy = battle.Sides[3 - e.Side]
+					enemy.Towers += 1
 					if e.IsKing then
 						enemy.Crowns = 3
 					else
@@ -264,6 +267,11 @@ local function handleDeaths(battle: Battle)
 					end
 				end
 			else
+				-- Telt mee voor challenges ("versla vijandelijke troepen").
+				local killer = battle.Sides[3 - e.Side]
+				if killer then
+					killer.Kills += 1
+				end
 				-- Eerst sterf-schade en troepen die eruit komen, dan opruimen.
 				Combat.onDeath(battle, e)
 				table.remove(battle.Entities, i)

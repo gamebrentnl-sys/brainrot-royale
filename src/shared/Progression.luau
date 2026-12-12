@@ -6,6 +6,7 @@
 local RunService = game:GetService("RunService")
 
 local Cards = require(script.Parent.Cards)
+local Challenges = require(script.Parent.Challenges)
 
 local Progression = {}
 
@@ -445,6 +446,7 @@ export type ProfileData = {
 	Settings: Settings,
 	History: { HistoryEntry }, -- nieuwste eerst, maximaal Progression.HistorySize
 	CardPlays: { [string]: number }, -- hoe vaak je elke kaart in een gevecht hebt gespeeld (favoriete kaart)
+	Challenges: Challenges.State, -- dagelijkse en wekelijkse challenges (Shared/Challenges)
 }
 
 function Progression.template(starterDeck: { string }): ProfileData
@@ -486,6 +488,7 @@ function Progression.template(starterDeck: { string }): ProfileData
 		Settings = Progression.defaultSettings(),
 		History = {},
 		CardPlays = {},
+		Challenges = Challenges.empty(),
 	}
 end
 
