@@ -1,5 +1,5 @@
 --!strict
--- Homescherm v3 (Supercell-achtige stijl), precies volgens de goedgekeurde mockup
+-- Homescherm v3 (Supercell-achtige stijl, anime-thema), volgens de goedgekeurde mockup
 -- (/mnt/project-files/ui-v3/mockup-home-v3-1080x1920.png, tekenscripts in tools/ui_v3).
 -- Alle maten zijn mockup-pixels (scherm 1080 breed), net als de gevechts-HUD (Hud.luau).
 -- Kisten, munt, gem, trofee, schild en tab-iconen zijn 3D-renders (tools/ui_v3/render3d).
@@ -19,6 +19,8 @@ local Progression = require(ReplicatedStorage.Shared.Progression)
 local Hud = require(script.Parent.Hud)
 local LobbyAtlas = require(script.Parent.LobbyAtlas)
 local ProfileClient = require(script.Parent.ProfileClient)
+local Theme = require(script.Parent.Theme)
+local Petals = require(script.Parent.Petals)
 
 local HomeScreen = {}
 
@@ -36,10 +38,10 @@ HomeScreen.TopHeight = TOP_H
 local LABEL = Color3.fromRGB(255, 246, 216)
 local INK_GOLD = Color3.fromRGB(58, 26, 4)
 local INK_GREEN = Color3.fromRGB(18, 61, 16)
-local INK_ORANGE = Color3.fromRGB(90, 35, 6)
+local INK_ORANGE = Theme.InkVermilion -- inkt op het vermiljoen arena-lint
 local OPEN_GREEN = Color3.fromRGB(170, 255, 140)
-local MUTED = Color3.fromRGB(79, 92, 176)
-local MUTED_INK = Color3.fromRGB(10, 14, 54)
+local MUTED = Color3.fromRGB(122, 98, 196)
+local MUTED_INK = Color3.fromRGB(22, 10, 54)
 local DIM = Color3.fromRGB(217, 217, 217)
 
 local TABS = { "Kaarten", "Gevecht", "Ranglijst" }
@@ -324,7 +326,7 @@ local function buildTop(column: Frame)
 	local shade = Instance.new("Frame")
 	shade.Name = "Shade"
 	shade.BorderSizePixel = 0
-	shade.BackgroundColor3 = Color3.fromRGB(11, 18, 80)
+	shade.BackgroundColor3 = Theme.Night
 	shade.Size = UDim2.fromScale(1, 1)
 	shade.ZIndex = 0
 	local fade = Instance.new("UIGradient")
@@ -406,12 +408,7 @@ local function buildBackground()
 	bg.ZIndex = 0
 	local g = Instance.new("UIGradient")
 	g.Rotation = 90
-	g.Color = ColorSequence.new({
-		ColorSequenceKeypoint.new(0, Color3.fromRGB(20, 48, 126)),
-		ColorSequenceKeypoint.new(0.4, Color3.fromRGB(44, 98, 214)),
-		ColorSequenceKeypoint.new(0.75, Color3.fromRGB(31, 63, 166)),
-		ColorSequenceKeypoint.new(1, Color3.fromRGB(16, 26, 90)),
-	})
+	g.Color = Theme.HomeSky
 	g.Parent = bg
 	bg.Parent = homeLayer
 	-- Lichtgloed achter de arena.
@@ -421,11 +418,31 @@ local function buildBackground()
 	glow.AnchorPoint = Vector2.new(0.5, 0.5)
 	glow.Position = UDim2.fromScale(0.5, 0.34)
 	glow.Size = UDim2.fromScale(1.24, 0.6)
-	glow.ImageColor3 = Color3.fromRGB(168, 220, 255)
-	glow.ImageTransparency = 0.45
+	glow.ImageColor3 = Theme.HomeGlow
+	glow.ImageTransparency = 0.4
 	glow.ZIndex = 0
 	glow.Parent = homeLayer
 	Hud.apply(glow, "glow")
+	if Hud.hasAnime() then
+		-- Heel zachte seigaiha-golfjes (Japans patroon) onderin, en dwarrelende sakura-blaadjes.
+		local waves = Instance.new("ImageLabel")
+		waves.Name = "Waves"
+		waves.BackgroundTransparency = 1
+		waves.AnchorPoint = Vector2.new(0, 1)
+		waves.Position = UDim2.fromScale(0, 1)
+		waves.Size = UDim2.fromScale(1, 0.55)
+		waves.ImageTransparency = 0.94
+		waves.ZIndex = 0
+		Hud.apply(waves, "waveTile")
+		waves.ScaleType = Enum.ScaleType.Tile
+		waves.TileSize = UDim2.fromScale(0.12, 0.12 * 1080 / (1920 * 0.55))
+		local fade = Instance.new("UIGradient")
+		fade.Rotation = 90
+		fade.Transparency = NumberSequence.new(1, 0)
+		fade.Parent = waves
+		waves.Parent = homeLayer
+		Petals.start(homeLayer, { Count = 14, ZIndex = 1, Size = 0.03 })
+	end
 end
 
 -- Ronde knop met 3D-icoon, label en een pil eronder (mockup-beloningen.png, links naast de arena).
@@ -464,8 +481,7 @@ local function buildHome(column: Frame)
 	homeTop = canvas(homeLayer, "HomeTop", HOME_TOP_H, 0, 1)
 	local ribbon = pressable(homeTop, "Arena", 170, 150, 740, 149, cb.onArena)
 	image(ribbon, "ribbonRare", 0, 0, 740, 149, 1.24)
-	arenaNumber =
-		text(ribbon, "Arena 1", 370, 13, 26, { Align = 0.5, Color = Color3.fromRGB(255, 240, 208), Ink = INK_ORANGE })
+	arenaNumber = text(ribbon, "Arena 1", 370, 13, 26, { Align = 0.5, Color = Theme.SakuraLight, Ink = INK_ORANGE })
 	arenaName = text(ribbon, "", 370, 46, 56, { Align = 0.5 })
 
 	-- Midden: de 3D-arena (eigen plaatje), met een zachte schaduw eronder. Plek wordt in fit() gezet.
@@ -549,7 +565,7 @@ local function buildHome(column: Frame)
 	-- Donkere bak achter de kistvakken.
 	local tray = Hud.frame(bottom, "Tray", 10, by(1340), 1060, 334)
 	tray.BackgroundTransparency = 0.45
-	tray.BackgroundColor3 = Color3.fromRGB(10, 17, 80)
+	tray.BackgroundColor3 = Theme.NightDeep
 	tray.ZIndex = 0
 	local corner = Instance.new("UICorner")
 	corner.CornerRadius = UDim.new(0.084, 0)
@@ -572,7 +588,7 @@ local function buildNav(column: Frame)
 	for _, x in { 358, 718 } do
 		local line = Hud.frame(navCanvas, "Separator", x, 52, 4, 180)
 		line.BackgroundTransparency = 0.4
-		line.BackgroundColor3 = Color3.fromRGB(11, 15, 58)
+		line.BackgroundColor3 = Theme.NightDeep
 		line.ZIndex = 1
 	end
 	navActive = image(navCanvas, "navActive", navX(2) - 180, 0, 360, 248, 1.2, 2)

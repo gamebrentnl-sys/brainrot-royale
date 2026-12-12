@@ -1,5 +1,5 @@
 --!strict
--- Kleine bouwstenen voor de UI in de stijl van Brainrot Royale:
+-- Kleine bouwstenen voor de UI in de stijl van de game:
 -- dikke donkere randen, ronde hoeken, kleurverlopen en stuiterende animaties.
 -- Zo ziet elk scherm er hetzelfde uit en hoeven we stijlregels maar op één plek aan te passen.
 

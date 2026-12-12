@@ -19,7 +19,7 @@ local RewardsUI = {}
 
 local W, H = 1080, 1920
 local CREAM = Color3.fromRGB(255, 246, 216)
-local SOFT = Color3.fromRGB(201, 216, 255)
+local SOFT = Color3.fromRGB(232, 214, 255)
 local INK_GOLD = Color3.fromRGB(58, 26, 4)
 local INK_GREEN = Color3.fromRGB(18, 61, 16)
 local INK_EPIC = Color3.fromRGB(63, 15, 128)
@@ -28,10 +28,10 @@ local EPIC_TEXT = Color3.fromRGB(255, 224, 255)
 
 -- Korte namen van kisten op de tegels.
 local SHORT_NAME: { [string]: string } = {
-	Snack = "Snack Box",
-	Golden = "Lunchbox",
-	Giant = "Fridge",
-	Magic = "Magic Box",
+	Snack = "Bento",
+	Golden = "Golden",
+	Giant = "Shogun",
+	Magic = "Spirit",
 }
 
 type Tile = {
@@ -166,7 +166,7 @@ local function shell(kind: string, ribbonPiece: string, title: string, titleInk:
 	dim.Text = ""
 	dim.AutoButtonColor = false
 	dim.BorderSizePixel = 0
-	dim.BackgroundColor3 = Color3.fromRGB(6, 10, 44)
+	dim.BackgroundColor3 = Color3.fromRGB(14, 6, 44)
 	dim.BackgroundTransparency = 1
 	dim.Size = UDim2.fromScale(1, 1)
 	dim.ZIndex = 70

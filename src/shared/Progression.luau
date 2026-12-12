@@ -142,7 +142,7 @@ export type ChestKind = {
 Progression.Chests = {
 	Snack = {
 		Id = "Snack",
-		Name = "Snack Box",
+		Name = "Bento Box",
 		Color = Color3.fromRGB(160, 200, 235),
 		UnlockTime = 3 * 3600,
 		Cards = 4,
@@ -155,7 +155,7 @@ Progression.Chests = {
 	},
 	Golden = {
 		Id = "Golden",
-		Name = "Golden Lunchbox",
+		Name = "Golden Chest",
 		Color = Color3.fromRGB(255, 200, 60),
 		UnlockTime = 8 * 3600,
 		Cards = 12,
@@ -168,8 +168,8 @@ Progression.Chests = {
 	},
 	Giant = {
 		Id = "Giant",
-		Name = "Giant Fridge",
-		Color = Color3.fromRGB(255, 120, 70),
+		Name = "Shogun Chest",
+		Color = Color3.fromRGB(255, 96, 70),
 		UnlockTime = 12 * 3600,
 		Cards = 60,
 		CardsPerArena = 20,
@@ -181,7 +181,7 @@ Progression.Chests = {
 	},
 	Magic = {
 		Id = "Magic",
-		Name = "Magic Pizza Box",
+		Name = "Spirit Chest",
 		Color = Color3.fromRGB(190, 100, 255),
 		UnlockTime = 12 * 3600,
 		Cards = 25,

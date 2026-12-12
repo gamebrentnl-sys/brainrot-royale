@@ -248,7 +248,7 @@ local function openArenaRoad()
 		return
 	end
 	local height = math.min(640, canvas.AbsoluteSize.Y / math.max(0.01, UIKit.scale(canvas).Scale) - 120)
-	local popup = LobbyArt.popup(overlay, "Arena's", 396, height, Color3.fromRGB(60, 80, 160))
+	local popup = LobbyArt.popup(overlay, "Arena's", 396, height, Color3.fromRGB(80, 56, 170))
 	local scroll = Instance.new("ScrollingFrame")
 	scroll.BackgroundTransparency = 1
 	scroll.BorderSizePixel = 0
@@ -456,7 +456,7 @@ function LobbyUI.setLeaderboard(entries: { { Name: string, Trophies: number, Use
 			"Row",
 			UDim2.fromOffset(384, 48),
 			UDim2.fromScale(0, 0),
-			if mine then Color3.fromRGB(70, 150, 90) else Color3.fromRGB(70, 80, 150),
+			if mine then Color3.fromRGB(70, 150, 90) else Color3.fromRGB(84, 62, 160),
 			0.1
 		)
 		row.LayoutOrder = i
@@ -536,7 +536,7 @@ function LobbyUI.init(playerGui: PlayerGui, battleCallback: () -> ())
 		page.ZIndex = 2
 		pages[i] = page
 	end
-	pageBackground(pages[1], Color3.fromRGB(60, 100, 200))
+	pageBackground(pages[1], Color3.fromRGB(74, 50, 180))
 	DeckPage.build(pages[1], {
 		Overlay = overlayCanvas,
 		toast = function(text)

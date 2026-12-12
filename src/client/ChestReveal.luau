@@ -17,6 +17,7 @@ local HomeScreen = require(script.Parent.HomeScreen)
 local Hud = require(script.Parent.Hud)
 local LobbyArt = require(script.Parent.LobbyArt)
 local ProfileClient = require(script.Parent.ProfileClient)
+local Theme = require(script.Parent.Theme)
 
 local ChestReveal = {}
 
@@ -112,7 +113,7 @@ local function card(parent: Instance, cardId: string, x: number, y: number, w: n
 	CharacterModels.showInViewport(viewport, cardId)
 	local vignette = Hud.image(holder, "cardVignette", 6, 6, CARD_W - 12, CARD_H - 12)
 	vignette.ZIndex = z + 2
-	local frame = Hud.image(holder, "cardFrame", 0, 0, CARD_W, CARD_H, w / CARD_W)
+	local frame = Hud.image(holder, Hud.cardFrame(data and data.Rarity), 0, 0, CARD_W, CARD_H, w / CARD_W)
 	frame.ZIndex = z + 3
 	local strip = Hud.frame(holder, "Rarity", 12, 7, CARD_W - 24, 5)
 	strip.BackgroundTransparency = 0
@@ -147,7 +148,7 @@ function ChestReveal.play(parent: Frame, reward: BattleTypes.ChestReward, onDone
 	local backdrop = Instance.new("Frame")
 	backdrop.Name = "Backdrop"
 	backdrop.BorderSizePixel = 0
-	backdrop.BackgroundColor3 = Color3.fromRGB(10, 16, 64)
+	backdrop.BackgroundColor3 = Theme.Backdrop
 	backdrop.BackgroundTransparency = 1
 	backdrop.Size = UDim2.fromScale(1, 1)
 	backdrop.ZIndex = 80
@@ -186,6 +187,14 @@ function ChestReveal.play(parent: Frame, reward: BattleTypes.ChestReward, onDone
 	rays.ImageColor3 = kind.Color
 	rays.ImageTransparency = 0.3
 	rays.ZIndex = 82
+	-- Manga-snelheidslijnen: flitsen op bij een zeldzame (of betere) kaart (anime-atlas).
+	local lines: ImageLabel? = nil
+	if Hud.hasAnime() then
+		local l = Hud.image(page, "speedLines", -260, 250, 1600, 1600)
+		l.ImageTransparency = 1
+		l.ZIndex = 81
+		lines = l
+	end
 
 	-- Titel op een gouden lint.
 	local ribbon = group(page, "Title", 150, 190, 780, 190)
@@ -251,6 +260,9 @@ function ChestReveal.play(parent: Frame, reward: BattleTypes.ChestReward, onDone
 	local spin = RunService.RenderStepped:Connect(function(dt: number)
 		rays.Rotation = (rays.Rotation + dt * 14) % 360
 		local t = os.clock()
+		if lines and lines.ImageTransparency < 1 then
+			lines.Rotation = if math.floor(t * 12) % 2 == 0 then -3 else 3
+		end
 		if t < shakeUntil then
 			-- Schudden dat steeds harder gaat.
 			local p = (t - shakeStart) / math.max(0.01, shakeUntil - shakeStart)
@@ -405,6 +417,11 @@ function ChestReveal.play(parent: Frame, reward: BattleTypes.ChestReward, onDone
 			rays.ImageColor3 = color
 			glow.ImageColor3 = color
 			task.delay(0.35, function()
+				if lines then
+					lines.ImageColor3 = color:Lerp(Color3.new(1, 1, 1), 0.5)
+					lines.ImageTransparency = 0.25
+					tween(lines, 1.4, { ImageTransparency = 0.8 })
+				end
 				flash.BackgroundColor3 = color
 				flash.BackgroundTransparency = 0.2
 				tween(flash, 0.4, { BackgroundTransparency = 1 })
