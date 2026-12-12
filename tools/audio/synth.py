@@ -302,3 +302,59 @@ def cymbal(dur: float = 1.6) -> np.ndarray:
     nz = highpass(noise(dur), 4500, 2)
     metal = additive(430, dur, [(1, 0.3), (1.47, 0.3), (2.09, 0.3), (2.7, 0.2), (3.4, 0.2)])
     return (nz * 0.8 + metal * 0.1) * env_exp(dur, 0.45, 0.001)
+
+
+# ---------------------------------------------------------------- extra instruments (muziek v2)
+
+
+def marimba(freq: float, dur: float = 0.9, bright: float = 1.0) -> np.ndarray:
+    """Houten marimba: modale synthese (grondtoon + boventonen op 4x en 9.9x) met een zachte klopper."""
+    n = int(dur * SR)
+    t = np.arange(n) / SR
+    modes = [(1.0, 1.0, 0.45), (3.99, 0.35 * bright, 0.09), (9.9, 0.12 * bright, 0.025)]
+    out = np.zeros(n)
+    for ratio, amp, dec in modes:
+        f = freq * ratio
+        if f < SR / 2 - 500:
+            out += amp * np.sin(2 * np.pi * f * t) * np.exp(-t / dec)
+    click = lowpass(RNG.uniform(-1, 1, n), 3000) * np.exp(-t / 0.004) * 0.15
+    return (out + click) * np.clip(t / 0.0015, 0, 1)
+
+
+def glock(freq: float, dur: float = 1.2) -> np.ndarray:
+    """Klokkenspel: helder, kort belletje voor beloningen."""
+    n = int(dur * SR)
+    t = np.arange(n) / SR
+    out = np.zeros(n)
+    for ratio, amp, dec in ((1.0, 1.0, 0.5), (2.76, 0.4, 0.18), (5.4, 0.25, 0.07), (8.9, 0.1, 0.03)):
+        f = freq * ratio
+        if f < SR / 2 - 500:
+            out += amp * np.sin(2 * np.pi * f * t) * np.exp(-t / dec)
+    return out * np.clip(t / 0.001, 0, 1)
+
+
+def pizz(freq: float, dur: float = 0.35) -> np.ndarray:
+    """Pizzicato-strijker: korte getokkelde noot."""
+    x = karplus(freq, dur, 0.35, 0.985)
+    return lowpass(x, 3500) * env_exp(dur, 0.12, 0.002)
+
+
+def bass_note(freq: float, dur: float) -> np.ndarray:
+    """Bas met boventonen, zodat je hem ook op een telefoonspeaker hoort."""
+    x = additive(freq, dur, [(1, 1.0), (2, 0.55), (3, 0.35), (4, 0.18), (5, 0.1)])
+    x = lowpass(x, 1400)
+    return x * env_adsr(dur, 0.004, 0.12, 0.65, min(0.05, dur * 0.3))
+
+
+def pad(freqs: list[float], dur: float) -> np.ndarray:
+    """Zachte strijkers-achtige laag (ontstemde zaagtanden, langzaam aan)."""
+    out = np.zeros(int(dur * SR))
+    for f in freqs:
+        for d in (0.997, 1.0, 1.003):
+            out[: int(dur * SR)] += saw(f * d, dur, 12)[: len(out)]
+    out = lowpass(out, 1800, 2) / (3 * max(1, len(freqs)))
+    return out * env_adsr(dur, 0.25, 0.4, 0.85, 0.25)
+
+
+def shaker(dur: float = 0.06) -> np.ndarray:
+    return bandpass(noise(dur), 5000, 12000) * env_adsr(dur, 0.01, 0.02, 0.3, 0.02)

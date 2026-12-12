@@ -18,6 +18,7 @@ import numpy as np
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
+import creatures  # noqa: E402
 import music  # noqa: E402
 import sfx  # noqa: E402
 from synth import SR, fade, normalize, trim_silence  # noqa: E402
@@ -47,20 +48,17 @@ def write_ogg(name: str, x: np.ndarray, quality: int = 5) -> dict:
 def main() -> None:
     only = set(sys.argv[1:])
     manifest = []
-    for name, fn in sfx.ALL.items():
+    for name, fn in {**sfx.ALL, **creatures.V3}.items():
         if only and name not in only:
             continue
         x = fade(normalize(trim_silence(fn())), 0.001, 0.02)
         manifest.append(write_ogg(name, x))
         print("sfx  ", manifest[-1])
-    for name, fn in music.ALL.items():
-        if only and name not in only:
-            continue
-        x = fn()
-        # Muziek iets zachter genormaliseerd; geen fade, want hij moet naadloos loopen.
-        x = normalize(x, 0.85)
-        manifest.append(write_ogg(name, x, 6))
-        print("music", manifest[-1])
+    if not only or any(n.startswith("Music") for n in only):
+        # Muziek is al samen genormaliseerd (lagen); geen fade, want hij moet naadloos loopen.
+        for name, x in music.build().items():
+            manifest.append(write_ogg(name, x, 6))
+            print("music", manifest[-1])
     if not only:
         (OUT / "manifest.json").write_text(json.dumps(manifest, indent=1))
 

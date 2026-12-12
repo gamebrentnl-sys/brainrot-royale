@@ -60,25 +60,61 @@ local Sounds: { [string]: SoundDef } = {
 
 	-- Torens en kronen
 	TowerDestroyed = { Id = "rbxassetid://104372458590134", Group = "SFX", Volume = 0.9, Voices = 2 },
-	KingAwake = { Id = "rbxassetid://101176308388430", Group = "SFX", Volume = 0.7, Voices = 1, Gap = 0.5 },
+	KingAwake = { Id = "rbxassetid://111325174951536", Group = "SFX", Volume = 0.7, Voices = 1, Gap = 0.5 },
 	CrownGet = { Id = "rbxassetid://137678464315538", Group = "SFX", Volume = 0.75, Voices = 1 },
-	CrownLost = { Id = "rbxassetid://95383764878391", Group = "SFX", Volume = 0.65, Voices = 1 },
-	AuraFull = { Id = "rbxassetid://130265875145873", Group = "UI", Volume = 0.35, Voices = 1, Gap = 1 },
+	CrownLost = { Id = "rbxassetid://108129457079189", Group = "SFX", Volume = 0.65, Voices = 1 },
 
 	-- Verloop van het gevecht
-	CountdownTick = { Id = "rbxassetid://102660522616548", Group = "SFX", Volume = 0.6, Voices = 1 },
 	CountdownGo = { Id = "rbxassetid://119056927063658", Group = "SFX", Volume = 0.75, Voices = 1 },
 	ClockTick = { Id = "rbxassetid://122257758683806", Group = "SFX", Volume = 0.45, Voices = 1 },
 	DoubleAura = { Id = "rbxassetid://139870426768378", Group = "SFX", Volume = 0.7, Voices = 1 },
 	Overtime = { Id = "rbxassetid://116103987342368", Group = "SFX", Volume = 0.75, Voices = 1 },
 	MatchEnd = { Id = "rbxassetid://100836801640692", Group = "SFX", Volume = 0.7, Voices = 1 },
 	Win = { Id = "rbxassetid://110172993844105", Group = "Music", Volume = 0.8, Voices = 1 },
-	Lose = { Id = "rbxassetid://120380772999797", Group = "Music", Volume = 0.8, Voices = 1 },
+	Lose = { Id = "rbxassetid://135687177685991", Group = "Music", Volume = 0.8, Voices = 1 },
 	Draw = { Id = "rbxassetid://110126007436342", Group = "Music", Volume = 0.8, Voices = 1 },
 
-	-- Muziek (loopt naadloos rond)
-	MusicBattle = { Id = "rbxassetid://70626111627663", Group = "Music", Volume = 0.35, Looped = true },
-	MusicTension = { Id = "rbxassetid://88091008891541", Group = "Music", Volume = 0.4, Looped = true },
+	-- Noten in C (de code stemt ze naar andere toonhoogtes, voor toonladders en beloningen)
+	NoteMarimba = { Id = "rbxassetid://140048543216812", Group = "SFX", Volume = 0.5, Voices = 6, Gap = 0.02 },
+	NoteBell = { Id = "rbxassetid://100893802874982", Group = "SFX", Volume = 0.4, Voices = 6, Gap = 0.02 },
+
+	-- Personages (set v3, tools/audio/creatures.py). Leeg Id = nog niet geüpload, dan blijft het stil.
+	-- Stemmen: korte lettergrepen die BattleAudio per kaart tot een eigen "zinnetje" rijgt.
+	VoiceBa = { Id = "", Group = "SFX", Volume = 0.45, Voices = 4, Gap = 0.03 },
+	VoiceTi = { Id = "", Group = "SFX", Volume = 0.42, Voices = 4, Gap = 0.03 },
+	VoiceKo = { Id = "", Group = "SFX", Volume = 0.45, Voices = 4, Gap = 0.03 },
+	VoiceLu = { Id = "", Group = "SFX", Volume = 0.42, Voices = 4, Gap = 0.03 },
+	VoiceMe = { Id = "", Group = "SFX", Volume = 0.42, Voices = 4, Gap = 0.03 },
+	VoiceHurt = { Id = "", Group = "SFX", Volume = 0.3, Voices = 3, Gap = 0.12 },
+	VoiceDie = { Id = "", Group = "SFX", Volume = 0.35, Voices = 3, Gap = 0.12 },
+	VoiceYell = { Id = "", Group = "SFX", Volume = 0.4, Voices = 2, Gap = 0.25 },
+	VoiceLaugh = { Id = "", Group = "SFX", Volume = 0.4, Voices = 2, Gap = 0.3 },
+	-- Materialen, aanloop en bewegen
+	HitMetal = { Id = "", Group = "SFX", Volume = 0.3, Voices = 4, Gap = 0.04 },
+	HitSquish = { Id = "", Group = "SFX", Volume = 0.35, Voices = 4, Gap = 0.04 },
+	HitWood = { Id = "", Group = "SFX", Volume = 0.35, Voices = 3, Gap = 0.05 },
+	WindupWhoosh = { Id = "", Group = "SFX", Volume = 0.3, Voices = 3, Gap = 0.08 },
+	WindupBig = { Id = "", Group = "SFX", Volume = 0.4, Voices = 2, Gap = 0.15 },
+	WindupMagic = { Id = "", Group = "SFX", Volume = 0.25, Voices = 3, Gap = 0.1 },
+	StepLight = { Id = "", Group = "SFX", Volume = 0.18, Voices = 4, Gap = 0.05 },
+	StepHeavy = { Id = "", Group = "SFX", Volume = 0.35, Voices = 3, Gap = 0.12 },
+	StepWheel = { Id = "", Group = "SFX", Volume = 0.2, Voices = 2, Gap = 0.2 },
+	StepBuzz = { Id = "", Group = "SFX", Volume = 0.14, Voices = 3, Gap = 0.15 },
+	-- Spreuken, gebouwen en legendarisch
+	BuildPlace = { Id = "", Group = "SFX", Volume = 0.55, Voices = 2, Gap = 0.1 },
+	SpellFall = { Id = "", Group = "SFX", Volume = 0.45, Voices = 2, Gap = 0.1 },
+	SpellRocket = { Id = "", Group = "SFX", Volume = 0.5, Voices = 2, Gap = 0.1 },
+	SpellPop = { Id = "", Group = "SFX", Volume = 0.5, Voices = 2, Gap = 0.1 },
+	SteamHiss = { Id = "", Group = "SFX", Volume = 0.25, Voices = 3, Gap = 0.08 },
+	ShotStar = { Id = "", Group = "SFX", Volume = 0.4, Voices = 2, Gap = 0.08 },
+	LegendaryArrive = { Id = "", Group = "SFX", Volume = 0.6, Voices = 1, Gap = 0.5 },
+
+	-- Muziek, C-majeur, 128,57 BPM (1 Aura = 6 tellen). Base/Harmony/Melody zijn lagen
+	-- van hetzelfde stuk en lopen samen; Final is de laatste minuut (en overtime).
+	MusicBase = { Id = "rbxassetid://104111778641757", Group = "Music", Volume = 0.45, Looped = true },
+	MusicHarmony = { Id = "rbxassetid://75119506271352", Group = "Music", Volume = 0.45, Looped = true },
+	MusicMelody = { Id = "rbxassetid://108234037423421", Group = "Music", Volume = 0.45, Looped = true },
+	MusicFinal = { Id = "rbxassetid://81515810414104", Group = "Music", Volume = 0.5, Looped = true },
 }
 
 return Sounds

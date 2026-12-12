@@ -6,6 +6,7 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local Lighting = game:GetService("Lighting")
 local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
@@ -18,9 +19,15 @@ local CameraController = require(script.Parent.CameraController)
 local CharacterModels = require(script.Parent.CharacterModels)
 local Effects = require(script.Parent.Effects)
 local Hud = require(script.Parent.Hud)
+local Juice = require(script.Parent.Juice)
 
 local TILE = ArenaLayout.TileSize
-local INK = Color3.fromRGB(28, 20, 40)
+-- Contourkleur per team: donkerblauw of donkerrood in plaats van één zwart, zodat je ook in een
+-- kluwen ziet wie van wie is (zie het game feel-document, sectie Kleur).
+local TEAM_INK = {
+	[1] = Color3.fromRGB(16, 32, 74),
+	[2] = Color3.fromRGB(74, 16, 32),
+}
 -- Roblox laat maximaal 31 Highlights tegelijk zien; we houden wat ruimte over.
 local MAX_HIGHLIGHTS = 26
 local SIDE_TOWER_TOP = 9 * ArenaBuilder.SideTowerScale
@@ -28,6 +35,12 @@ local KING_TOWER_TOP = 12 * ArenaBuilder.KingTowerScale
 local VISUAL_SCALE = CharacterModels.VisualScale
 -- Vliegende troepen zweven zoveel studs boven de grond.
 local FLY_HEIGHT = 5
+
+-- Game feel-getallen (zie het document "Game feel: kleur en animatie").
+local FLASH_FADE = 0.1 -- witte flits kleurt in zoveel seconden terug
+local HITSTOP_MIN, HITSTOP_MAX = 0.05, 0.12 -- bevriezen bij een klap, licht tot zwaar
+local WINDUP = 0.08 -- aanloop van een klap van dichtbij
+local TOWER_FALL_FREEZE = 0.15 -- toren staat even wit stil voordat hij ontploft
 
 type UnitView = {
 	Id: number,
@@ -46,9 +59,18 @@ type UnitView = {
 	Hp: number,
 	SpawnTime: number,
 	Landed: boolean,
-	Lunge: number,
-	LungeDir: Vector3,
+	Rig: Juice.Rig,
+	Squash: Juice.Spring,
+	Time: number, -- eigen klok: staat stil tijdens hitstop
+	AttackT: number, -- tijd sinds de aanval begon, -1 = geen aanval
+	AttackMelee: boolean,
+	AttackDir: Vector3,
+	HitAt: number, -- wanneer de klap "aankomt" (0 = geen)
+	HitPower: number, -- 0 = lichte klap, 1 = zware klap
+	HitStop: number,
+	Shake: number,
 	Flash: number,
+	FlashHold: number,
 	Offset: number,
 	Flying: boolean,
 	Static: boolean, -- gebouwen: staan stil, geen loopanimatie
@@ -66,7 +88,19 @@ type TowerView = {
 	Active: boolean,
 	Highlight: Highlight?,
 	Model: Model?,
+	BasePivot: CFrame?,
 	NextZzz: number,
+	HitAt: number,
+	HitPower: number,
+	Flash: number,
+	FlashHold: number,
+	Jitter: number,
+}
+
+type DyingView = {
+	View: UnitView,
+	Age: number,
+	Pivot: CFrame,
 }
 
 local BattleRenderer = {}
@@ -79,6 +113,7 @@ local origin = Vector3.zero
 local arena: Folder? = nil
 local visuals: Folder? = nil
 local units: { [number]: UnitView } = {}
+local dying: { DyingView } = {}
 local towers: { [string]: TowerView } = {}
 local highlightCount = 0
 local clock = 0
@@ -200,7 +235,7 @@ local function makeBar(
 	return gui, fill
 end
 
-local function newHighlight(adornee: Instance, parent: Instance): Highlight?
+local function newHighlight(adornee: Instance, parent: Instance, side: number): Highlight?
 	if highlightCount >= MAX_HIGHLIGHTS then
 		return nil
 	end
@@ -208,7 +243,7 @@ local function newHighlight(adornee: Instance, parent: Instance): Highlight?
 	local h = Instance.new("Highlight")
 	h.Adornee = adornee
 	h.DepthMode = Enum.HighlightDepthMode.Occluded
-	h.OutlineColor = INK
+	h.OutlineColor = TEAM_INK[side] or TEAM_INK[1]
 	h.OutlineTransparency = 0
 	h.FillColor = Color3.new(1, 1, 1)
 	h.FillTransparency = 1
@@ -240,6 +275,7 @@ local function createUnit(snap: BattleTypes.UnitSnapshot): UnitView?
 	local facing = if snap.side == 1 then Vector3.new(0, 0, -1) else Vector3.new(0, 0, 1)
 	model:PivotTo(CFrame.lookAt(start + Vector3.new(0, 10, 0), start + Vector3.new(0, 10, 0) + facing))
 	model.Parent = folder
+	local rig = Juice.rig(model)
 
 	-- Gekleurde schijf onder de troep laat zien bij welk team hij hoort.
 	local ring = Effects.newPart(
@@ -262,7 +298,7 @@ local function createUnit(snap: BattleTypes.UnitSnapshot): UnitView?
 		Side = snap.side,
 		Model = model,
 		Ring = ringPart,
-		Highlight = newHighlight(model, model),
+		Highlight = newHighlight(model, model, snap.side),
 		HpBar = hpBar,
 		HpFill = hpFill,
 		Target = start,
@@ -273,9 +309,18 @@ local function createUnit(snap: BattleTypes.UnitSnapshot): UnitView?
 		Hp = snap.hp,
 		SpawnTime = clock,
 		Landed = false,
-		Lunge = 0,
-		LungeDir = Vector3.zero,
+		Rig = rig,
+		Squash = Juice.spring(),
+		Time = 0,
+		AttackT = -1,
+		AttackMelee = false,
+		AttackDir = facing,
+		HitAt = 0,
+		HitPower = 0,
+		HitStop = 0,
+		Shake = 0,
 		Flash = 0,
+		FlashHold = 0,
 		Offset = math.random() * 10,
 		Flying = troop.Flying == true,
 		Static = troop.Building == true,
@@ -284,16 +329,33 @@ local function createUnit(snap: BattleTypes.UnitSnapshot): UnitView?
 	}
 end
 
+-- Doodgaan: niet meteen weg, maar eerst wit oplichten, even opzwellen en dan wegkrimpen
+-- (0,06 s op, 0,12 s weg). Pas dan het wolkje en de snippers.
 local function destroyUnit(view: UnitView)
+	view.HpBar:Destroy()
+	local ring = view.Ring
+	local tween = TweenService:Create(ring, TweenInfo.new(0.15, Enum.EasingStyle.Quad), { Transparency = 1 })
+	tween.Completed:Once(function()
+		ring:Destroy()
+	end)
+	tween:Play()
+	local h = view.Highlight
+	if h then
+		h.FillColor = Color3.new(1, 1, 1)
+		h.FillTransparency = 0
+	end
+	table.insert(dying, { View = view, Age = 0, Pivot = view.Model:GetPivot() })
+end
+
+local function finishDeath(view: UnitView)
 	local card = Cards.get(view.CardId)
 	local center = view.Position + Vector3.new(0, view.Height / 2, 0)
 	local color = if card then card.Color else Color3.new(1, 1, 1)
 	Effects.poof(center, Color3.new(1, 1, 1), view.Height + 3, 0.35)
 	Effects.burst(center, { color, Color3.new(1, 1, 1), GameConfig.TeamColors[view.Side] }, 10, 22, 0.7)
 	releaseHighlight(view.Highlight)
+	view.Highlight = nil
 	view.Model:Destroy()
-	view.Ring:Destroy()
-	view.HpBar:Destroy()
 end
 
 -- Welke troep (of toren) vuurde dit schot af? We zoeken de dichtstbijzijnde van die kant.
@@ -320,6 +382,42 @@ local function findAttacker(side: number, x: number, y: number): (UnitView?, Tow
 	return best, nil
 end
 
+-- Wie wordt er geraakt? De dichtstbijzijnde troep of toren van de andere kant bij (x, y).
+local function findVictim(attackerSide: number, x: number, y: number): (UnitView?, TowerView?)
+	local best: UnitView? = nil
+	local bestDistance = 1.5
+	local target = worldPosition(x, y)
+	for _, view in units do
+		if view.Side ~= attackerSide then
+			local d = (Vector3.new(view.Target.X, 0, view.Target.Z) - Vector3.new(target.X, 0, target.Z)).Magnitude
+				/ TILE
+			if d < bestDistance then
+				best = view
+				bestDistance = d
+			end
+		end
+	end
+	if best then
+		return best, nil
+	end
+	for _, tower in towers do
+		local spot = tower.Spot
+		if spot.Side ~= attackerSide and tower.Alive and math.abs(spot.X - x) < 2.5 and math.abs(spot.Y - y) < 2.5 then
+			return nil, tower
+		end
+	end
+	return nil, nil
+end
+
+-- Zet de klap op het slachtoffer klaar: flits, hitstop en deuk gebeuren in de frame-update.
+local function landHit(victim: UnitView?, tower: TowerView?, at: number)
+	if victim then
+		victim.HitAt = at
+	elseif tower then
+		tower.HitAt = at
+	end
+end
+
 local function impact(position: Vector3, color: Color3, big: boolean)
 	Effects.poof(position, Color3.new(1, 1, 1), if big then 3.2 else 2.2, 0.2)
 	Effects.burst(position, { color, Color3.new(1, 1, 1) }, if big then 6 else 4, 16, 0.45)
@@ -339,28 +437,37 @@ local function playHit(effect: BattleTypes.Effect)
 		local spot = tower.Spot
 		local top = worldPosition(spot.X, spot.Y, if spot.IsKing then KING_TOWER_TOP else SIDE_TOWER_TOP)
 		if spot.IsKing then
+			local victim, victimTower = findVictim(effect.side, tx, ty)
+			landHit(victim, victimTower, math.huge)
 			Effects.projectile("brain", top, to, 0.3, teamColor, function()
 				impact(to, Color3.fromRGB(255, 140, 200), false)
+				landHit(victim, victimTower, clock)
 			end)
 		else
 			Effects.poof(top, Color3.fromRGB(255, 240, 200), 2.5, 0.15)
+			local victim, victimTower = findVictim(effect.side, tx, ty)
+			landHit(victim, victimTower, math.huge)
 			Effects.projectile("cannon", top, to, 0.35, teamColor, function()
 				impact(to, Color3.fromRGB(90, 85, 100), false)
+				landHit(victim, victimTower, clock)
 			end)
 		end
 		return
 	end
 
+	local victim, victimTower = findVictim(effect.side, tx, ty)
+	local cardId = effect.card or (if attacker then attacker.CardId else "")
 	if attacker then
 		local direction = Vector3.new(to.X - attacker.Position.X, 0, to.Z - attacker.Position.Z)
 		if direction.Magnitude > 0.01 then
 			attacker.Facing = direction.Unit
-			attacker.LungeDir = direction.Unit
+			attacker.AttackDir = direction.Unit
 		end
-		attacker.Lunge = 1
+		-- Aanval in drie fases (aanloop, klap, na-zwaai); zie de frame-update.
+		attacker.AttackT = 0
+		attacker.AttackMelee = not effect.ranged and cardId ~= "LampadinaMagica"
 	end
 
-	local cardId = effect.card or (if attacker then attacker.CardId else "")
 	local from = if attacker
 		then attacker.Position + Vector3.new(0, attacker.Height * 0.7 + (if attacker.Flying then FLY_HEIGHT else 0), 0)
 		else worldPosition(effect.x, effect.y, 3)
@@ -368,6 +475,7 @@ local function playHit(effect: BattleTypes.Effect)
 	if cardId == "LampadinaMagica" then
 		local zapColor = Color3.fromRGB(255, 235, 110)
 		Effects.zap(from, to, zapColor)
+		landHit(victim, victimTower, clock)
 		if splash > 0 then
 			Effects.ring(to, zapColor, splash * TILE, 0.35)
 		end
@@ -376,7 +484,9 @@ local function playHit(effect: BattleTypes.Effect)
 		-- Elke kaart schiet in zijn eigen kleur, zo zie je wie er schiet.
 		local shotCard = Cards.get(cardId)
 		local shotColor = if look == "ball" and shotCard then shotCard.Color else teamColor
+		landHit(victim, victimTower, math.huge)
 		Effects.projectile(look, from, to, 0.3, shotColor, function()
+			landHit(victim, victimTower, clock)
 			if look == "pizza" then
 				Effects.burst(to, { Color3.fromRGB(250, 205, 90), Color3.fromRGB(200, 45, 40) }, 7, 18, 0.5)
 				Effects.poof(to, Color3.fromRGB(255, 230, 160), 2.6, 0.2)
@@ -388,10 +498,16 @@ local function playHit(effect: BattleTypes.Effect)
 			end
 		end)
 	else
-		-- Klap van dichtbij: wacht tot de "uithaal" halverwege is.
-		task.delay(0.08, function()
+		-- Klap van dichtbij: na de aanloop komt de klap aan. Op dat moment bevriezen aanvaller en
+		-- slachtoffer even (hitstop, zoals Sakurai het in Smash Bros doet).
+		landHit(victim, victimTower, clock + WINDUP)
+		task.delay(WINDUP, function()
 			local card = Cards.get(cardId)
 			impact(to, if card then card.Color else teamColor, true)
+			if attacker then
+				local power = if victim then victim.HitPower else 0.5
+				attacker.HitStop = math.max(attacker.HitStop, HITSTOP_MIN + (HITSTOP_MAX - HITSTOP_MIN) * power)
+			end
 		end)
 	end
 end
@@ -494,14 +610,36 @@ local function playEffect(effect: BattleTypes.Effect)
 		Effects.explosion(worldPosition(effect.x, effect.y, 1), radius)
 		local card = effect.card and Cards.get(effect.card)
 		if card and card.Spell then
-			CameraController.shake(1.2, 0.35)
+			CameraController.addTrauma(0.45)
 		else
 			-- Kleinere ontploffing, bijvoorbeeld als een troep sterft.
-			CameraController.shake(0.5, 0.2)
+			CameraController.addTrauma(0.2)
 		end
 	elseif effect.kind == "zone" then
 		playZone(effect)
 	end
+end
+
+-- Korte lichtflits over het hele beeld (een toren valt). Eigen kleurfilter, zodat de gewone
+-- kleurinstellingen van SceneLighting niet veranderen.
+local flashTween: Tween? = nil
+local function screenFlash(amount: number, time: number)
+	local effect = Lighting:FindFirstChild("BrainrotFlash")
+	if not (effect and effect:IsA("ColorCorrectionEffect")) then
+		local created = Instance.new("ColorCorrectionEffect")
+		created.Name = "BrainrotFlash"
+		created.Parent = Lighting
+		effect = created
+	end
+	local cc = effect :: ColorCorrectionEffect
+	cc.Enabled = true
+	cc.Brightness = amount
+	if flashTween then
+		flashTween:Cancel()
+	end
+	local tween = TweenService:Create(cc, TweenInfo.new(time, Enum.EasingStyle.Quad), { Brightness = 0 })
+	flashTween = tween
+	tween:Play()
 end
 
 -- Zoekt het torenmodel in de arena (voor de cartoon-rand, hit-flits en de oogjes van de koning).
@@ -573,7 +711,13 @@ local function createTowerBars(levels: { number }?)
 			Active = not spot.IsKing,
 			Highlight = nil,
 			Model = nil,
+			BasePivot = nil,
 			NextZzz = 0,
+			HitAt = 0,
+			HitPower = 0,
+			Flash = 0,
+			FlashHold = 0,
+			Jitter = 0,
 		}
 	end
 end
@@ -585,6 +729,10 @@ function BattleRenderer.clear()
 	for _, tower in towers do
 		releaseHighlight(tower.Highlight)
 	end
+	for _, entry in dying do
+		releaseHighlight(entry.View.Highlight)
+	end
+	dying = {}
 	local folder = visuals
 	if folder then
 		folder:Destroy()
@@ -622,7 +770,8 @@ local function updateTower(view: TowerView, tower: BattleTypes.TowerSnapshot)
 		local model = findTowerModel(tower.id)
 		if model then
 			view.Model = model
-			view.Highlight = newHighlight(model, folder)
+			view.BasePivot = model:GetPivot()
+			view.Highlight = newHighlight(model, folder, view.Spot.Side)
 			if view.Spot.IsKing then
 				setKingAwake(model, tower.active)
 			end
@@ -639,34 +788,47 @@ local function updateTower(view: TowerView, tower: BattleTypes.TowerSnapshot)
 			20,
 			0.7
 		)
-		local h = view.Highlight
-		if h then
-			h.FillTransparency = 0.45
-			task.delay(0.08, function()
-				h.FillTransparency = 1
-			end)
-		end
+		-- Flits en naveren in de frame-update; een schot laat dit pas bij aankomst gebeuren.
+		view.HitAt = clock
+		view.HitPower = math.clamp((damage - 40) / 220, 0, 1)
 	end
 	view.Hp = tower.hp
 
 	if view.Alive and not tower.alive then
+		-- Groot moment: de toren bevriest eerst even helemaal wit (spanning), dan pas de knal.
 		view.Alive = false
 		view.Gui.Enabled = false
-		releaseHighlight(view.Highlight)
+		view.HitAt = 0
+		local h = view.Highlight
 		view.Highlight = nil
-		local base = worldPosition(view.Spot.X, view.Spot.Y, 4)
-		Effects.explosion(base, if view.Spot.IsKing then 9 else 7, {
-			GameConfig.TeamColors[view.Spot.Side],
-			Color3.fromRGB(214, 208, 226),
-			Color3.fromRGB(150, 142, 170),
-		})
-		Effects.text(base + Vector3.new(0, 8, 0), "BOEM!", Color3.fromRGB(255, 220, 80), 40, 1.1)
-		towerFallen:Fire(view.Spot.Side, base + Vector3.new(0, 6, 0))
-		CameraController.shake(if view.Spot.IsKing then 3.5 else 2.5, 0.6)
-		local a = arena
-		if a then
-			ArenaBuilder.destroyTower(a, view.Spot.Id)
+		if h then
+			h.FillColor = Color3.new(1, 1, 1)
+			h.FillTransparency = 0
 		end
+		local base = worldPosition(view.Spot.X, view.Spot.Y, 4)
+		local isKing = view.Spot.IsKing
+		local battleFolder = folder
+		task.delay(TOWER_FALL_FREEZE, function()
+			releaseHighlight(h)
+			if visuals ~= battleFolder then
+				return -- het gevecht is intussen afgelopen
+			end
+			Effects.explosion(base, if isKing then 9 else 7, {
+				GameConfig.TeamColors[view.Spot.Side],
+				Color3.fromRGB(214, 208, 226),
+				Color3.fromRGB(150, 142, 170),
+			})
+			Effects.ring(base, Color3.new(1, 1, 1), if isKing then 22 else 16, 0.45)
+			Effects.dust(base, if isKing then 7 else 5)
+			Effects.text(base + Vector3.new(0, 8, 0), "BOEM!", Color3.fromRGB(255, 220, 80), 40, 1.1)
+			towerFallen:Fire(view.Spot.Side, base + Vector3.new(0, 6, 0))
+			CameraController.addTrauma(if isKing then 1 else 0.7)
+			screenFlash(if isKing then 0.3 else 0.22, 0.3)
+			local a = arena
+			if a then
+				ArenaBuilder.destroyTower(a, view.Spot.Id)
+			end
+		end)
 		return
 	end
 
@@ -709,7 +871,11 @@ function BattleRenderer.apply(snapshot: BattleTypes.Snapshot)
 		if view then
 			view.Target = worldPosition(snap.x, snap.y)
 			if snap.hp < view.Hp then
-				view.Flash = 1
+				-- Klap! Hoe zwaarder (absoluut of als deel van het leven), hoe meer flits en hitstop.
+				-- Een schot of klap van dichtbij zet HitAt daarna nog op het moment van aankomst.
+				local damage = view.Hp - snap.hp
+				view.HitPower = math.clamp(math.max((damage - 40) / 220, damage / snap.maxHp * 2), 0, 1)
+				view.HitAt = clock
 			end
 			view.Hp = snap.hp
 			view.Stunned = snap.stun == true
@@ -740,84 +906,241 @@ function BattleRenderer.apply(snapshot: BattleTypes.Snapshot)
 	end
 end
 
--- Elke frame: laat de poppetjes vallen, lopen, waggelen, uithalen en oplichten.
+local function easeOutQuad(t: number): number
+	return 1 - (1 - t) * (1 - t)
+end
+
+-- Aanval in drie fases (Disney: anticipatie, actie, follow-through).
+-- Geeft terug: verschuiving naar voren (studs), extra hoogte-schaal en rek naar voren.
+local function attackPose(view: UnitView): (number, number, number)
+	local t = view.AttackT
+	if t < 0 then
+		return 0, 0, 1
+	end
+	local reach = 0.3 * view.Height + 0.6
+	local back = 0.12 * view.Height
+	if view.AttackMelee then
+		if t < WINDUP then
+			-- Aanloop: terugleunen en inzakken.
+			local a = t / WINDUP
+			a *= a
+			return -back * a, -0.1 * a, 1
+		elseif t < WINDUP + 0.05 then
+			-- Klap: in een flits naar voren, uitgerekt.
+			local b = easeOutQuad((t - WINDUP) / 0.05)
+			return -back + (reach + back) * b, -0.05, 1 + 0.18 * b
+		elseif t < WINDUP + 0.3 then
+			-- Na-zwaai: rustig terug.
+			local c = (t - WINDUP - 0.05) / 0.25
+			local left = (1 - c) * (1 - c)
+			return reach * left, -0.05 * left, 1 + 0.18 * left
+		end
+	else
+		-- Schieten: terugslag naar achteren en een klein deukje.
+		if t < 0.06 then
+			local a = t / 0.06
+			return -back * a, -0.08 * a, 1
+		elseif t < 0.26 then
+			local c = (t - 0.06) / 0.2
+			local left = (1 - c) * (1 - c)
+			return -back * left, -0.08 * left, 1
+		end
+	end
+	view.AttackT = -1
+	return 0, 0, 1
+end
+
+-- Witte flits op een Highlight: eerst `FlashHold` seconden helemaal wit, dan terugkleuren.
+local function stepFlash(flash: number, hold: number, dt: number): (number, number)
+	if hold > 0 then
+		return 1, math.max(0, hold - dt)
+	end
+	return math.max(0, flash - dt / FLASH_FADE), 0
+end
+
+local function updateUnit(view: UnitView, dt: number, ground: number)
+	-- De klap komt aan: flits, hitstop met trillen en een deuk.
+	if view.HitAt > 0 and clock >= view.HitAt then
+		view.HitAt = 0
+		local power = view.HitPower
+		view.Flash = 1
+		view.FlashHold = 0.035 + 0.03 * power
+		view.HitStop = math.max(view.HitStop, HITSTOP_MIN + (HITSTOP_MAX - HITSTOP_MIN) * power)
+		view.Shake = 0.15 + 0.15 * power + 0.02 * view.Height
+		view.Squash.V -= 1.8 + 2.2 * power
+	end
+
+	-- Hitstop: dit poppetje staat even stil (zijn eigen klok loopt niet), het slachtoffer trilt.
+	local frozen = view.HitStop > 0
+	local localDt = dt
+	local jitter = Vector3.zero
+	if frozen then
+		view.HitStop = math.max(0, view.HitStop - dt)
+		localDt = 0
+		if view.Shake > 0 then
+			jitter = Vector3.new(math.random() * 2 - 1, 0, math.random() * 2 - 1) * view.Shake
+		end
+	else
+		view.Shake = 0
+	end
+	view.Time += localDt
+	if view.AttackT >= 0 then
+		view.AttackT += localDt
+	end
+
+	local previous = view.Position
+	local nextPos = if frozen then previous else previous:Lerp(view.Target, 1 - math.exp(-localDt * 12))
+	local delta = Vector3.new(view.Target.X - previous.X, 0, view.Target.Z - previous.Z)
+	if delta.Magnitude > 0.05 then
+		view.Facing = view.Facing:Lerp(delta.Unit, math.min(1, localDt * 10))
+		view.Moving = math.min(1, view.Moving + localDt * 6)
+	else
+		view.Moving = math.max(0, view.Moving - localDt * 6)
+	end
+	view.Position = nextPos
+
+	-- Neerzetten: valt versnellend uit de lucht (uitgerekt), landt plat en veert terug.
+	local age = clock - view.SpawnTime
+	local drop = 0
+	local fallStretch = 0
+	if age < 0.3 then
+		local t = 1 - age / 0.3
+		drop = t * t * 10
+		fallStretch = 0.15 * t
+	end
+	if not view.Landed and age >= 0.3 then
+		view.Landed = true
+		view.Squash.X = if view.Flying then -0.15 else -0.3
+		view.Squash.V = 0
+		Effects.dust(Vector3.new(nextPos.X, ground, nextPos.Z), view.Height * 0.5 + 1)
+		Effects.ring(nextPos, GameConfig.TeamColors[view.Side], view.Height * 0.8 + 2, 0.4)
+	end
+	local spring = Juice.step(view.Squash, dt)
+
+	-- Verdoofde of bevroren troepen staan stil; gebouwen lopen en ademen niet.
+	local alive = if view.Static or view.Stunned then 0 else 1
+	local phase = view.Time * 11 + view.Offset
+	local step = math.abs(math.sin(phase))
+	local hop = step * 0.12 * view.Height * view.Moving * alive
+	-- Bij elke stap even inzakken (voet op de grond), bovenin iets uitrekken.
+	local walkSquash = (step - 0.35) * 0.12 * view.Moving * alive
+	-- Ademen als hij stilstaat: nooit helemaal stil.
+	local breath = math.sin(view.Time * 7 + view.Offset) * 0.03 * (1 - view.Moving) * alive
+	local waddle = math.sin(phase) * math.rad(9) * view.Moving * alive
+	if view.Flying then
+		-- Vliegers zweven en deinen zachtjes op en neer in plaats van te huppelen.
+		hop = FLY_HEIGHT + math.sin(view.Time * 4 + view.Offset) * 0.4
+		walkSquash = 0
+		breath = math.sin(view.Time * 4 + view.Offset) * 0.03
+		waddle *= 0.3
+	end
+
+	local reach, attackSquash, stretch = attackPose(view)
+
+	local facing = Vector3.new(view.Facing.X, 0, view.Facing.Z)
+	if facing.Magnitude < 0.01 then
+		facing = Vector3.new(0, 0, -1)
+	end
+	local drawPos = nextPos + view.AttackDir * reach + jitter + Vector3.new(0, hop + drop, 0)
+	local lean = math.rad(-8) * view.Moving * alive
+	local height = 1 + spring + walkSquash + breath + attackSquash + fallStretch
+	Juice.pose(
+		view.Rig,
+		CFrame.lookAt(drawPos, drawPos + facing.Unit) * CFrame.Angles(lean, 0, waddle),
+		Juice.volume(height, stretch)
+	)
+	view.Ring.CFrame = CFrame.new(Vector3.new(nextPos.X, ground + 0.3, nextPos.Z)) * CFrame.Angles(0, 0, math.pi / 2)
+
+	view.Flash, view.FlashHold = stepFlash(view.Flash, view.FlashHold, dt)
+	local h = view.Highlight
+	if h then
+		if view.Flash > 0 then
+			h.FillColor = Color3.new(1, 1, 1)
+			h.FillTransparency = 1 - view.Flash
+		elseif view.Stunned then
+			-- Bevroren of verdoofd: lichtblauwe gloed.
+			h.FillColor = Color3.fromRGB(150, 220, 255)
+			h.FillTransparency = 0.45
+		elseif view.Slowed then
+			-- Vertraagd: paarse gloed.
+			h.FillColor = Color3.fromRGB(190, 140, 255)
+			h.FillTransparency = 0.7
+		else
+			h.FillTransparency = 1
+		end
+	end
+end
+
+local function updateTowerFeel(view: TowerView, dt: number)
+	if not view.Alive then
+		return
+	end
+	if view.HitAt > 0 and clock >= view.HitAt then
+		view.HitAt = 0
+		view.Flash = 1
+		view.FlashHold = 0.03
+		-- Alleen flinke klappen laten de toren naveren.
+		if view.HitPower > 0.3 then
+			view.Jitter = 0.1
+		end
+	end
+	view.Flash, view.FlashHold = stepFlash(view.Flash, view.FlashHold, dt)
+	local h = view.Highlight
+	if h then
+		h.FillColor = Color3.new(1, 1, 1)
+		-- Torens zijn groot: een halve flits is genoeg, anders verdwijnt de vorm.
+		h.FillTransparency = 1 - view.Flash * 0.7
+	end
+	local model, base = view.Model, view.BasePivot
+	if model and base and view.Jitter > 0 then
+		view.Jitter = math.max(0, view.Jitter - dt)
+		if view.Jitter > 0 and model.Parent then
+			local amount = 0.1 + view.HitPower * 0.15
+			model:PivotTo(base * CFrame.new((math.random() * 2 - 1) * amount, 0, (math.random() * 2 - 1) * amount))
+		elseif model.Parent then
+			model:PivotTo(base)
+		end
+	end
+end
+
+local function updateDying(entry: DyingView, dt: number): boolean
+	entry.Age += dt
+	local t = entry.Age
+	local view = entry.View
+	local scale
+	if t < 0.06 then
+		scale = 1 + 0.2 * (t / 0.06)
+	else
+		local k = math.min(1, (t - 0.06) / 0.12)
+		scale = math.max(0.05, 1.2 * (1 - k * k))
+	end
+	if view.Model.Parent then
+		Juice.pose(view.Rig, entry.Pivot, Vector3.one * scale)
+	end
+	if t >= 0.18 then
+		finishDeath(view)
+		return true
+	end
+	return false
+end
+
+-- Elke frame: laat de poppetjes vallen, lopen, ademen, uithalen, oplichten en doodgaan.
 RunService.RenderStepped:Connect(function(dt)
 	clock += dt
-	local alpha = 1 - math.exp(-dt * 12)
 	local ground = groundY()
 	for _, view in units do
-		local previous = view.Position
-		local nextPos = previous:Lerp(view.Target, alpha)
-		local delta = Vector3.new(view.Target.X - previous.X, 0, view.Target.Z - previous.Z)
-		if delta.Magnitude > 0.05 then
-			view.Facing = view.Facing:Lerp(delta.Unit, math.min(1, dt * 10))
-			view.Moving = math.min(1, view.Moving + dt * 6)
-		else
-			view.Moving = math.max(0, view.Moving - dt * 6)
-		end
-		view.Position = nextPos
-
-		-- Neerzetten: valt uit de lucht en stuitert even na.
-		local age = clock - view.SpawnTime
-		local drop = 0
-		if age < 0.3 then
-			local t = 1 - age / 0.3
-			drop = t * t * 10
-		elseif age < 0.5 then
-			drop = math.sin((age - 0.3) / 0.2 * math.pi) * 0.8
-		end
-		if not view.Landed and age >= 0.3 then
-			view.Landed = true
-			Effects.dust(Vector3.new(nextPos.X, ground, nextPos.Z), view.Height * 0.5 + 1)
-			Effects.ring(nextPos, GameConfig.TeamColors[view.Side], view.Height * 0.8 + 2, 0.4)
-		end
-
-		-- Verdoofde of bevroren troepen staan stil; gebouwen lopen niet.
-		local alive = if view.Static or view.Stunned then 0 else 1
-		local phase = clock * 11 + view.Offset
-		local hop = math.abs(math.sin(phase)) * 0.12 * view.Height * view.Moving * alive
-		local idle = math.sin(clock * 3 + view.Offset) * 0.04 * view.Height * (1 - view.Moving) * alive
-		local waddle = math.sin(phase) * math.rad(9) * view.Moving * alive
-		if view.Flying then
-			-- Vliegers zweven en deinen zachtjes op en neer in plaats van te huppelen.
-			hop = FLY_HEIGHT + math.sin(clock * 4 + view.Offset) * 0.4
-			waddle *= 0.3
-		end
-
-		-- Uithalen bij een aanval.
-		local lungeOffset = Vector3.zero
-		if view.Lunge > 0 then
-			view.Lunge = math.max(0, view.Lunge - dt * 5)
-			lungeOffset = view.LungeDir * math.sin((1 - view.Lunge) * math.pi) * (0.3 * view.Height + 0.6)
-		end
-
-		local facing = Vector3.new(view.Facing.X, 0, view.Facing.Z)
-		if facing.Magnitude < 0.01 then
-			facing = Vector3.new(0, 0, -1)
-		end
-		local drawPos = nextPos + lungeOffset + Vector3.new(0, hop + idle + drop, 0)
-		local lean = math.rad(-8) * view.Moving * alive
-		view.Model:PivotTo(CFrame.lookAt(drawPos, drawPos + facing.Unit) * CFrame.Angles(lean, 0, waddle))
-		view.Ring.CFrame = CFrame.new(Vector3.new(nextPos.X, ground + 0.3, nextPos.Z))
-			* CFrame.Angles(0, 0, math.pi / 2)
-
-		local h = view.Highlight
-		if h then
-			if view.Flash > 0 then
-				view.Flash = math.max(0, view.Flash - dt * 7)
+		updateUnit(view, dt, ground)
+	end
+	for _, tower in towers do
+		updateTowerFeel(tower, dt)
+	end
+	for i = #dying, 1, -1 do
+		local ok, done = pcall(updateDying, dying[i], dt)
+		if not ok or done then
+			if not ok then
+				pcall(finishDeath, dying[i].View)
 			end
-			if view.Stunned then
-				-- Bevroren of verdoofd: lichtblauwe gloed.
-				h.FillColor = Color3.fromRGB(150, 220, 255)
-				h.FillTransparency = 0.45
-			elseif view.Slowed then
-				-- Vertraagd: paarse gloed.
-				h.FillColor = Color3.fromRGB(190, 140, 255)
-				h.FillTransparency = math.min(0.7, 1 - view.Flash * 0.8)
-			else
-				h.FillColor = Color3.new(1, 1, 1)
-				h.FillTransparency = 1 - view.Flash * 0.8
-			end
+			table.remove(dying, i)
 		end
 	end
 end)
