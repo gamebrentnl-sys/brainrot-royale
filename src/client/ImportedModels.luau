@@ -127,13 +127,20 @@ end
 
 -- Kleurt alle delen met de naam "TeamColor" (sjaal, sjerp, koptelefoon...) in de teamkleur.
 -- Een texture op een MeshPart verbergt Color, dus die halen we eerst weg.
+-- Heeft het deel een SurfaceAppearance (PBR-plaatjes, zoals de gesculpte helden uit tools/hero3d), dan
+-- houden we het plaatje (met schaduw en plooien) en kleuren we het via SurfaceAppearance.Color.
 function ImportedModels.tint(model: Instance, color: Color3)
 	for _, descendant in model:GetDescendants() do
 		if descendant:IsA("BasePart") and descendant.Name == "TeamColor" then
-			if descendant:IsA("MeshPart") then
-				descendant.TextureID = ""
+			local appearance = descendant:FindFirstChildOfClass("SurfaceAppearance")
+			if appearance then
+				appearance.Color = color
+			else
+				if descendant:IsA("MeshPart") then
+					descendant.TextureID = ""
+				end
+				descendant.Color = color
 			end
-			descendant.Color = color
 		end
 	end
 end
