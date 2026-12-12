@@ -60,9 +60,9 @@ local Sounds: { [string]: SoundDef } = {
 
 	-- Torens en kronen
 	TowerDestroyed = { Id = "rbxassetid://104372458590134", Group = "SFX", Volume = 0.9, Voices = 2 },
-	KingAwake = { Id = "rbxassetid://101176308388430", Group = "SFX", Volume = 0.7, Voices = 1, Gap = 0.5 },
+	KingAwake = { Id = "rbxassetid://111325174951536", Group = "SFX", Volume = 0.7, Voices = 1, Gap = 0.5 },
 	CrownGet = { Id = "rbxassetid://137678464315538", Group = "SFX", Volume = 0.75, Voices = 1 },
-	CrownLost = { Id = "rbxassetid://95383764878391", Group = "SFX", Volume = 0.65, Voices = 1 },
+	CrownLost = { Id = "rbxassetid://108129457079189", Group = "SFX", Volume = 0.65, Voices = 1 },
 
 	-- Verloop van het gevecht
 	CountdownGo = { Id = "rbxassetid://119056927063658", Group = "SFX", Volume = 0.75, Voices = 1 },
@@ -71,19 +71,19 @@ local Sounds: { [string]: SoundDef } = {
 	Overtime = { Id = "rbxassetid://116103987342368", Group = "SFX", Volume = 0.75, Voices = 1 },
 	MatchEnd = { Id = "rbxassetid://100836801640692", Group = "SFX", Volume = 0.7, Voices = 1 },
 	Win = { Id = "rbxassetid://110172993844105", Group = "Music", Volume = 0.8, Voices = 1 },
-	Lose = { Id = "rbxassetid://120380772999797", Group = "Music", Volume = 0.8, Voices = 1 },
+	Lose = { Id = "rbxassetid://135687177685991", Group = "Music", Volume = 0.8, Voices = 1 },
 	Draw = { Id = "rbxassetid://110126007436342", Group = "Music", Volume = 0.8, Voices = 1 },
 
 	-- Noten in C (de code stemt ze naar andere toonhoogtes, voor toonladders en beloningen)
-	NoteMarimba = { Id = "", Group = "SFX", Volume = 0.5, Voices = 6, Gap = 0.02 },
-	NoteBell = { Id = "", Group = "SFX", Volume = 0.4, Voices = 6, Gap = 0.02 },
+	NoteMarimba = { Id = "rbxassetid://140048543216812", Group = "SFX", Volume = 0.5, Voices = 6, Gap = 0.02 },
+	NoteBell = { Id = "rbxassetid://100893802874982", Group = "SFX", Volume = 0.4, Voices = 6, Gap = 0.02 },
 
 	-- Muziek, C-majeur, 128,57 BPM (1 Aura = 6 tellen). Base/Harmony/Melody zijn lagen
 	-- van hetzelfde stuk en lopen samen; Final is de laatste minuut (en overtime).
-	MusicBase = { Id = "", Group = "Music", Volume = 0.45, Looped = true },
-	MusicHarmony = { Id = "", Group = "Music", Volume = 0.45, Looped = true },
-	MusicMelody = { Id = "", Group = "Music", Volume = 0.45, Looped = true },
-	MusicFinal = { Id = "", Group = "Music", Volume = 0.5, Looped = true },
+	MusicBase = { Id = "rbxassetid://104111778641757", Group = "Music", Volume = 0.45, Looped = true },
+	MusicHarmony = { Id = "rbxassetid://75119506271352", Group = "Music", Volume = 0.45, Looped = true },
+	MusicMelody = { Id = "rbxassetid://108234037423421", Group = "Music", Volume = 0.45, Looped = true },
+	MusicFinal = { Id = "rbxassetid://81515810414104", Group = "Music", Volume = 0.5, Looped = true },
 }
 
 return Sounds
