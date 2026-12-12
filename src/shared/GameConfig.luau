@@ -88,7 +88,7 @@ local GameConfig = {
 
 	-- Arena bekijken in Studio: zet hier een nummer (0 = Trainingsdojo, 1 = Sakura School, 2 = Neon City,
 	-- 3 = Night Market, 4 = Volcano Dojo, 5 = Snow Shrine, 6 = Aura Colosseum) en start een gevecht.
-	-- nil = de arena die bij je trofeeën hoort (je allereerste gevecht is altijd in de Trainingsdojo).
+	-- nil = de arena die bij je trofeeën hoort (de speluitleg speelt altijd in de Trainingsdojo).
 	-- Werkt alleen in Studio, nooit in de echte game.
 	StudioArena = nil :: number?,
 

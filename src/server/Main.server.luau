@@ -124,14 +124,14 @@ local function setupFor(player: Player): ServerTypes.SideSetup?
 end
 
 -- Start een gevecht. `p2` = nil betekent: tegen de bot.
--- Welke arena ziet deze speler? Je allereerste gevecht is in de Trainingsdojo (arena 0), daarna de arena
--- die bij je trofeeën hoort. In Studio kun je met GameConfig.StudioArena elke arena bekijken.
+-- Welke arena ziet deze speler? De arena die bij je trofeeën hoort (de speluitleg speelt in de
+-- Trainingsdojo, arena 0). In Studio kun je met GameConfig.StudioArena elke arena bekijken.
 local function arenaToShow(data: Progression.ProfileData?): (number, string)
 	local index = 1
 	if GameConfig.StudioArena ~= nil and RunService:IsStudio() then
 		index = GameConfig.StudioArena
 	elseif data then
-		index = if data.Battles == 0 then 0 else Progression.arenaFor(data.Trophies).Index
+		index = Progression.arenaFor(data.Trophies).Index
 	end
 	if index == 0 then
 		return 0, "Trainingsdojo"
@@ -248,6 +248,7 @@ local function startTutorial(player: Player)
 		opponentName = "Oefenbot",
 		online = false,
 		arenaTitle = "Speluitleg",
+		arenaIndex = 0, -- de speluitleg speelt in de Trainingsdojo
 	})
 	print(`[{GameConfig.GameName}] Speluitleg gestart voor {player.Name} (arena {slot}).`)
 end
