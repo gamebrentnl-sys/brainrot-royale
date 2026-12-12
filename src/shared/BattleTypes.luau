@@ -60,7 +60,18 @@ export type BattleEvent = {
 	rewards: BattleRewards?, -- alleen bij "end"
 	towerLevels: { number }?, -- alleen bij "start": [1] = jij, [2] = tegenstander
 	opponentName: string?, -- alleen bij "start"
+	online: boolean?, -- alleen bij "start": true = tegen een echte speler, false = tegen de bot
 	arenaTitle: string?, -- alleen bij "start": naam van de arena (bijv. "Pasta Plaza")
+}
+
+-- Hoe het zoeken naar een tegenstander gaat (server -> client).
+-- state = "searching" (aan het zoeken), "found" (gevonden, gevecht start zo), "teleporting" (op weg naar
+-- de wedstrijd-server), "waiting" (in de wedstrijd-server, wachten op de ander) of "idle" (gestopt).
+export type MatchStatus = {
+	state: string,
+	opponent: string?, -- naam van de tegenstander (bij "found")
+	botIn: number?, -- seconden tot je tegen de bot speelt (bij "searching")
+	message: string?, -- uitleg, bijv. waarom het zoeken stopte
 }
 
 -- Wat je na een gevecht krijgt (voor het eindscherm).

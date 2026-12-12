@@ -130,6 +130,32 @@ Druk in Studio op **Play** (met Rojo verbonden) en klik in de lobby op **GEVECHT
 
 De poppetjes, torens en de arena zijn gebouwd uit simpele Roblox-vormen (bollen, cilinders, blokken) in een vrolijke cartoon-stijl. Later kunnen we ze vervangen door echte 3D-modellen.
 
+## Online 1v1: tegen echte spelers
+
+Klik je op **GEVECHT!**, dan zoekt de game een **echte tegenstander** met ongeveer evenveel trofeeën. Je ziet een zoekscherm met een klokje en een knop **Annuleren**.
+
+- **Zoeken:** eerst mag het verschil in trofeeën klein zijn (100). Elke seconde dat je wacht mag het wat groter worden, tot 1000. Zo vind je snel iemand, maar liefst iemand van jouw niveau.
+- **Niemand gevonden?** Na 25 seconden speel je tegen de **bot** (in Studio al na 8 seconden). Zo kun je altijd spelen, ook als er weinig mensen online zijn.
+- **Jouw kant is altijd onder:** allebei zie je je eigen torens onderaan in het blauw. De server draait het veld voor de tweede speler gewoon om.
+- **Weggaan tijdens een gevecht** telt als verlies (-20). Je tegenstander wint dan meteen (+30 en een kist).
+- **Trofeeën en kisten** krijgen allebei de spelers, net als tegen de bot.
+- **Andere servers:** zit je tegenstander in een andere Roblox-server, dan gaan jullie samen naar een eigen wedstrijd-server (teleport). Dat werkt alleen in de echte, gepubliceerde game, niet in Studio. In Studio vind je alleen spelers in dezelfde test.
+- Alle instellingen (trofee-verschil, wachttijd tot de bot) staan in `src/shared/GameConfig.luau` onder **Matchmaking**. Zet `Enabled` op `false` om altijd meteen tegen de bot te spelen.
+
+### Testen met twee spelers in Studio
+
+1. Zorg dat Rojo verbonden is.
+2. Klik bovenin op het tabblad **Test**. Kies bij **Clients and Servers** het getal **2** (2 spelers) en klik op **Start**.
+3. Er gaan drie vensters open: één server en twee spelers. Klik in **beide spelervensters** op **GEVECHT!**.
+4. Binnen een paar seconden zien jullie "Tegenstander gevonden!" en begint het gevecht. Speel in het ene venster en kijk in het andere: de troepen van de tegenstander komen van boven.
+5. Klaar? Klik in het servervenster (of het hoofdvenster van Studio) op **Cleanup** / **Stop**.
+
+### Echt online testen (later, als de game gepubliceerd is)
+
+1. **File > Publish to Roblox** (zet de place op Roblox).
+2. **Game Settings > Security**: zet **Enable Studio Access to API Services** aan.
+3. Speel de game op de Roblox-site met twee accounts (of met een vriend) in verschillende servers en druk allebei op **GEVECHT!**.
+
 ## De lobby: trofeeën, arena's, kisten en je deck
 
 Je begint in de **lobby**. Onderin staan drie tabbladen: **Kaarten**, **Gevecht** en **Ranglijst**.
@@ -139,7 +165,7 @@ Je begint in de **lobby**. Onderin staan drie tabbladen: **Kaarten**, **Gevecht*
 - **Kisten:** elke overwinning geeft een kist uit een vaste, zichtbare volgorde (geen verborgen kansen). Tik op een kist om hem te laten openen (er kan er één tegelijk aftellen), of open hem meteen met gems. Kisten geven kaarten en goud; kisten uit hogere arena's geven meer.
 - **Kaarten:** je deck van 8 bovenaan, daaronder je collectie. Tik op een kaart voor info. **Gebruik** zet hem in je deck (tik daarna op de kaart die eruit moet), **Upgrade** maakt hem een level sterker voor kaarten + goud (elk level +10% levens en schade). Upgraden geeft ook ervaring voor je koningslevel; dat maakt je torens sterker.
 - **Ranglijst:** de beste spelers op trofeeën.
-- **De bot** speelt met kaarten uit jouw arena, op jouw gemiddelde level.
+- **De bot** (als er geen echte tegenstander is) speelt met kaarten uit jouw arena, op jouw gemiddelde level.
 
 **In Studio gaan alle wachttijden 60 keer sneller** (een kist van 3 uur duurt 3 minuten), zodat je alles kunt testen. Op Roblox zelf gelden de echte tijden. De getallen (trofeeën, kisten, levels, goud) staan in `src/shared/Progression.luau`.
 
