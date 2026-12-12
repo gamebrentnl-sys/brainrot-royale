@@ -6,7 +6,7 @@ import numpy as np
 
 from synth import (
     SR, accordion, additive, bandpass, bell, brass, clap, cymbal, drive, env_adsr, env_exp, fade, highpass,
-    karplus, kick, lowpass, midi, mix, noise, place, reverb, saw, silence, sine, snare, square, sweep,
+    glock, karplus, kick, lowpass, marimba, midi, mix, noise, place, reverb, saw, silence, sine, snare, square, sweep,
     sweep_filter, t_axis, tom, tri,
 )
 
@@ -251,7 +251,7 @@ def tower_destroyed():
 
 def king_awake():
     d = 1.3
-    horn = brass(midi(45), 0.9) + brass(midi(52), 0.9) * 0.7
+    horn = brass(midi(48), 0.9) + brass(midi(55), 0.9) * 0.7
     rumble = lowpass(noise(d), 200) * env_adsr(d, 0.2, 0.4, 0.6, 0.4) * 1.3
     hit = kick(0.4, 120, 35)
     return reverb(mix(hit, rumble, (horn, 0.15)), 1.2, 0.25)
@@ -268,11 +268,11 @@ def crown_get():
 
 
 def crown_lost():
-    notes = (76, 72, 69, 64)
+    notes = (79, 76, 72, 67)
     x = np.zeros(int(1.4 * SR))
     for i, n in enumerate(notes):
         place(x, bell(midi(n), 0.9, 0.35), i * 0.1, 0.5)
-    place(x, brass(midi(40), 0.7) * 0.6, 0.3, 0.7)
+    place(x, brass(midi(36), 0.7) * 0.6, 0.3, 0.7)
     return reverb(x, 1.3, 0.28)
 
 
@@ -357,14 +357,25 @@ def _fanfare(melody, chords, tempo=0.14, tail=2.4):
     return reverb(x, 1.6, 0.25)
 
 
+def note_marimba():
+    """Eén marimbanoot op C5. De code speelt hem op andere toonhoogtes voor toonladders."""
+    return reverb(fade(marimba(midi(72), 1.6), 0.001, 0.3), 0.6, 0.12)
+
+
+def note_bell():
+    """Eén klokkenspelnoot op C6, voor beloningen (Aura vol, kills op rij)."""
+    return reverb(fade(glock(midi(84), 1.8), 0.001, 0.3), 0.9, 0.2, 8000)
+
+
 def win_jingle():
     return _fanfare([67, 72, 76, 79, None, 76, 79, 84], [60, 64, 67, 72, 76], 0.13, 2.4)
 
 
 def lose_jingle():
     x = np.zeros(int(3.2 * SR))
-    for i, (n, d) in enumerate(((69, 0.35), (65, 0.35), (62, 0.35), (61, 1.4))):
-        at = sum(dd for _, dd in ((69, 0.35), (65, 0.35), (62, 0.35), (61, 1.4))[:i])
+    seq = ((67, 0.3), (65, 0.3), (63, 0.3), (60, 1.3))
+    for i, (n, d) in enumerate(seq):
+        at = sum(dd for _, dd in seq[:i])
         tone = brass(midi(n - 12), d + 0.1)
         if i == 3:
             tt = t_axis(d + 0.1)
@@ -380,6 +391,8 @@ def draw_jingle():
 
 
 ALL = {
+    "NoteMarimba": note_marimba,
+    "NoteBell": note_bell,
     "UiClick": ui_click,
     "UiOpen": ui_open,
     "CardSelect": ui_card_select,

@@ -53,6 +53,14 @@ local auraWasFull = false
 local doubleAura = false
 local cache: { [string]: CardSound } = {}
 
+-- Muziek en ladders (zie het document "Geluidsontwerp Brainrot Royale").
+local OVERTIME_SPEED = 2 ^ (1 / 12) -- een halve toon hoger en iets sneller, zoals de laatste ronde in een racegame
+local KILL_WINDOW = 1.6 -- seconden waarbinnen kills een ladder vormen
+local killStep = 0
+local lastKill = -math.huge
+local towerSteps: { [string]: number } = {} -- per vijandelijke toren: hoeveel 10%-stappen al geklonken
+local lastTowerHit = -math.huge
+
 local function sizePitch(card: Cards.Card): number
 	local troop = card.Troop
 	if not troop then
@@ -167,15 +175,29 @@ local function playEffect(effect: BattleTypes.Effect)
 	end
 end
 
+-- Muziek in lagen: Base altijd, Harmony zodra het gevecht loopt, Melody als het druk wordt.
+-- Laatste minuut: de vollere MusicFinal. Overtime: die versie een halve toon hoger.
 local function updateMusic(snapshot: BattleTypes.Snapshot)
-	if snapshot.phase == "overtime" then
-		Audio.playMusic("MusicTension", 2)
-	elseif snapshot.phase == "battle" then
-		local tense = snapshot.timeLeft <= GameConfig.Battle.DoubleAuraTime
-		Audio.playMusic(if tense then "MusicTension" else "MusicBattle", if tense then 2.5 else 1.5)
-	elseif snapshot.phase == "countdown" then
-		Audio.playMusic("MusicBattle", 1)
+	local p = snapshot.phase
+	if p == "countdown" then
+		return -- stil tijdens het aftellen: de muziek valt in op START
 	end
+	local finalMinute = p == "overtime" or (p == "battle" and snapshot.timeLeft <= GameConfig.Battle.DoubleAuraTime)
+	if finalMinute then
+		Audio.playMusicSet("final", { "MusicFinal" }, nil, 2)
+		Audio.setMusicSpeed(if p == "overtime" then OVERTIME_SPEED else 1)
+		return
+	end
+	Audio.playMusicSet(
+		"battle",
+		{ "MusicBase", "MusicHarmony", "MusicMelody" },
+		{ MusicBase = 1, MusicHarmony = 0, MusicMelody = 0 },
+		0.05
+	)
+	local elapsed = GameConfig.Battle.MatchTime - snapshot.timeLeft
+	local busy = #snapshot.units >= 5 or os.clock() - lastTowerHit < 6
+	Audio.setLayer("MusicHarmony", if elapsed > 6 or #snapshot.units > 0 then 1 else 0, 3)
+	Audio.setLayer("MusicMelody", if busy or elapsed > 40 then 1 else 0, 2.5)
 end
 
 local function updateFlow(snapshot: BattleTypes.Snapshot)
@@ -183,21 +205,24 @@ local function updateFlow(snapshot: BattleTypes.Snapshot)
 	local second = math.ceil(snapshot.timeLeft)
 
 	if newPhase == "countdown" then
+		-- 3, 2, 1 op een G (de kwint), START valt op de grondtoon C: spanning, dan oplossing.
 		if second ~= lastSecond and second >= 1 and second <= 3 then
-			Audio.play("CountdownTick", { pitch = 1, vary = 0 })
+			Audio.playNote("NoteMarimba", 7, { volume = 1.2 })
 		end
 	elseif newPhase == "battle" or newPhase == "overtime" then
 		if phase == "countdown" then
 			Audio.play("CountdownGo")
 		elseif newPhase == "overtime" and phase == "battle" then
 			Audio.play("Overtime")
+			Audio.duck(0.4, 2)
 		end
-		-- Laatste 10 seconden: tik-tak.
+		-- Laatste 10 seconden: tik die elke seconde een halve toon stijgt.
 		if second ~= lastSecond and second >= 1 and second <= 10 then
-			Audio.play("ClockTick", { pitch = if second <= 3 then 1.25 else 1, vary = 0 })
+			Audio.playNote("ClockTick", 10 - second, { volume = if second <= 3 then 1.2 else 1 })
 		end
 		if snapshot.doubleAura and not doubleAura and newPhase == "battle" then
-			Audio.play("DoubleAura")
+			Audio.playOnBeat("DoubleAura")
+			Audio.duck(0.5, 1.5)
 		end
 	elseif newPhase == "ended" and phase ~= "ended" and phase ~= "" then
 		Audio.stopMusic(0.6)
@@ -240,6 +265,13 @@ local function updateUnits(snapshot: BattleTypes.Snapshot)
 				volume = sideVolume(info.side),
 				pitch = soundFor(info.card).pitch,
 			})
+			if info.side ~= 1 then
+				-- Vijand verslagen: een noot die per snelle kill hoger klimt (zoals combo's in puzzelspellen).
+				local now = os.clock()
+				killStep = if now - lastKill < KILL_WINDOW then killStep + 1 else 1
+				lastKill = now
+				Audio.ladderNote("NoteBell", killStep, { volume = 0.8, delay = 0.05 })
+			end
 		end
 	end
 end
@@ -247,9 +279,21 @@ end
 local function updateTowers(snapshot: BattleTypes.Snapshot)
 	for _, tower in snapshot.towers do
 		local old = towers[tower.id]
+		local enemy = string.sub(tower.id, 1, 2) == "R_"
+		if enemy and tower.alive and tower.maxHp > 0 then
+			-- Elke 10% schade aan een vijandelijke toren: een hogere noot, tot hij valt.
+			local step = math.clamp(math.floor((1 - tower.hp / tower.maxHp) * 10), 0, 9)
+			local done = towerSteps[tower.id] or 0
+			if step > done then
+				towerSteps[tower.id] = step
+				lastTowerHit = os.clock()
+				Audio.ladderNote("NoteMarimba", step, { volume = 0.9 })
+			end
+		end
 		if old then
 			if old.alive and not tower.alive then
 				Audio.play("TowerDestroyed", { vary = 0.03 })
+				Audio.duck(0.35, 2.2)
 			elseif tower.alive and tower.active and not old.active and string.find(tower.id, "King") then
 				Audio.play("KingAwake")
 			end
@@ -259,10 +303,10 @@ local function updateTowers(snapshot: BattleTypes.Snapshot)
 
 	local blue, red = snapshot.crowns[1] or 0, snapshot.crowns[2] or 0
 	if blue > crowns[1] then
-		Audio.play("CrownGet", { delay = 0.5, vary = 0 })
+		Audio.playOnBeat("CrownGet", { delay = 0.4, vary = 0 })
 	end
 	if red > crowns[2] then
-		Audio.play("CrownLost", { delay = 0.5, vary = 0 })
+		Audio.playOnBeat("CrownLost", { delay = 0.4, vary = 0 })
 	end
 	crowns = { blue, red }
 end
@@ -270,7 +314,10 @@ end
 local function updateAura(snapshot: BattleTypes.Snapshot)
 	local full = snapshot.aura >= GameConfig.Battle.MaxAura - 0.01
 	if full and not auraWasFull and (snapshot.phase == "battle" or snapshot.phase == "overtime") then
-		Audio.play("AuraFull", { vary = 0 })
+		-- Aura vol: twee belletjes (E en G) op de tel.
+		local wait = Audio.timeToNextBeat()
+		Audio.playNote("NoteBell", 16, { volume = 0.5, delay = wait })
+		Audio.playNote("NoteBell", 19, { volume = 0.5, delay = wait + 0.09 })
 	end
 	auraWasFull = full
 end
@@ -284,6 +331,10 @@ function BattleAudio.start()
 	lastSecond = -1
 	auraWasFull = false
 	doubleAura = false
+	killStep = 0
+	lastKill = -math.huge
+	table.clear(towerSteps)
+	lastTowerHit = -math.huge
 end
 
 function BattleAudio.apply(snapshot: BattleTypes.Snapshot)
@@ -320,7 +371,9 @@ end
 -- Speler koos een kaart in de hand.
 function BattleAudio.cardSelected(index: number?)
 	if index then
-		Audio.play("CardSelect", { vary = 0.03 })
+		-- Elk kaartvakje een eigen noot (C, D, E, G): kiezen klinkt als een melodietje.
+		Audio.play("CardSelect", { vary = 0.03, volume = 0.6 })
+		Audio.ladderNote("NoteMarimba", index + 5, { volume = 0.6 })
 	end
 end
 

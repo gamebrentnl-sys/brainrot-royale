@@ -63,10 +63,8 @@ local Sounds: { [string]: SoundDef } = {
 	KingAwake = { Id = "rbxassetid://101176308388430", Group = "SFX", Volume = 0.7, Voices = 1, Gap = 0.5 },
 	CrownGet = { Id = "rbxassetid://137678464315538", Group = "SFX", Volume = 0.75, Voices = 1 },
 	CrownLost = { Id = "rbxassetid://95383764878391", Group = "SFX", Volume = 0.65, Voices = 1 },
-	AuraFull = { Id = "rbxassetid://130265875145873", Group = "UI", Volume = 0.35, Voices = 1, Gap = 1 },
 
 	-- Verloop van het gevecht
-	CountdownTick = { Id = "rbxassetid://102660522616548", Group = "SFX", Volume = 0.6, Voices = 1 },
 	CountdownGo = { Id = "rbxassetid://119056927063658", Group = "SFX", Volume = 0.75, Voices = 1 },
 	ClockTick = { Id = "rbxassetid://122257758683806", Group = "SFX", Volume = 0.45, Voices = 1 },
 	DoubleAura = { Id = "rbxassetid://139870426768378", Group = "SFX", Volume = 0.7, Voices = 1 },
@@ -76,9 +74,16 @@ local Sounds: { [string]: SoundDef } = {
 	Lose = { Id = "rbxassetid://120380772999797", Group = "Music", Volume = 0.8, Voices = 1 },
 	Draw = { Id = "rbxassetid://110126007436342", Group = "Music", Volume = 0.8, Voices = 1 },
 
-	-- Muziek (loopt naadloos rond)
-	MusicBattle = { Id = "rbxassetid://70626111627663", Group = "Music", Volume = 0.35, Looped = true },
-	MusicTension = { Id = "rbxassetid://88091008891541", Group = "Music", Volume = 0.4, Looped = true },
+	-- Noten in C (de code stemt ze naar andere toonhoogtes, voor toonladders en beloningen)
+	NoteMarimba = { Id = "", Group = "SFX", Volume = 0.5, Voices = 6, Gap = 0.02 },
+	NoteBell = { Id = "", Group = "SFX", Volume = 0.4, Voices = 6, Gap = 0.02 },
+
+	-- Muziek, C-majeur, 128,57 BPM (1 Aura = 6 tellen). Base/Harmony/Melody zijn lagen
+	-- van hetzelfde stuk en lopen samen; Final is de laatste minuut (en overtime).
+	MusicBase = { Id = "", Group = "Music", Volume = 0.45, Looped = true },
+	MusicHarmony = { Id = "", Group = "Music", Volume = 0.45, Looped = true },
+	MusicMelody = { Id = "", Group = "Music", Volume = 0.45, Looped = true },
+	MusicFinal = { Id = "", Group = "Music", Volume = 0.5, Looped = true },
 }
 
 return Sounds
