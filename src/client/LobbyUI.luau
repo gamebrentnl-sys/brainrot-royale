@@ -341,6 +341,7 @@ local function refresh(data: Progression.ProfileData)
 	HomeScreen.refresh(data, DeckPage.upgradeCount(data) + newCount)
 	updateShopButtons(data)
 	LobbyScene.setCrowd(data.Deck)
+	LobbyScene.setArena(Progression.arenaFor(data.Trophies).Index)
 end
 
 ----------------------------------------------------------------------------------------------------

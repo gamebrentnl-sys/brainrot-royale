@@ -77,6 +77,7 @@ export type BattleEvent = {
 	opponentName: string?, -- alleen bij "start"
 	online: boolean?, -- alleen bij "start": true = tegen een echte speler, false = tegen de bot
 	arenaTitle: string?, -- alleen bij "start": naam van de arena (bijv. "Sakura School")
+	arenaIndex: number?, -- alleen bij "start": welke arena je ziet (0 = Trainingsdojo, 1-6), zie ArenaThemes
 }
 
 -- Hoe het zoeken naar een tegenstander gaat (server -> client).
