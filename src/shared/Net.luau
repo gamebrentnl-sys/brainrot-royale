@@ -20,6 +20,9 @@ local names: { [string]: string } = {
 	BattleState = "BattleState",
 	-- server -> client: begin en einde van een gevecht
 	BattleEvent = "BattleEvent",
+	-- client -> server: (plek 1 tot 8 in je emote-deck)
+	-- server -> client: (wie, emoteId) met wie = "me" (jij) of "opponent" (je tegenstander)
+	Emote = "Emote",
 
 	-- client -> server: speluitleg ("start", opnieuw?) / ("next", stapnummer) / ("skip")
 	TutorialAction = "TutorialAction",

@@ -184,6 +184,16 @@ Links naast de arena op het homescherm staan twee knoppen:
 
 **Eenmalig:** upload `assets/ui/ui_atlas_rewards.png` (Asset Manager > Bulk Import), kopieer het **Image-ID** en zet het in `src/client/Hud.luau` bij `Hud.RewardAtlas = "rbxassetid://..."`, of stuur het ID naar Claude. Zonder dat ID werken de knoppen wel, maar zie je de kalender, het cadeau en de knoppen in de pop-ups niet.
 
+### Emotes
+
+Tijdens een gevecht zit links onderin (naast de kaarten) een **emote-knop** (tekstballon). Tik erop (of druk op **E** op pc) en kies een van je 8 emotes: een anime-gezichtje verschijnt in een ballon boven je koningstoren, en je tegenstander ziet hem ook. Daarna moet je **3 seconden** wachten. In het emote-paneel zit rechts een **mute-knop**: dan zie je de emotes van je tegenstander niet meer (tot je de game verlaat). De bot stuurt ook soms een emote terug, of als hij een kroon pakt of verliest.
+
+- Je **emote-deck** kies je onderaan de **Kaarten-pagina**: tik op een emote uit de collectie en daarna op een plek in je deck.
+- **16 emotes:** 8 standaard (duim, boos, lachen, huilen, goed gespeeld, wauw, oeps, bedankt), 8 uit de winkel (te koop met gems), plus de 4 emotes per seizoen uit de Aura Pass (die zie je als emoji tot ze een eigen plaatje krijgen).
+- Lijst, prijzen en afkoeltijd: `src/shared/Emotes.luau`. Plaatjes tekenen: `node tools/ui_v3/build_atlas_emotes.js --preview` (maakt ook `assets/ui/emotes-preview.png`).
+
+**Eenmalig:** upload `assets/ui/ui_atlas_emotes.png` (Asset Manager > Bulk Import), kopieer het **Image-ID** en zet het in `src/client/Hud.luau` bij `Hud.EmoteAtlas = "rbxassetid://..."`, of stuur het ID naar Claude. Zonder dat ID werken de emotes wel, maar zie je emoji in plaats van de anime-gezichtjes.
+
 ### Aura Pass (seizoenspas / battle pass)
 
 Rechts naast de arena staat de knop **Aura Pass** (met een rood bolletje als er beloningen klaarliggen). Ook het tabblad Aura Pass in de winkel opent dit scherm: een pad dat je opzij scrolt, met de gratis rij boven, de premium rij onder en je huidige tier in het midden oplichtend. Tik op een gouden tegel om hem te pakken.
@@ -194,7 +204,7 @@ Rechts naast de arena staat de knop **Aura Pass** (met een rood bolletje als er 
 - Met **+1 tier** koop je een tier voor 60 gems. Die knop is verborgen in landen waar betaalde willekeurige items verboden zijn (zoals Nederland en België), omdat de gratis rij kisten bevat. Roblox vertelt de server dat via PolicyService.
 - Aan het einde van het seizoen **vervalt** alles wat je niet gepakt hebt, ook premium. Skins en emotes die je wel pakte houd je voor altijd.
 - In Studio duurt een seizoen 12 uur en een dag 24 minuten (alles 60x sneller, net als de kisten).
-- Aanpassen: alle getallen, thema's en beloningen staan in `src/shared/Season.luau`. Skins en emotes worden al bewaard in je profiel, maar zijn nog niet te zien in het gevecht.
+- Aanpassen: alle getallen, thema's en beloningen staan in `src/shared/Season.luau`. Emotes uit de pas kun je in je emote-deck zetten (Kaarten-pagina); skins worden al bewaard maar zijn nog niet te zien in het gevecht.
 
 ### Nieuwe kaarten testen
 

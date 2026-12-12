@@ -538,6 +538,7 @@ export type ProfileData = {
 	Settings: Settings,
 	History: { HistoryEntry }, -- nieuwste eerst, maximaal Progression.HistorySize
 	CardPlays: { [string]: number }, -- hoe vaak je elke kaart in een gevecht hebt gespeeld (favoriete kaart)
+	EmoteDeck: { string }, -- je 8 emotes in een gevecht
 	-- Winkel
 	Purchases: { string }, -- laatste Robux-aankopen (PurchaseId), zodat niets dubbel wordt gegeven
 	RobuxSpent: number,
@@ -554,7 +555,7 @@ export type ProfileData = {
 	-- Skins (cosmetisch)
 	Skins: { [string]: boolean },
 	EquippedSkins: { [string]: string }, -- kaart-Id -> skin-Id
-	Emotes: { [string]: boolean }, -- emotes uit de Aura Pass (blijven na het seizoen)
+	Emotes: { [string]: boolean }, -- extra emotes (winkel, Aura Pass); de standaard 8 heb je altijd (Emotes.luau)
 	Challenges: Challenges.State, -- dagelijkse en wekelijkse challenges (Shared/Challenges)
 	RoadClaimed: { [string]: boolean }, -- gepakte mijlpalen van de trofeeënweg (sleutel = trofeeën)
 	TutorialDone: boolean, -- speluitleg gespeeld (of overgeslagen)
@@ -600,6 +601,7 @@ function Progression.template(starterDeck: { string }): ProfileData
 		History = {},
 		TutorialDone = false,
 		CardPlays = {},
+		EmoteDeck = {}, -- Progress.refresh vult hem met de standaard emotes
 		Purchases = {},
 		RobuxSpent = 0,
 		StarterBought = false,

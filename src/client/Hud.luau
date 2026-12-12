@@ -7,6 +7,7 @@
 -- ontwerpmaat (attributen DW/DH), en kinderen krijgen hun plek als fractie daarvan. Zo schaalt alles mee
 -- met het scherm. 9-slice-hoeken (SliceScale) schalen we zelf mee met Hud.scale.
 
+local EmoteAtlas = require(script.Parent.EmoteAtlas)
 local HudAtlas = require(script.Parent.HudAtlas)
 local LobbyAtlas = require(script.Parent.LobbyAtlas)
 local RewardAtlas = require(script.Parent.RewardAtlas)
@@ -25,6 +26,9 @@ Hud.HomeArena = "rbxassetid://108165797289345"
 Hud.RewardAtlas = "rbxassetid://79462775822580"
 -- Asset-ID van ui_atlas5.png (instellingen en profiel: tandwiel, schuifjes, schakelaars, pop-up). Image-ID.
 Hud.MenuAtlas = "rbxassetid://127466555309922"
+-- Asset-ID van ui_atlas_emotes.png (anime-emotes, emote-knop, ballon, mute-knop). Image-ID.
+-- Leeg = de emotes tonen een emoji als reserve tot het plaatje geüpload is.
+Hud.EmoteAtlas = ""
 -- Asset-ID van ui_atlas_anime.png (anime-extra's: kaartranden per zeldzaamheid, sakura-blaadjes,
 -- snelheidslijnen, golfjestegel). Image-ID. Leeg = die extra's worden gewoon overgeslagen.
 Hud.AnimeAtlas = ""
@@ -156,6 +160,7 @@ function Hud.preload()
 			{ Hud.HomeArena, "ui_home_arena.png", "HomeArena" },
 			{ Hud.RewardAtlas, "ui_atlas_rewards.png", "RewardAtlas" },
 			{ Hud.MenuAtlas, "ui_atlas5.png", "MenuAtlas" },
+			{ Hud.EmoteAtlas, "ui_atlas_emotes.png", "EmoteAtlas" },
 			{ Hud.AnimeAtlas, "ui_atlas_anime.png", "AnimeAtlas" },
 		}
 	do
@@ -214,6 +219,10 @@ function Hud.apply(image: ImageLabel, piece: string, detail: number?)
 		sheet = Hud.MenuAtlas
 	end
 	if not p then
+		p = EmoteAtlas.Pieces[piece]
+		sheet = Hud.EmoteAtlas
+	end
+	if not p then
 		p = AnimeAtlas.Pieces[piece]
 		sheet = Hud.AnimeAtlas
 	end
@@ -260,6 +269,7 @@ function Hud.imageFit(parent: Instance, piece: string, x: number, y: number, w: 
 		or LobbyAtlas.Pieces[piece]
 		or RewardAtlas.Pieces[piece]
 		or MenuAtlas.Pieces[piece]
+		or EmoteAtlas.Pieces[piece]
 		or AnimeAtlas.Pieces[piece]
 	image.AnchorPoint = Vector2.new(0.5, 0.5)
 	image.Position = UDim2.new(
