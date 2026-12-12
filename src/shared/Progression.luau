@@ -24,14 +24,14 @@ export type Arena = {
 	Color: Color3, -- hoofdkleur van de banner
 }
 
--- Arena 0 (Training Kitchen) is het startdeck; je begint in arena 1.
+-- Arena 0 (Trainingsdojo) is het startdeck; je begint in arena 1.
 Progression.Arenas = {
-	{ Index = 1, Name = "Pasta Plaza", Trophies = 0, Color = Color3.fromRGB(255, 170, 70) },
-	{ Index = 2, Name = "Laundry Lagoon", Trophies = 300, Color = Color3.fromRGB(80, 190, 255) },
-	{ Index = 3, Name = "Supermarket Showdown", Trophies = 600, Color = Color3.fromRGB(120, 220, 110) },
-	{ Index = 4, Name = "Pizza Oven Peak", Trophies = 1000, Color = Color3.fromRGB(255, 100, 70) },
-	{ Index = 5, Name = "Freezer Fortress", Trophies = 1400, Color = Color3.fromRGB(150, 220, 255) },
-	{ Index = 6, Name = "Aura Colosseum", Trophies = 1800, Color = Color3.fromRGB(200, 110, 255) },
+	{ Index = 1, Name = "Sakura School", Trophies = 0, Color = Color3.fromRGB(255, 120, 175) },
+	{ Index = 2, Name = "Neon City", Trophies = 300, Color = Color3.fromRGB(0, 200, 210) },
+	{ Index = 3, Name = "Night Market", Trophies = 600, Color = Color3.fromRGB(255, 140, 40) },
+	{ Index = 4, Name = "Volcano Dojo", Trophies = 1000, Color = Color3.fromRGB(235, 70, 50) },
+	{ Index = 5, Name = "Snow Shrine", Trophies = 1400, Color = Color3.fromRGB(130, 190, 255) },
+	{ Index = 6, Name = "Aura Colosseum", Trophies = 1800, Color = Color3.fromRGB(245, 190, 30) },
 } :: { Arena }
 
 function Progression.arenaFor(trophies: number): Arena

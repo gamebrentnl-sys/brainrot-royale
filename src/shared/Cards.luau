@@ -82,11 +82,11 @@ export type Card = {
 }
 
 local list: { Card } = {
-	-- ============ Startdeck (arena 0: Training Kitchen) ============
+	-- ============ Startdeck (arena 0: Trainingsdojo) ============
 	{
 		Id = "Sokkolino",
-		Name = "Sokkolino",
-		Description = "Boze sok met bokshandschoenen. Wordt bij elke klap bozer.",
+		Name = "Aura Brawler",
+		Description = "Vechtheld met stekelhaar. Bij elke klap groeit zijn aura en slaat hij harder.",
 		Rarity = "Common",
 		Arena = 0,
 		Cost = 2,
@@ -109,8 +109,8 @@ local list: { Card } = {
 	},
 	{
 		Id = "MiniMuffini",
-		Name = "Mini Muffini",
-		Description = "Drie kleine muffins op pootjes. Sterft er één, dan rennen de anderen sneller.",
+		Name = "Scarf Ninjas",
+		Description = "Drie mini-ninja's met lange sjaals. Valt er één, dan sprinten de anderen sneller.",
 		Rarity = "Common",
 		Arena = 0,
 		Cost = 3,
@@ -133,8 +133,8 @@ local list: { Card } = {
 	},
 	{
 		Id = "PolpoPizzaiolo",
-		Name = "Polpo Pizza",
-		Description = "Inktvis-kok die pizza's gooit. Elke 4e worp is een calzone met dubbele schade.",
+		Name = "Rice Ball Chef",
+		Description = "Straatkok die rijstballen gooit. Elke 4e worp is een reuzenrijstbal met dubbele schade.",
 		Rarity = "Common",
 		Arena = 0,
 		Cost = 3,
@@ -158,8 +158,8 @@ local list: { Card } = {
 	},
 	{
 		Id = "BoxerinoBroccolo",
-		Name = "Brocco Boxer",
-		Description = "Gespierde broccoli. Onder de helft levens slaat hij sneller.",
+		Name = "School Boss",
+		Description = "Stoere schoolbaas in lange jas. Onder de helft levens slaat hij sneller.",
 		Rarity = "Rare",
 		Arena = 0,
 		Cost = 4,
@@ -182,8 +182,8 @@ local list: { Card } = {
 	},
 	{
 		Id = "LampadinaMagica",
-		Name = "Lampadina",
-		Description = "Toverende gloeilamp. Haar flits raakt een groepje, ook in de lucht.",
+		Name = "Star Witch",
+		Description = "Toverheldin met een sterrenstaf. Haar flits raakt een groepje, ook in de lucht.",
 		Rarity = "Rare",
 		Arena = 0,
 		Cost = 4,
@@ -207,8 +207,8 @@ local list: { Card } = {
 	},
 	{
 		Id = "MonopattinoMatto",
-		Name = "Scooterino",
-		Description = "Doorgedraaide e-step. Springt over de rivier en racet recht op de torens af.",
+		Name = "Hover Courier",
+		Description = "Koerier op een zwevend board. Springt over de rivier en racet recht op de torens af.",
 		Rarity = "Rare",
 		Arena = 0,
 		Cost = 4,
@@ -232,8 +232,8 @@ local list: { Card } = {
 	},
 	{
 		Id = "LavatrinoGigante",
-		Name = "Lavatrino",
-		Description = "Reuzenwasmachine. Traag met heel veel levens, gaat alleen voor gebouwen. Centrifugeert als hij sterft.",
+		Name = "Baby Kaiju",
+		Description = "Mollige reuzenkaiju. Traag met heel veel levens, gaat alleen voor gebouwen. Stampt de grond als hij valt.",
 		Rarity = "Rare",
 		Arena = 0,
 		Cost = 5,
@@ -258,8 +258,8 @@ local list: { Card } = {
 	},
 	{
 		Id = "PolpettaCometa",
-		Name = "Polpetta Cometa",
-		Description = "Spreuk: een vlammende gehaktbal valt uit de lucht en duwt kleine troepen weg.",
+		Name = "Fox Fire",
+		Description = "Spreuk: een vuurbal in de vorm van een vossenkop slaat in en duwt kleine troepen weg.",
 		Rarity = "Rare",
 		Arena = 0,
 		Cost = 4,
@@ -273,11 +273,11 @@ local list: { Card } = {
 		},
 	},
 
-	-- ============ Arena 1: Pasta Plaza ============
+	-- ============ Arena 1: Sakura School ============
 	{
 		Id = "Clippini",
-		Name = "Clippini",
-		Description = "Drie boze paperclips. Goedkoop, snel en prima om af te leiden.",
+		Name = "Paper Spirits",
+		Description = "Drie boze papieren geestjes. Goedkoop, snel en prima om af te leiden.",
 		Rarity = "Common",
 		Arena = 1,
 		Cost = 1,
@@ -300,8 +300,8 @@ local list: { Card } = {
 	},
 	{
 		Id = "Buzzini",
-		Name = "Buzzini",
-		Description = "Drie muggen met propellerpetjes. Vliegen over alles heen; hun steek jeukt.",
+		Name = "Crow Tengu",
+		Description = "Drie kraaiengeestjes met tengu-maskers. Vliegen over alles heen en pikken.",
 		Rarity = "Common",
 		Arena = 1,
 		Cost = 3,
@@ -328,8 +328,8 @@ local list: { Card } = {
 	},
 	{
 		Id = "Pentolino",
-		Name = "Pentolino",
-		Description = "Steelpannetje dat met zijn hete deksel gooit. Raakt groepjes op de grond en kookt over als hij sterft.",
+		Name = "Lantern Ghost",
+		Description = "Spooklampion die vuurballetjes spuugt. Raakt groepjes op de grond en ploft als hij sterft.",
 		Rarity = "Common",
 		Arena = 1,
 		Cost = 3,
@@ -354,8 +354,8 @@ local list: { Card } = {
 	},
 	{
 		Id = "Cannoncino",
-		Name = "Cannoncino",
-		Description = "Gebouw: kanonnetje van soepstengels dat troepen op de grond wegschiet. Leeft 30 seconden.",
+		Name = "Drum Cannon",
+		Description = "Gebouw: een feesttrom op wielen die troepen op de grond wegschiet. Leeft 30 seconden.",
 		Rarity = "Common",
 		Arena = 1,
 		Cost = 3,
@@ -381,11 +381,11 @@ local list: { Card } = {
 		},
 	},
 
-	-- ============ Arena 2: Laundry Lagoon ============
+	-- ============ Arena 2: Neon City ============
 	{
 		Id = "Forkaroni",
-		Name = "Forkaroni",
-		Description = "Spreuk: een regen van vorken. Grote cirkel, weinig schade: ideaal tegen zwermen.",
+		Name = "Shuriken Rain",
+		Description = "Spreuk: een regen van werpsterren. Grote cirkel, weinig schade: ideaal tegen zwermen.",
 		Rarity = "Common",
 		Arena = 2,
 		Cost = 3,
@@ -399,8 +399,8 @@ local list: { Card } = {
 	},
 	{
 		Id = "Ventolone",
-		Name = "Ventolone",
-		Description = "Staande ventilator die zijn bladen rondzwiept. Raakt alles om zich heen en blaast kleine troepen terug.",
+		Name = "Wind Dancer",
+		Description = "Danseres met twee ijzeren waaiers. Raakt alles om zich heen en blaast kleine troepen terug.",
 		Rarity = "Rare",
 		Arena = 2,
 		Cost = 4,
@@ -424,8 +424,8 @@ local list: { Card } = {
 	},
 	{
 		Id = "Staplerone",
-		Name = "Staplerone",
-		Description = "Gebouw: reuzennietmachine die elke 5 seconden 2 Clippini uitspuugt, en nog 3 als hij kapotgaat.",
+		Name = "Spirit Shrine",
+		Description = "Gebouw: klein heiligdom dat elke 5 seconden 2 Paper Spirits oproept, en nog 3 als het kapotgaat.",
 		Rarity = "Rare",
 		Arena = 2,
 		Cost = 4,
@@ -451,8 +451,8 @@ local list: { Card } = {
 	},
 	{
 		Id = "Cucumbo",
-		Name = "Cucumbo",
-		Description = "Komkommer-scherpschutter met zonnebril. Schiet ver, ook op vliegers. Zijn eerste schot doet dubbele schade.",
+		Name = "Silent Archer",
+		Description = "Boogschutter met een lange boog. Schiet ver, ook op vliegers. Zijn eerste pijl doet dubbele schade.",
 		Rarity = "Rare",
 		Arena = 2,
 		Cost = 4,
@@ -475,11 +475,11 @@ local list: { Card } = {
 		},
 	},
 
-	-- ============ Arena 3: Supermarket Showdown ============
+	-- ============ Arena 3: Night Market ============
 	{
 		Id = "ZappaZappa",
-		Name = "Zappa Zappa",
-		Description = "Spreuk: een grijnzend stopcontact geeft een stroomstoot. Verdooft even en stopt opladen.",
+		Name = "Thunder Clap",
+		Description = "Spreuk: een donderslag uit een wolkje. Verdooft even en stopt opladen.",
 		Rarity = "Common",
 		Arena = 3,
 		Cost = 2,
@@ -494,8 +494,8 @@ local list: { Card } = {
 	},
 	{
 		Id = "Fiammo",
-		Name = "Fiammo",
-		Description = "Lucifer met een vuurhoofd. Springt op vijanden en ontploft, en laat een brandplekje achter.",
+		Name = "Fire Wisp",
+		Description = "Vuurgeestje dat op vijanden springt en ontploft, en een brandplekje achterlaat.",
 		Rarity = "Common",
 		Arena = 3,
 		Cost = 1,
@@ -520,8 +520,8 @@ local list: { Card } = {
 	},
 	{
 		Id = "Ditalini",
-		Name = "Ditalini",
-		Description = "Een leger van twaalf pastabuisjes met helmpjes. Samen slopen ze alles wat groot is.",
+		Name = "Oni Horde",
+		Description = "Een leger van twaalf mini-oni met knuppeltjes. Samen slopen ze alles wat groot is.",
 		Rarity = "Epic",
 		Arena = 3,
 		Cost = 3,
@@ -544,8 +544,8 @@ local list: { Card } = {
 	},
 	{
 		Id = "Valigio",
-		Name = "Valigio",
-		Description = "Spreuk: een koffer vliegt over het veld en klapt open. Er springen 3 Sokkolini uit, waar je maar wilt.",
+		Name = "Summon Scroll",
+		Description = "Spreuk: een rol vliegt over het veld en rolt open. Er springen 3 Aura Brawlers uit, waar je maar wilt.",
 		Rarity = "Epic",
 		Arena = 3,
 		Cost = 3,
@@ -560,11 +560,11 @@ local list: { Card } = {
 		},
 	},
 
-	-- ============ Arena 4: Pizza Oven Peak ============
+	-- ============ Arena 4: Volcano Dojo ============
 	{
 		Id = "Bulloni",
-		Name = "Bulloni",
-		Description = 'Vier moeren-en-boutenboefjes. Staan ze naast elkaar, dan zijn ze "vastgeschroefd" en krijgen ze minder schade.',
+		Name = "Shield Wall",
+		Description = "Vier kleine schilddragers. Staan ze naast elkaar, dan vormen ze een schildmuur en krijgen ze minder schade.",
 		Rarity = "Common",
 		Arena = 4,
 		Cost = 5,
@@ -587,8 +587,8 @@ local list: { Card } = {
 	},
 	{
 		Id = "Stirella",
-		Name = "Stirella",
-		Description = "Gebouw: gloeiend strijkijzer met een stoomstraal. Hoe langer hij hetzelfde doel raakt, hoe heter het wordt.",
+		Name = "Dragon Statue",
+		Description = "Gebouw: stenen drakenbeeld met een vuurstraal. Hoe langer hij hetzelfde doel raakt, hoe heter het wordt.",
 		Rarity = "Rare",
 		Arena = 4,
 		Cost = 5,
@@ -616,8 +616,8 @@ local list: { Card } = {
 	},
 	{
 		Id = "Donutino",
-		Name = "Donutino",
-		Description = "Vliegende donut die poedersuiker blaast op groepjes. Valt als een hoepel neer als hij sterft.",
+		Name = "Sky Kite",
+		Description = "Vliegende vlieger die rookbommetjes op groepjes gooit. Stort neer als hij sterft.",
 		Rarity = "Epic",
 		Arena = 4,
 		Cost = 4,
@@ -644,8 +644,8 @@ local list: { Card } = {
 	},
 	{
 		Id = "StregaPasta",
-		Name = "Strega Pasta",
-		Description = "Vergiet-heks met spaghettihaar. Raakt groepjes van afstand en roept elke 7 seconden 3 Ditalini op.",
+		Name = "Masked Exorcist",
+		Description = "Geestenbezweerder met een masker. Raakt groepjes van afstand en roept elke 7 seconden 3 Oni Horde-oni op.",
 		Rarity = "Epic",
 		Arena = 4,
 		Cost = 5,
@@ -669,11 +669,11 @@ local list: { Card } = {
 		},
 	},
 
-	-- ============ Arena 5: Freezer Fortress ============
+	-- ============ Arena 5: Snow Shrine ============
 	{
 		Id = "Mortadellona",
-		Name = "Mortadellona",
-		Description = "Gebouw: mortadella-katapult die olijven lanceert, tot over de rivier. Olijven maken de grond glad.",
+		Name = "Mochi Catapult",
+		Description = "Gebouw: katapult die kleverige mochi lanceert, tot over de rivier. Waar ze landen wordt de grond glad.",
 		Rarity = "Common",
 		Arena = 5,
 		Cost = 4,
@@ -699,8 +699,8 @@ local list: { Card } = {
 	},
 	{
 		Id = "Missilasagna",
-		Name = "Missilasagna",
-		Description = "Spreuk: een lasagne met raketmotor. Heel veel schade op een kleine plek, maar hij doet er even over.",
+		Name = "Mecha Fist",
+		Description = "Spreuk: een reuzenvuist met raketmotor. Heel veel schade op een kleine plek, maar hij doet er even over.",
 		Rarity = "Rare",
 		Arena = 5,
 		Cost = 6,
@@ -714,8 +714,8 @@ local list: { Card } = {
 	},
 	{
 		Id = "Granita",
-		Name = "Granita",
-		Description = "Spreuk: ijskoude granita-explosie. Bevriest alles in de cirkel 4 seconden, ook torens.",
+		Name = "Frost Seal",
+		Description = "Spreuk: een ijzig zegel valt neer. Bevriest alles in de cirkel 4 seconden, ook torens.",
 		Rarity = "Epic",
 		Arena = 5,
 		Cost = 4,
@@ -730,8 +730,8 @@ local list: { Card } = {
 	},
 	{
 		Id = "Mozzaloon",
-		Name = "Mozzaloon",
-		Description = "Mozzarella-luchtballon die tomaten op gebouwen laat vallen. Als hij knapt, valt de mand naar beneden.",
+		Name = "Koi Balloon",
+		Description = "Karperballon die bommetjes op gebouwen laat vallen. Als hij knapt, valt de mand naar beneden.",
 		Rarity = "Epic",
 		Arena = 5,
 		Cost = 5,
@@ -759,8 +759,8 @@ local list: { Card } = {
 	-- ============ Arena 6: Aura Colosseum ============
 	{
 		Id = "ArmadioArmato",
-		Name = "Armadio Armato",
-		Description = "Kledingkast in harnas met een kleerhanger als zwaard. Enorme klappen. Onder de helft levens springt er een Sokkolino uit.",
+		Name = "Samurai Mech",
+		Description = "Mecha in samurai-harnas met een reuzenzwaard. Enorme klappen. Onder de helft levens springt de piloot, een Aura Brawler, eruit.",
 		Rarity = "Epic",
 		Arena = 6,
 		Cost = 7,
@@ -783,8 +783,8 @@ local list: { Card } = {
 	},
 	{
 		Id = "MaestroTempo",
-		Name = "Maestro Tempo",
-		Description = 'Metronoom-dirigent. Elke klap zet vijanden op "langzaam tempo": 35% trager lopen en aanvallen.',
+		Name = "Time Sensei",
+		Description = "Oude meester met een zandloperstaf. Elke klap zet vijanden op \"langzaam tempo\": 35% trager lopen en aanvallen.",
 		Rarity = "Legendary",
 		Arena = 6,
 		Cost = 3,
@@ -810,8 +810,8 @@ local list: { Card } = {
 	},
 	{
 		Id = "Telescopino",
-		Name = "Telescopino",
-		Description = "Kleine telescoop op pootjes die vallende sterren schiet. Raakt de toren al vanaf de brug.",
+		Name = "Moon Rabbit",
+		Description = "Maankonijn met een telescoop die vallende sterren schiet. Raakt de toren al vanaf de brug.",
 		Rarity = "Legendary",
 		Arena = 6,
 		Cost = 3,
@@ -835,8 +835,8 @@ local list: { Card } = {
 	},
 	{
 		Id = "SirCarrello",
-		Name = "Sir Carrello",
-		Description = "Winkelkar-ridder met een stokbrood als lans. Na een stukje rijden laadt hij op: dubbele snelheid en een dubbele eerste klap.",
+		Name = "Wandering Ronin",
+		Description = "Zwervende samoerai. Na een stukje lopen zet hij een sprint in: dubbele snelheid en een dubbele eerste klap.",
 		Rarity = "Legendary",
 		Arena = 6,
 		Cost = 5,
