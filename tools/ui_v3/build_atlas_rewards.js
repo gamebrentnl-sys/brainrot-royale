@@ -6,6 +6,8 @@ const path = require('path');
 const os = require('os');
 const { chromium } = require('playwright');
 const K = require('./kit.js');
+const N = require('./kit_anime.js'); // anime-thema (zelfde maten als kit.js)
+const NA = N.A;
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const OUT_PNG = path.join(ROOT, 'assets', 'ui', 'ui_atlas_rewards.png');
@@ -44,8 +46,8 @@ const pieces = [
   ['check', 96, 96, check(96), null],
   ['lock', 64, 64, lock(64), null],
   ['closeX', 84, 88, closeX(), null],
-  ['panelEpic', 96, 96, K.panel3(96, 96, EPIC), [34, 36, 34, 34]],
-  ['ribbonRed', 300, 120, K.ribbon3(300, 100, P.red), [70, 40, 70, 50]],
+  ['panelEpic', 96, 96, N.panel(96, 96, EPIC, 22, { fittings: true }), [34, 36, 34, 34]],
+  ['ribbonRed', 300, 120, N.ribbon(300, 100, NA.shu), [70, 40, 70, 50]],
   ['buttonBigGreen', 160, 130, K.bigButton3(160, 130, P.green), [46, 54, 46, 50]],
 ];
 

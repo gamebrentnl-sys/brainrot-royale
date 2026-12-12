@@ -55,6 +55,8 @@ local function newSide(side: number, player: Player?, setup: SideSetup): SideSta
 		BaseLevel = setup.BaseLevel,
 		Deck = table.clone(setup.Deck),
 		Plays = {},
+		Kills = 0,
+		Towers = 0,
 	}
 end
 
@@ -145,6 +147,16 @@ function Battle.playCard(battle: Battle, side: number, handIndex: number, x: num
 	if state.Aura < card.Cost then
 		return false, "Te weinig Aura"
 	end
+	-- Speluitleg: alleen de kaarten die al "open" zijn, en niet terwijl er iets uitgelegd wordt.
+	local tutorial = battle.Tutorial
+	if tutorial and side == 1 then
+		if handIndex > tutorial.Cards then
+			return false, "Die kaart komt zo"
+		end
+		if tutorial.Frozen and not tutorial.WaitPlay then
+			return false, "Even luisteren"
+		end
+	end
 
 	local troop = card.Troop
 	local spell = card.Spell
@@ -166,6 +178,9 @@ function Battle.playCard(battle: Battle, side: number, handIndex: number, x: num
 	end
 	table.insert(state.Queue, cardId)
 	state.Plays[cardId] = (state.Plays[cardId] or 0) + 1
+	if tutorial and side == 1 then
+		tutorial.Played += 1
+	end
 
 	if troop then
 		Units.spawnTroop(battle, side, cardId, x, y, Config.DeployTime)
@@ -253,6 +268,7 @@ local function handleDeaths(battle: Battle)
 				if not battle.Destroyed[e.TowerId] then
 					battle.Destroyed[e.TowerId] = true
 					local enemy = battle.Sides[3 - e.Side]
+					enemy.Towers += 1
 					if e.IsKing then
 						enemy.Crowns = 3
 					else
@@ -266,6 +282,11 @@ local function handleDeaths(battle: Battle)
 					end
 				end
 			else
+				-- Telt mee voor challenges ("versla vijandelijke troepen").
+				local killer = battle.Sides[3 - e.Side]
+				if killer then
+					killer.Kills += 1
+				end
 				-- Eerst sterf-schade en troepen die eruit komen, dan opruimen.
 				Combat.onDeath(battle, e)
 				table.remove(battle.Entities, i)
@@ -328,6 +349,11 @@ end
 -- Eén stap van het gevecht. Wordt TickRate keer per seconde aangeroepen.
 function Battle.step(battle: Battle, dt: number)
 	if battle.Phase == "ended" then
+		return
+	end
+	-- Speluitleg: tijdens een uitleg staat alles stil (geen tijd, geen Aura, niemand beweegt).
+	local tutorial = battle.Tutorial
+	if tutorial and tutorial.Frozen and battle.Phase ~= "countdown" then
 		return
 	end
 	battle.TimeLeft -= dt
@@ -444,6 +470,9 @@ function Battle.rawSnapshot(battle: Battle, side: number): BattleTypes.Snapshot
 				maxHp = e.MaxHp,
 				stun = if e.StunTimer > 0 then true else nil,
 				slow = if e.SlowTimer > 0 then true else nil,
+				charge = if e.Charging then true else nil,
+				boost = if (e.TwistState.BoostUntil or 0) > battle.Clock then true else nil,
+				rage = e.TwistState.Rage,
 			})
 		end
 	end
@@ -460,6 +489,15 @@ function Battle.rawSnapshot(battle: Battle, side: number): BattleTypes.Snapshot
 		units = units,
 		towers = towers,
 		effects = battle.Effects,
+		tutorial = if battle.Tutorial
+			then {
+				step = battle.Tutorial.Step,
+				index = battle.Tutorial.Index,
+				cards = battle.Tutorial.Cards,
+				showNext = battle.Tutorial.ShowNext,
+				frozen = battle.Tutorial.Frozen,
+			}
+			else nil,
 	}
 end
 

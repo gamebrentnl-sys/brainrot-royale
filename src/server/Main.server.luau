@@ -7,11 +7,14 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local Emotes = require(ReplicatedStorage.Shared.Emotes)
 local GameConfig = require(ReplicatedStorage.Shared.GameConfig)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Progression = require(ReplicatedStorage.Shared.Progression)
+local Season = require(ReplicatedStorage.Shared.Season)
 local ArtLoader = require(script.Parent.ArtLoader)
 local Battle = require(script.Parent.Battle)
+local BattlePass = require(script.Parent.BattlePass)
 local Bot = require(script.Parent.Bot)
 local BotBrain = require(script.Parent.BotBrain)
 local BattleTypes = require(ReplicatedStorage.Shared.BattleTypes)
@@ -20,6 +23,8 @@ local Matchmaking = require(script.Parent.Matchmaking)
 local PlayerData = require(script.Parent.PlayerData)
 local Progress = require(script.Parent.Progress)
 local ServerTypes = require(script.Parent.ServerTypes)
+local ShopServer = require(script.Parent.ShopServer)
+local Tutorial = require(script.Parent.Tutorial)
 
 type Battle = ServerTypes.Battle
 -- Geen poppetjes: je bent de "generaal" die van bovenaf kijkt.
@@ -40,6 +45,9 @@ type Match = {
 	Done: { [number]: boolean }, -- side -> uitslag al verwerkt
 	Names: { [number]: string }, -- side -> naam (blijft bewaard als iemand weggaat)
 	UserIds: { [number]: number }, -- side -> UserId (0 = bot)
+	Crowns: { number }, -- kronen bij de vorige tick (de bot reageert met een emote als dit verandert)
+	BotEmoteAt: number, -- os.clock() van de laatste emote van de bot
+	Tutorial: boolean, -- speluitleg tegen de oefenbot (telt niet mee voor trofeeën)
 }
 
 local matches: { [Match]: boolean } = {}
@@ -49,7 +57,10 @@ local slots: { [number]: Match } = {}
 local lastPlay: { [Player]: number } = {}
 local lastAction: { [Player]: number } = {}
 local lastView: { [Player]: number } = {}
+local lastEmote: { [Player]: number } = {}
 local rng = Random.new()
+-- Kist van de speluitleg: wordt geopend zodra de speler terug in de lobby is.
+local tutorialChest: { [Player]: BattleTypes.ChestReward } = {}
 
 -- Wedstrijd-server (na een match tussen servers): wie hier hoort en wie er al is.
 local expected: { [number]: boolean } = {}
@@ -120,6 +131,22 @@ local function setupFor(player: Player): ServerTypes.SideSetup?
 end
 
 -- Start een gevecht. `p2` = nil betekent: tegen de bot.
+-- Welke arena ziet deze speler? De arena die bij je trofeeën hoort (de speluitleg speelt in de
+-- Trainingsdojo, arena 0). In Studio kun je met GameConfig.StudioArena elke arena bekijken.
+local function arenaToShow(data: Progression.ProfileData?): (number, string)
+	local index = 1
+	if GameConfig.StudioArena ~= nil and RunService:IsStudio() then
+		index = GameConfig.StudioArena
+	elseif data then
+		index = Progression.arenaFor(data.Trophies).Index
+	end
+	if index == 0 then
+		return 0, "Trainingsdojo"
+	end
+	local arena = Progression.Arenas[index]
+	return index, if arena then arena.Name else ""
+end
+
 local function startMatch(p1: Player, p2: Player?)
 	local data1 = PlayerData.get(p1)
 	local setup1 = setupFor(p1)
@@ -156,6 +183,9 @@ local function startMatch(p1: Player, p2: Player?)
 		Done = {},
 		Names = { [1] = p1.DisplayName, [2] = if p2 then p2.DisplayName else botName },
 		UserIds = { [1] = p1.UserId, [2] = if p2 then p2.UserId else 0 },
+		Crowns = { 0, 0 },
+		BotEmoteAt = 0,
+		Tutorial = false,
 	}
 	if p2 then
 		match.Players[2] = p2
@@ -171,6 +201,7 @@ local function startMatch(p1: Player, p2: Player?)
 		matchOf[player] = match
 		sideOf[player] = side
 		local data = PlayerData.get(player)
+		local arenaIndex, arenaTitle = arenaToShow(data)
 		sendStatus(player, { state = "found", opponent = match.Names[3 - side] or "Bot" })
 		remotes.BattleEvent:FireClient(player, {
 			kind = "start",
@@ -180,11 +211,83 @@ local function startMatch(p1: Player, p2: Player?)
 			towerLevels = { setups[side].TowerLevel, setups[3 - side].TowerLevel },
 			opponentName = match.Names[3 - side] or "Bot",
 			online = match.Online,
-			arenaTitle = if data then Progression.arenaFor(data.Trophies).Name else "",
+			arenaTitle = arenaTitle,
+			arenaIndex = arenaIndex,
 		})
 	end
 	local who = if p2 then `{p1.Name} tegen {p2.Name}` else `{p1.Name} tegen de bot ({botDifficulty})`
 	print(`[{GameConfig.GameName}] Gevecht gestart: {who} (arena {slot}).`)
+end
+
+-- Speluitleg: een oefengevecht tegen een zwakke bot, met vaste stappen (zie Tutorial.luau).
+local function startTutorial(player: Player)
+	local data = PlayerData.get(player)
+	if not data or not player.Parent then
+		return
+	end
+	leaveMatch(player)
+	Matchmaking.drop(player)
+	local setup: ServerTypes.SideSetup = {
+		Deck = table.clone(Tutorial.Deck),
+		Levels = {},
+		BaseLevel = 1,
+		TowerLevel = 1,
+	}
+	local match: Match = {
+		Battle = nil :: any,
+		Players = { [1] = player },
+		Online = false,
+		Slot = 0,
+		Done = {},
+		Names = { [1] = player.DisplayName, [2] = "Oefenbot" },
+		UserIds = { [1] = player.UserId, [2] = 0 },
+		Crowns = { 0, 0 },
+		BotEmoteAt = math.huge, -- de oefenbot stuurt geen emotes
+		Tutorial = true,
+	}
+	local slot = claimSlot(match)
+	match.Slot = slot
+	local origin = Vector3.new(slot * 150, 0, 200)
+	match.Battle = Battle.new(origin, `Arena_{slot}`, player, setup, nil, table.clone(setup))
+	Tutorial.setup(match.Battle)
+	matches[match] = true
+	matchOf[player] = match
+	sideOf[player] = 1
+	remotes.BattleEvent:FireClient(player, {
+		kind = "start",
+		origin = origin,
+		arenaName = match.Battle.ArenaName,
+		towerLevels = { 1, 1 },
+		opponentName = "Oefenbot",
+		online = false,
+		arenaTitle = "Speluitleg",
+		arenaIndex = 0, -- de speluitleg speelt in de Trainingsdojo
+	})
+	print(`[{GameConfig.GameName}] Speluitleg gestart voor {player.Name} (arena {slot}).`)
+end
+
+-- Speluitleg klaar of overgeslagen: kist geven (eenmalig) en bewaren tot de speler in de lobby is.
+local function finishTutorial(player: Player)
+	local data = PlayerData.get(player)
+	if not data then
+		return
+	end
+	local reward = Progress.finishTutorial(data, rng)
+	if reward then
+		tutorialChest[player] = reward
+	end
+	PlayerData.push(player)
+end
+
+-- Terug in de lobby na de speluitleg: de kist gaat open.
+local function deliverTutorialChest(player: Player)
+	local reward = tutorialChest[player]
+	if not reward then
+		return
+	end
+	tutorialChest[player] = nil
+	notice(player, "Speluitleg klaar! Hier is je eerste kist.")
+	remotes.ChestOpened:FireClient(player, reward)
 end
 
 -- Verwerkt de uitslag van één kant in het profiel en slaat de trofeeën op in de ranglijst.
@@ -193,6 +296,11 @@ local function finishSide(match: Match, side: number, player: Player, result: st
 		return nil
 	end
 	match.Done[side] = true
+	if match.Tutorial then
+		-- Oefengevecht: geen trofeeën of geschiedenis, wel de kist van de speluitleg.
+		finishTutorial(player)
+		return nil
+	end
 	local data = PlayerData.get(player)
 	if not data then
 		return nil
@@ -210,6 +318,20 @@ local function finishSide(match: Match, side: number, player: Player, result: st
 		Deck = table.clone(sides[side].Deck),
 		OppDeck = table.clone(sides[3 - side].Deck),
 	}, sides[side].Plays)
+	-- VIP-goud (past `rewards` aan voor het eindscherm).
+	ShopServer.onBattle(player, data, rewards)
+	-- Challenges: wat er in dit gevecht gebeurde telt mee.
+	Progress.challengeBattle(data, {
+		Result = result,
+		Crowns = sides[side].Crowns,
+		OppCrowns = sides[3 - side].Crowns,
+		Towers = sides[side].Towers,
+		Kills = sides[side].Kills,
+		Duration = math.max(0, match.Battle.Clock - GameConfig.Battle.CountdownTime),
+		Plays = sides[side].Plays,
+	})
+	-- Aura Pass XP (VIP krijgt een bonus).
+	rewards.passXp = BattlePass.onBattle(data, result, sides[side].Crowns, ShopServer.isVip(player), os.time())
 	Leaderboard.submit(player, data.Trophies)
 	PlayerData.push(player)
 	return rewards
@@ -255,11 +377,68 @@ remotes.PlayCard.OnServerEvent:Connect(function(player: Player, handIndex: unkno
 	end
 end)
 
+----------------------------------------------------------------------------------------------------
+-- Emotes: een speler kiest een emote uit zijn emote-deck; beide spelers zien hem boven de koningstoren
+-- van die speler. Maximaal één per Emotes.Cooldown seconden. Tegen de bot reageert de bot soms terug.
+----------------------------------------------------------------------------------------------------
+
+-- Stuurt emote `emoteId` van kant `side` naar iedereen in het gevecht.
+local function broadcastEmote(match: Match, side: number, emoteId: string)
+	for s, p in match.Players do
+		remotes.Emote:FireClient(p, if s == side then "me" else "opponent", emoteId)
+	end
+end
+
+-- De bot (kant 2) stuurt na een korte pauze soms een emote uit de lijst `kind` (Emotes.BotReactions).
+local function botEmote(match: Match, kind: string, chance: number)
+	if match.Online or rng:NextNumber() > chance then
+		return
+	end
+	local options = Emotes.BotReactions[kind]
+	if not options then
+		return
+	end
+	local now = os.clock()
+	if now - match.BotEmoteAt < Emotes.Cooldown + 1 then
+		return
+	end
+	match.BotEmoteAt = now
+	local emoteId = options[rng:NextInteger(1, #options)]
+	task.delay(rng:NextNumber(0.7, 1.6), function()
+		if matches[match] then
+			broadcastEmote(match, 2, emoteId)
+		end
+	end)
+end
+
+remotes.Emote.OnServerEvent:Connect(function(player: Player, slot: unknown)
+	if typeof(slot) ~= "number" or slot ~= slot then
+		return
+	end
+	local match = matchOf[player]
+	local side = sideOf[player]
+	local data = PlayerData.get(player)
+	if not match or not side or not data then
+		return
+	end
+	local now = os.clock()
+	if now - (lastEmote[player] or 0) < Emotes.Cooldown - 0.1 then
+		return
+	end
+	local emoteId = data.EmoteDeck[math.floor(slot)]
+	if type(emoteId) ~= "string" or not Emotes.isOwned(emoteId, data.Emotes) then
+		return
+	end
+	lastEmote[player] = now
+	broadcastEmote(match, side, emoteId)
+	botEmote(match, "reply", 0.35)
+end)
+
 Players.PlayerRemoving:Connect(function(player)
 	Matchmaking.drop(player)
 	local match = matchOf[player]
 	local side = sideOf[player]
-	if match and side and match.Battle.Phase ~= "ended" and not match.Battle.EndAnnounced then
+	if match and side and not match.Tutorial and match.Battle.Phase ~= "ended" and not match.Battle.EndAnnounced then
 		-- Weggaan tijdens een gevecht telt als verlies (anders kun je verliezen ontlopen).
 		finishSide(match, side, player, "lose")
 		local other = match.Players[3 - side]
@@ -273,11 +452,14 @@ Players.PlayerRemoving:Connect(function(player)
 		end
 	end
 	leaveMatch(player)
+	ShopServer.playerRemoving(player)
 	Leaderboard.flush(player)
 	PlayerData.release(player)
 	lastAction[player] = nil
 	lastView[player] = nil
 	lastPlay[player] = nil
+	lastEmote[player] = nil
+	tutorialChest[player] = nil
 	local index = table.find(arrived, player)
 	if index then
 		table.remove(arrived, index)
@@ -300,6 +482,9 @@ Matchmaking.init({
 local function announceEnd(match: Match)
 	local battle = match.Battle
 	battle.EndAnnounced = true
+	if not match.Online then
+		botEmote(match, if battle.Result == 2 then "win" else "lose", 0.7)
+	end
 	for side, player in match.Players do
 		local result = if battle.Result == side then "win" elseif battle.Result == 0 then "draw" else "lose"
 		remotes.BattleEvent:FireClient(player, {
@@ -320,8 +505,18 @@ RunService.Heartbeat:Connect(function(dt)
 		for match in matches do
 			local battle = match.Battle
 			Battle.step(battle, TICK)
-			if not match.Online then
+			if match.Tutorial then
+				Tutorial.update(battle, TICK)
+			elseif not match.Online then
 				Bot.update(battle, TICK)
+				-- Kroon erbij of eraf: de bot reageert soms met een emote.
+				for side = 1, 2 do
+					local crowns = battle.Sides[side].Crowns
+					if crowns > match.Crowns[side] then
+						botEmote(match, if side == 2 then "gotCrown" else "lostCrown", 0.6)
+					end
+					match.Crowns[side] = crowns
+				end
 			end
 			for side, player in match.Players do
 				remotes.BattleState:FireClient(player, Battle.snapshot(battle, side))
@@ -340,6 +535,7 @@ end)
 ----------------------------------------------------------------------------------------------------
 
 PlayerData.init(remotes.ProfileData)
+ShopServer.init(remotes)
 
 local function onlineEntries(): { Leaderboard.Entry }
 	local list: { Leaderboard.Entry } = {}
@@ -381,7 +577,16 @@ end
 local function onPlayerAdded(player: Player)
 	PlayerData.load(player, function(_, data)
 		Progress.refresh(data, os.time())
+		ShopServer.refresh(player, data, os.time())
+		BattlePass.refresh(data, os.time())
 		PlayerData.push(player)
+		task.spawn(function()
+			-- Winkelregels voor deze speler (NL/BE, VIP). Yields, dus los van de rest.
+			ShopServer.playerAdded(player, data)
+			if player.Parent then
+				PlayerData.push(player)
+			end
+		end)
 		Leaderboard.submit(player, data.Trophies)
 		onArrived(player)
 	end)
@@ -422,8 +627,47 @@ task.spawn(function()
 	end)
 end)
 
+-- Speluitleg: starten (nieuwe speler, of opnieuw vanuit de instellingen), verder tikken of overslaan.
+remotes.TutorialAction.OnServerEvent:Connect(function(player: Player, action: unknown, a: unknown)
+	if typeof(action) ~= "string" then
+		return
+	end
+	local match = matchOf[player]
+	if action == "start" then
+		local data = PlayerData.get(player)
+		if not data or not GameConfig.Tutorial.Enabled or isMatchServer then
+			return
+		end
+		-- Alleen als je de uitleg nog niet deed, of als je hem zelf opnieuw wilt spelen (a = true).
+		if data.TutorialDone and a ~= true then
+			return
+		end
+		if match and match.Battle.Phase ~= "ended" then
+			return
+		end
+		startTutorial(player)
+	elseif action == "next" then
+		if match and match.Tutorial and typeof(a) == "number" then
+			Tutorial.next(match.Battle, a)
+		end
+	elseif action == "skip" then
+		if match and match.Tutorial then
+			finishTutorial(player)
+			leaveMatch(player)
+			deliverTutorialChest(player)
+		else
+			-- Overslaan vanuit de lobby (nog niet begonnen): ook klaar.
+			local data = PlayerData.get(player)
+			if data and not data.TutorialDone then
+				finishTutorial(player)
+				deliverTutorialChest(player)
+			end
+		end
+	end
+end)
+
 -- Alle knoppen in de lobby komen hier binnen. Controleer alles: de client kan liegen.
-remotes.LobbyAction.OnServerEvent:Connect(function(player: Player, action: unknown, a: unknown, b: unknown)
+remotes.LobbyAction.OnServerEvent:Connect(function(player: Player, action: unknown, a: unknown, b: unknown, c: unknown)
 	if typeof(action) ~= "string" then
 		return
 	end
@@ -439,6 +683,8 @@ remotes.LobbyAction.OnServerEvent:Connect(function(player: Player, action: unkno
 	end
 	local time = os.time()
 	Progress.refresh(data, time)
+	ShopServer.refresh(player, data, time)
+	BattlePass.refresh(data, time)
 
 	local ok, err = true, nil :: string?
 	local reward: BattleTypes.ChestReward? = nil
@@ -448,12 +694,25 @@ remotes.LobbyAction.OnServerEvent:Connect(function(player: Player, action: unkno
 		if match and match.Battle.Phase == "ended" then
 			leaveMatch(player)
 		end
+		deliverTutorialChest(player)
 	elseif action == "CancelSearch" then
 		Matchmaking.cancel(player)
 		return
 	elseif action == "SetDeck" then
 		if typeof(a) == "number" and typeof(b) == "string" then
 			ok, err = Progress.setDeck(data, a, b)
+		end
+	elseif action == "SetEmote" then
+		if typeof(a) == "number" and typeof(b) == "string" then
+			ok, err = Progress.setEmote(data, a, b)
+		end
+	elseif action == "BuyEmote" then
+		if typeof(a) == "string" then
+			ok, err = Progress.buyEmote(data, a)
+			if ok then
+				local emote = Emotes.get(a)
+				notice(player, `Nieuwe emote: {if emote then emote.Name else a}!`)
+			end
 		end
 	elseif action == "Upgrade" then
 		if typeof(a) == "string" then
@@ -466,6 +725,9 @@ remotes.LobbyAction.OnServerEvent:Connect(function(player: Player, action: unkno
 	elseif action == "UnlockChest" then
 		if typeof(a) == "number" then
 			ok, err = Progress.startUnlock(data, a, time)
+			if ok then
+				ShopServer.afterUnlock(player, data, a, time)
+			end
 		end
 	elseif action == "OpenChest" then
 		if typeof(a) == "number" then
@@ -475,15 +737,50 @@ remotes.LobbyAction.OnServerEvent:Connect(function(player: Player, action: unkno
 		reward, err = Progress.claimFree(data, time, rng)
 	elseif action == "CrownChest" then
 		reward, err = Progress.claimCrown(data, time, rng)
-	elseif action == "Daily" or action == "Gift" then
+	elseif action == "Daily" or action == "Gift" or action == "Challenge" then
 		local result
 		if action == "Daily" then
 			result, err = Progress.claimDaily(data, time, rng)
-		else
+		elseif action == "Gift" then
 			result, err = Progress.claimGift(data, time, rng)
+		elseif typeof(a) == "string" and typeof(b) == "number" and b == b then
+			result, err = Progress.claimChallenge(data, a, math.floor(b), time, rng)
+			if result then
+				-- Missies geven ook Aura Pass XP.
+				BattlePass.addXp(data, if a == "Weekly" then Season.Xp.WeeklyMission else Season.Xp.DailyMission)
+			end
+		else
+			return
 		end
 		if result then
 			remotes.RewardClaimed:FireClient(player, result)
+		end
+	elseif action == "PassClaim" then
+		if typeof(a) == "string" and typeof(b) == "number" and b == b then
+			local claim
+			claim, reward, err = BattlePass.claim(data, a, b, time, rng)
+			if claim then
+				remotes.PassClaimed:FireClient(player, claim)
+			end
+		end
+	elseif action == "PassBuy" then
+		ok, err = BattlePass.buyPremium(data, time)
+	elseif action == "PassTier" then
+		-- Niet waar betaalde willekeurige items verboden zijn (NL/BE): de gratis rij heeft kisten.
+		ok, err = BattlePass.buyTier(data, time, ShopServer.isRestricted(player))
+	elseif action == "Shop" then
+		local shopResult
+		ok, err, shopResult = ShopServer.action(player, data, a, b, c, time)
+		if shopResult then
+			remotes.ShopResult:FireClient(player, shopResult)
+		end
+	elseif action == "Road" then
+		if typeof(a) == "number" and a == a then
+			local result
+			result, err = Progress.claimRoad(data, math.floor(a), rng)
+			if result then
+				remotes.RewardClaimed:FireClient(player, result)
+			end
 		end
 	elseif action == "SetSettings" then
 		ok = Progress.setSettings(data, a)
@@ -547,7 +844,15 @@ task.spawn(function()
 		local time = os.time()
 		for _, p in Players:GetPlayers() do
 			local data = PlayerData.get(p)
-			if data and Progress.addPlaytime(data, dt, time) then
+			if
+				data
+				and (
+					Progress.addPlaytime(data, dt, time)
+					or Progress.rollChallenges(data, time)
+					or ShopServer.refresh(p, data, time)
+					or BattlePass.refresh(data, time)
+				)
+			then
 				PlayerData.push(p)
 			end
 		end

@@ -4,8 +4,8 @@
 -- Wil je het gevecht sneller, langer of anders? Pas dan de getallen hieronder aan.
 
 local GameConfig = {
-	GameName = "Brainrot Royale",
-	Version = "0.4.0",
+	GameName = "Aura Royale", -- werktitel (anime-thema); "Anime Royale" is al bezet op Roblox
+	Version = "0.5.0",
 	ResourceName = "Aura",
 
 	Battle = {
@@ -25,6 +25,22 @@ local GameConfig = {
 		HandSize = 4,
 		-- Hoe lang een troep stilstaat na het neerzetten.
 		DeployTime = 1,
+	},
+
+	-- Speluitleg (tutorial) voor nieuwe spelers: een oefengevecht met uitleg stap voor stap.
+	Tutorial = {
+		-- false = nieuwe spelers beginnen meteen in de lobby.
+		Enabled = true,
+		-- Torens van de oefenbot: levens en schade (1 = normaal, 0.5 = de helft).
+		EnemyTowerHp = 0.7,
+		EnemyTowerDamage = 0.5,
+		-- De oefenbot speelt pas na zoveel seconden vrij spel een held, daarna om de zoveel seconden.
+		BotFirstDelay = 6,
+		BotInterval = 12,
+		-- Duurste kaart die de oefenbot mag spelen.
+		BotMaxCost = 3,
+		-- Kist die je krijgt als je de uitleg af hebt (of overslaat).
+		RewardChest = "Golden",
 	},
 
 	-- Online 1v1: een tegenstander zoeken met ongeveer evenveel trofeeën.
@@ -71,7 +87,6 @@ local GameConfig = {
 		-- Asset-ID's van geüploade modellen (naam -> ID). De server laadt ze bij het starten in ArtModels.
 		-- Leeg = alleen modellen die je zelf in ArtModels hebt gezet.
 		AssetIds = {
-			SideTower = 122242576363188,
 			-- Anime-helden (assets/models/heroes), geimporteerd via de Asset Manager.
 			Sokkolino = 71317123259704,
 			MiniMuffini = 74696694346939,
@@ -80,6 +95,12 @@ local GameConfig = {
 			LampadinaMagica = 79234402962191,
 		} :: { [string]: number },
 	},
+
+	-- Arena bekijken in Studio: zet hier een nummer (0 = Trainingsdojo, 1 = Sakura School, 2 = Neon City,
+	-- 3 = Night Market, 4 = Volcano Dojo, 5 = Snow Shrine, 6 = Aura Colosseum) en start een gevecht.
+	-- nil = de arena die bij je trofeeën hoort (de speluitleg speelt altijd in de Trainingsdojo).
+	-- Werkt alleen in Studio, nooit in de echte game.
+	StudioArena = nil :: number?,
 
 	-- Kleuren van de twee teams.
 	TeamColors = {

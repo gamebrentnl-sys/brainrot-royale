@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Cards = require(ReplicatedStorage.Shared.Cards)
 local Progression = require(ReplicatedStorage.Shared.Progression)
+local EmotePage = require(script.Parent.EmotePage)
 local LobbyArt = require(script.Parent.LobbyArt)
 local ProfileClient = require(script.Parent.ProfileClient)
 local UIKit = require(script.Parent.UIKit)
@@ -438,6 +439,9 @@ function DeckPage.build(page: Frame, context: Context)
 	local _, lockedHolder = sectionHeader("Nog te vinden", 4)
 	lockedHeader = lockedHolder
 	lockedGrid = makeGrid("Locked", 5)
+
+	-- Emote-deck en emote-collectie onderaan de pagina.
+	EmotePage.build(s, context, 10)
 end
 
 local function rebuildCollection(data: Progression.ProfileData)
@@ -516,6 +520,7 @@ function DeckPage.refresh(data: Progression.ProfileData)
 		LobbyArt.setCardTile(tile, id, data.Cards[id], data.NewCards[id] == true)
 	end
 	avgLabel.Text = string.format("%.1f gemiddeld", Progression.averageCost(data.Deck))
+	EmotePage.refresh(data)
 
 	-- Net ge-upgradede kaart: laten stuiteren.
 	for id, entry in data.Cards do
@@ -546,6 +551,7 @@ end
 
 -- Elke frame: deckkaarten wiebelen als je er een kaart in wilt zetten.
 function DeckPage.step(dt: number)
+	EmotePage.step(dt)
 	if not swapCard then
 		return
 	end
