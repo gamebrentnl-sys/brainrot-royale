@@ -22,8 +22,11 @@ import numpy as np  # noqa: E402
 
 import bl  # noqa: E402
 
-TARGET_TRIS = {"Head": 9000, "Body": 9500, "TeamColor": 1800}
-BAKE_RES = {"Head": 2048, "Body": 2048, "TeamColor": 1024}
+_res = int(os.environ.get("BAKE_RES", 2048))
+_res_tc = int(os.environ.get("BAKE_RES", 1024))
+_tris = int(os.environ.get("BAKE_TRIS", 9000))
+TARGET_TRIS = {"Head": _tris, "Body": int(_tris * 9500 / 9000), "TeamColor": max(400, _tris // 5)}
+BAKE_RES = {"Head": _res, "Body": _res, "TeamColor": max(256, _res // 2)}
 FACE_UV_BOOST = 1.7  # face islands get this much more texture space
 
 

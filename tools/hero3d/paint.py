@@ -23,7 +23,7 @@ from scipy import ndimage  # noqa: E402
 
 import sdf  # noqa: E402
 
-OUT_RES = 1024
+OUT_RES = int(os.environ.get("PAINT_RES", 1024))
 
 
 def srgb2lin(c):
